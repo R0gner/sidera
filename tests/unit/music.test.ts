@@ -89,6 +89,14 @@ test('a dash and being out come at once', () => {
     if (e.type === 'out') { expect(notes.some((n) => n.kind === 'low' && n.at === at)).toBe(true); expect(notes.some((n) => n.at === at && n.who === e.star && ['touch', 'tap'].includes(n.kind))).toBe(true); }
   }
 });
+test('bouncing off a planet or a sphere knocks, off the edge of the sky it is silent', () => {
+  const loudest = (type: 'push' | 'take'): number => { const { match, notes, score } = still(); score.happened(1, [{ type, star: 3, sphere: 0, x: 0, y: 0, from: NOBODY } as Happening], match); return Math.max(...notes.filter((n) => n.who === 3).map((n) => n.loud)); };
+  expect(loudest('push')).toBeLessThan(loudest('take') / 2);
+  const { match, notes, score } = still(), knocks = (e: Happening): number => { const before = notes.length; score.happened(1, [e], match); return notes.slice(before).filter((n) => n.kind === 'knock' && n.at >= 1 && n.at <= 1 + WAIT).length; };
+  expect(knocks({ type: 'push', star: 0, sphere: 0, x: 0, y: 0 })).toBe(1);
+  expect(knocks({ type: 'bounce', star: 0, planet: 0, x: 0, y: 0 })).toBe(1);
+  expect(knocks({ type: 'bounce', star: 0, planet: NOBODY, x: 0, y: 0 })).toBe(0);
+});
 test('whoever takes several climbs, and a ring has as many tones as it takes spheres', () => {
   const { match, notes, score } = still();
   const take = (at: number, from = NOBODY): void => score.happened(at, [{ type: 'take', star: 0, sphere: 0, x: 0, y: 0, from }], match), glasses = (): number[] => notes.filter((n) => n.kind === 'touch').map((n) => n.pitch);

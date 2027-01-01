@@ -275,6 +275,8 @@ export class Score {
           else this.play('knock', at, 62, 0.25, PANS[e.star % 8]!, e.star);
           break;
         case 'bump': this.play('knock', at, 57, 0.6, PANS[e.star % 8]!, e.star); break;
+        // Off a sphere that flies away: a small knock, and quietly the voice of whoever it was
+        case 'push': { const when = this.soon(at); this.play('knock', when, 62, 0.35, PANS[e.star % 8]!, e.star); this.voice(when, e.star, HOMES[e.star % 8]! - 1, 0.35); break; }
         // The larger the lower. The edge of the sky says nothing.
         case 'bounce': if (e.planet !== NOBODY) this.play('knock', at, nearest([42, 45, 50, 54, 57], 55 - 8 * Math.log2((this.match?.world.planets[e.planet]?.size ?? 3) / 2.5)), 0.6, PANS[e.star % 8]!, e.star); break;
         case 'out': this.out(at, e.star, e.by, over); break;
