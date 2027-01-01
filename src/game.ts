@@ -239,6 +239,7 @@ export class Game {
   private paint(seconds: number, played: number): void {
     const { match } = this;
     if (match) this.play(match, played);
+    this.sound.frame(this.page === 'match' && !this.above ? match : null);
     draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place));
   }
   private play(match: Match, seconds: number): void {
@@ -267,7 +268,7 @@ export class Game {
     const { match } = this;
     if (!match || !events.length) return;
     this.scene.happened(events, match);
-    this.sound.happened(events, match.world);
+    this.sound.happened(events, match);
     if (events.some((e) => e.type === 'done')) { this.finished(match); this.open('done'); return; }
     if (events.some((e) => ['out', 'over', 'ready', 'go'].includes(e.type))) this.show();
   }

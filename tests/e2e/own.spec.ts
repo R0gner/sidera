@@ -169,3 +169,31 @@ for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['p
     await context.close();
   });
 }
+
+test.describe('the music', () => {
+  for (const music of ['glass', 'choir', 'lantern']) {
+    test(`${music} begins with the first press, is off at volume 0 and comes again`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const made: AudioNode[] = [], connect = AudioNode.prototype.connect as (this: AudioNode, ...to: unknown[]) => AudioNode;
+        // Whatever goes to the loudspeakers is measured on its way
+        AudioNode.prototype.connect = function (this: AudioNode, to: unknown, ...more: unknown[]) {
+          if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) { const look = this.context.createAnalyser(); look.fftSize = 32768; connect.call(this, look); made.push(look); }
+          return connect.call(this, to, ...more);
+        } as typeof AudioNode.prototype.connect;
+        Object.assign(window, { strength: () => { const data = new Float32Array(32768); (made[0] as AnalyserNode | undefined)?.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)); } });
+      });
+      const strength = (): Promise<number> => page.evaluate(() => (window as unknown as { strength(): number }).strength());
+      await page.goto(`/?music=${music}`);
+      await page.locator('h1').waitFor();
+      expect(await strength()).toBe(0);
+      await page.keyboard.press('a', { delay: 30 });
+      await expect.poll(strength, { timeout: 30_000 }).toBeGreaterThan(0.005);
+      const volume = (to: number): Promise<void> => page.evaluate((v) => (window as unknown as Inside).sidera['sound'].loud(v), to);
+      const state = (): Promise<string> => page.evaluate(() => (window as unknown as Inside).sidera['sound']['context']!.state);
+      await volume(0);
+      await expect.poll(state).toBe('suspended');
+      await volume(3);
+      await expect.poll(state).toBe('running');
+    });
+  }
+});
