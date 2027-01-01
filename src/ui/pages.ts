@@ -171,7 +171,7 @@ export class Pages {
   }
   private title({ round, world }: Match): HTMLElement { return this.titled(this.game.t.round(round, this.game.t.maps[world.map]!), world.stars); }
   private titled(text: string, free: readonly { x: number; y: number }[]): HTMLElement {
-    const { x, y } = titleAt(this.game.layout, free), title = make('p.title', {}, text);
+    const { x, y } = titleAt(this.game.layout, free, text.length), title = make('p.title', {}, text);
     title.style.left = `${x * 100}%`; title.style.top = `${y * 100}%`;
     return title;
   }

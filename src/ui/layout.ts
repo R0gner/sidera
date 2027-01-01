@@ -27,9 +27,9 @@ export const placesAt = ({ width, height, sides, strip, corner }: Layout): { x: 
   const length = second ? width : width - corner;
   return { x: ((n + 0.5) * length) / 4, y: second ? height - strip / 2 : strip / 2 };
 });
-/** Where the name of a round can stand, above or below and left, in the middle or right: as far from all stars as it can be. In parts of the window. */
-export function titleAt({ width, height, sides, strip, corner, sky }: Layout, stars: readonly { x: number; y: number }[]): { x: number; y: number } {
-  const unit = Math.max(16, Math.min(height * 0.027, width * 0.02)), edge = Math.max(corner / 2, unit * 1.6), half = Math.min(width * 0.3, unit * 8), out = sides ? strip * 0.6 : 0;
+/** Where the name of a round can stand, above or below and left, in the middle or right: as far from all stars as it can be. In parts of the window. Names wider than 60 % of it go on in a second line: .title in style.css. */
+export function titleAt({ width, height, sides, strip, corner, sky }: Layout, stars: readonly { x: number; y: number }[], letters = 20): { x: number; y: number } {
+  const unit = Math.max(16, Math.min(height * 0.027, width * 0.02)), edge = Math.max(corner / 2, unit * 1.6), half = Math.min(width * 0.3, unit * 0.4 * Math.max(20, letters)), out = sides ? strip * 0.6 : 0;
   let best = { x: width / 2, y: edge }, most = -1;
   for (const y of [edge, height - edge, edge * 2.2, height - edge * 2.2]) for (const part of [0.5, 0.25, 0.75, 0, 1]) {
     const x = out + half + part * (width - 2 * out - 2 * half - (y < corner ? corner : 0));

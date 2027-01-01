@@ -256,7 +256,12 @@ for (const [design, locale, face] of [['chart', 'en-US', 'jost'], ['chart', 'de-
     await look('the menu');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.above = 'lab'; game.resized(); });
     await look('the design lab');
-    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.goOn(); game.start(); });
+    await page.evaluate(() => {
+      // Whichever map it is, its name is the longest one
+      const game = (window as unknown as Inside).sidera, { maps } = game.t, longest = Object.values(maps).sort((a, b) => b.length - a.length)[0]!;
+      for (const id of Object.keys(maps)) maps[id] = longest;
+      game.goOn(); game.start(); game.match!.round = 12; game.resized();
+    });
     await look('before a round');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.pause(); });
     await look('the pause');
