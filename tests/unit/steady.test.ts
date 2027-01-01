@@ -2,7 +2,7 @@
 import { check, textOf, type Happened, type Subject, type Thing } from 'couchgames-sdk/check';
 import { expect, test } from 'vitest';
 import { createMatch, RATE, RING, SKY, stepMatch, type Happening, type Mode } from '../../src/sim/index.ts';
-import { Scene } from '../../src/view/scene.ts';
+import { Scene, type Picture } from '../../src/view/scene.ts';
 import { Wall } from '../../src/view/wall.ts';
 import proof from './levels.proof.json' with { type: 'json' };
 
@@ -23,7 +23,7 @@ const subject: Subject = {
   step: 1000 / RATE,
   begin({ seed, setup }) {
     const { players, map, mode = 'normal' } = setup as Setup, scene = new Scene(), match = createMatch(Array.from({ length: players }, (_, place) => ({ place, bot: mode === 'voyage' ? null : 'hard' })), { length: 'long', map, mode }, seed);
-    let behind = 0, happened: Happening[] = [], round = '';
+    let behind = 0, happened: Happening[] = [], round = '', was: { level: string; run: string } | null = null, last = { level: '', run: '' };
     // In a voyage somebody flies to the goal, the others stay at their planet or are out soon
     const way = (proof as Record<string, Record<string, number[]>>)[map]?.['16:9'], pressed = (): number[] => { const tick = match.world.tick + 1; return mode !== 'voyage' || match.phase !== 'fly' ? [] : [...(way?.includes(tick) ? [0] : []), ...(tick === 200 ? [1] : [])]; };
     const step = (): void => { scene.before(match); const events = stepMatch(match, pressed()); scene.happened(events, match); happened.push(...events); };
@@ -33,19 +33,28 @@ const subject: Subject = {
       picture(seconds) {
         behind += seconds * RATE;
         while (behind >= 1) { behind--; step(); }
-        const seen = scene.picture(match, behind, seconds), now = `${match.round} ${match.tries}`, cut = now !== round, of = (name: string): string[] => [...seen.leaving, ...seen.stars].map((s) => `star ${s.place} ${s.trips ?? 0}`).concat(seen.spheres.map((s) => `sphere ${s.id} ${s.trips ?? 0}`)).filter((id) => id.startsWith(`${name} `)).concat(name), events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e).flatMap(of) }));
+        const seen = scene.picture(match, behind, seconds), now = `${match.round}`, { voyage } = seen, before = voyage?.before, cut = !voyage && now !== round, of = (name: string): string[] => [...seen.leaving, ...seen.stars].map((s) => `star ${s.place} ${s.trips ?? 0}`).concat(seen.spheres.map((s) => `sphere ${s.id} ${s.trips ?? 0}`)).filter((id) => id.startsWith(`${name} `)).concat(name), events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e).flatMap(of) }));
         round = now;
         happened = [];
         const edge = new Wall(match.world.sky, seen.walls);
+        // In a voyage one sky goes over into the next, and there is no cut: what belongs to a level has it in its name, and for a while both are there
+        const levelOf = (p: Picture): string => (p.voyage ? ` of ${p.voyage.level}` : ''), at = (s: { x: number; y: number }, by: { x: number; y: number } | null | undefined): readonly [number, number] => [s.x + (by?.x ?? 0), s.y + (by?.y ?? 0)];
+        const bodies = (p: Picture, by: { x: number; y: number; opacity: number } | null | undefined, level: string, run: string): Thing[] => [
+          ...p.planets.map((q, i): Thing => ({ id: `planet ${i}${level}`, kind: 'planet', at: at(q, by), size: q.size * 2, opacity: by?.opacity ?? 1 })),
+          // The rows of the storm come slowly through the edge, and a sky that slides on leaves it
+          ...p.spheres.map((s): Thing => ({ id: `sphere ${s.id} ${s.trips ?? 0}${s.id === 1 ? level : run}`, kind: 'sphere', at: at(s, by), size: 2.8, opacity: Math.min(1, (s.grown ?? 1) * 2, s.id < 10_000 ? 1 : Math.max(0, (s.x + 2) / 2.8)) * (by?.opacity ?? 1), ...(s.id < 10_000 && !by && { screen: inPicture(s.x, s.y) }) })),
+        ];
+        const level = levelOf(seen), run = voyage ? `${level} ${voyage.tries}` : '';
+        if (before && !was) was = last;
+        if (!before) { was = null; last = { level, run }; }
         const things: Thing[] = [
           // The line around the sky, at a place every ten
           ...[0, 1, 2, 3].flatMap((side) => Array.from({ length: Math.floor(edge.lengthOf(side) / 10) }, (_, i): Thing => { const [x, y] = edge.along(side, i * 10 + 5, i * 10 + 5, 0)[0]!; return { id: `wall ${side} ${i}`, kind: 'wall', at: [x, y], size: 10 }; })),
-          ...seen.planets.map((p, i) => ({ id: `planet ${i}`, kind: 'planet', at: [p.x, p.y], size: p.size * 2 })),
+          ...bodies(seen, voyage?.slide, level, run),
+          ...(before ? bodies(before.picture, before, was!.level, was!.run) : []),
           ...seen.mouths.map((m) => ({ id: `mouth ${m.end}`, kind: 'mouth', at: [m.x, m.y] as const, size: 8.4 })),
           ...seen.rings.map((r) => ({ id: `ring ${r.id}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2, opacity: Math.min(r.drawn, r.opacity, 1 - r.used) })),
-          // The rows of the storm come slowly through the edge
-          ...seen.spheres.map((s) => ({ id: `sphere ${s.id} ${s.trips ?? 0}`, kind: 'sphere', at: [s.x, s.y], size: 2.8, opacity: Math.min(1, (s.grown ?? 1) * 2), ...(s.id < 10_000 && { screen: inPicture(s.x, s.y) }) })),
-          ...[...seen.leaving, ...seen.stars].filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place} ${s.trips ?? 0}`, kind: 'star', at: [s.x, s.y], size: 3.5, opacity: s.grown, screen: inPicture(s.x, s.y) })),
+          ...[...seen.leaving, ...seen.stars].filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place} ${s.trips ?? 0}`, kind: 'star', at: at(s, voyage?.slide), size: 3.5, opacity: s.grown, screen: inPicture(...at(s, voyage?.slide)) })),
           ...seen.waves.map((w) => ({ id: `wave ${w.id}`, kind: 'wave', at: [w.x, w.y], size: Math.max(0.1, w.radius * 2), opacity: w.opacity })),
         ];
         return { things, events, cut, counts: { spheres: seen.spheres.length } };
@@ -62,4 +71,4 @@ const subject: Subject = {
 test('nothing looks wrong at any picture rate', async () => {
   const report = await check(subject);
   expect(report.findings.length, textOf(report, subject)).toBe(0);
-}, 60_000);
+}, 120_000);

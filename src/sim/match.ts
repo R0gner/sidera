@@ -74,18 +74,30 @@ function arrive(match: Match, level: number, again = false): void {
   match.round = level + 1;
   match.tries = again ? match.tries! + 1 : 1;
   match.world = createVoyage(LEVELS[level]!.id, match.players.map((p) => p.place), 1, skyOf(match.shape), lit);
-  match.phase = 'ready'; match.left = again ? VOYAGE.again : VOYAGE.ready; match.past = 0;
+  match.phase = 'ready'; match.left = again ? VOYAGE.again : VOYAGE.ready; match.past = 0; match.early = [];
+}
+/** On the way into the first circle: who has pressed by now, or nobody as long as it does not count yet */
+function landed(match: Match, pressed: readonly number[], events: Happening[]): readonly number[] {
+  const isNew = match.tries === 1, from = isNew ? VOYAGE.lands : VOYAGE.seen, early = match.early!;
+  if (match.past > from) return pressed;
+  if (isNew) { for (const p of pressed) if (!early.includes(p)) early.push(p); } else for (const star of pressed) events.push({ type: 'refused', star });
+  return match.past < from ? [] : early.splice(0);
 }
 /** All out: the level begins again. Somebody at the goal: the next one, and after the last one it is celebrated. */
 function stepLevel(match: Match, pressed: readonly number[], events: Happening[]): void {
   const { world } = match, level = match.round - 1;
-  stepVoyage(world, pressed, events);
-  if (match.phase === 'fly') {
+  if (match.phase === 'ready' || match.phase === 'fly') {
+    // The sky never waits. What is called ready is only that its name stands there.
+    match.past++;
+    stepVoyage(world, match.phase === 'ready' ? landed(match, pressed, events) : pressed, events);
+    if (match.phase === 'ready' && --match.left <= 0) { match.phase = 'fly'; events.push({ type: 'go' }); }
     if (!world.over) return;
+    match.past = 0;
     match.phase = 'over'; match.left = world.reached === NOBODY ? VOYAGE.lost : VOYAGE.won;
     events.push({ type: 'over' });
     return;
   }
+  stepVoyage(world, pressed, events);
   match.past++;
   if (--match.left > 0) return;
   if (world.reached !== NOBODY && level === LEVELS.length - 1) { match.winner = world.reached!; match.phase = 'done'; match.past = 0; events.push({ type: 'done' }); return; }
@@ -120,6 +132,7 @@ export function stepMatch(match: Match, pressed: readonly number[]): Happening[]
   const events: Happening[] = [];
   switch (match.phase) {
     case 'ready':
+      if (match.settings.mode === 'voyage') { stepLevel(match, pressed, events); return events; }
       // Whoever presses now looks for their star, so it shows itself
       for (const star of pressed) events.push({ type: 'refused', star });
       if (--match.left <= 0) { match.phase = 'fly'; events.push({ type: 'go' }); }
@@ -163,8 +176,8 @@ export function joinMatch(match: Match, seat: Seat): void {
 /** With fewer than two there is nothing left to play, whoever calls this looks for it */
 export function leaveMatch(match: Match, place: number): Happening[] {
   const events: Happening[] = [];
-  if (match.phase === 'fly') removeStar(match.world, place, events);
-  if (match.phase === 'ready') match.world.stars = match.world.stars.filter((s) => s.id !== place);
+  if (match.phase === 'fly' || (match.phase === 'ready' && match.settings.mode === 'voyage')) removeStar(match.world, place, events);
+  if (match.phase === 'ready' && match.settings.mode !== 'voyage') match.world.stars = match.world.stars.filter((s) => s.id !== place);
   match.players = match.players.filter((p) => p.place !== place);
   match.minds = match.minds.filter((m) => m.place !== place);
   return events;

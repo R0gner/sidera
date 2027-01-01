@@ -86,6 +86,6 @@ export const sphere = (b: Brush, look: SphereLook, s: SeenSphere, time: number):
   if (s.grown === undefined || s.grown === 1) { if (s.owner === FOE) foe(b, s, time); else SPHERES[look](b, s, time); return; }
   const { ctx } = b, { x, y, grown } = s;
   ctx.save(); ctx.translate(x, y); ctx.scale(grown, grown); ctx.translate(-x, -y);
-  b.faint(Math.min(1, grown * 2), () => SPHERES[look](b, s, time));
+  b.faint(Math.min(1, grown * 2), () => { if (s.owner === FOE) foe(b, s, time); else SPHERES[look](b, s, time); });
   ctx.restore();
 };

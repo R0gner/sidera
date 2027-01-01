@@ -95,8 +95,12 @@ export const VOYAGE = {
   goal: 5.5,
   /** So near is enough for a fragment */
   fragment: 3.2,
-  /** Until everybody can let go: in a new level, and when it is tried again. What one sees after nobody is left, and after the goal. */
-  ready: seconds(1.9), again: seconds(0.25), lost: seconds(0.7), won: seconds(3),
+  /** How long the name of a new level stands there, or which try it is: everybody flies already. What one sees after nobody is left, and after the goal. */
+  ready: seconds(1.9), again: seconds(0.9), lost: seconds(0.35), won: seconds(1.7),
+  /** The way of everybody into the first circle: from one level to the next, and back when it is tried again */
+  slides: seconds(1.1), comes: seconds(0.65),
+  /** From then on a press counts. On the way into a new level it waits for that, and before a new try nobody is to be seen yet. */
+  lands: seconds(0.5), seen: seconds(0.15),
 } as const;
 export const BILLIARDS = {
   /** What a sphere gets of the flight of whoever pushes it, and how quick it is at most then. A dash pushes harder, because it is quicker. */

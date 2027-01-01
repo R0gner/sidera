@@ -112,13 +112,15 @@ export interface Match {
   round: number; phase: 'ready' | 'fly' | 'over' | 'done';
   /** Steps until the next phase */
   left: number;
-  /** Steps since the round was over, or in the last phase since the match was won */
+  /** Steps since the round was over, in a voyage also since a try has begun, or in the last phase since the match was won */
   past: number;
   world: World;
   /** The place of whoever has won the match, or NOBODY */
   winner: number;
   /** Only in a voyage: how often this level was tried, with this time */
   tries?: number;
+  /** Only in a voyage: who has pressed on the way into a level, until it counts */
+  early?: number[];
   /** What computer players have in mind */
   minds: Mind[];
 }
