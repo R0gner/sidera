@@ -3,13 +3,13 @@
  * that is the same in ship.ts, poster.ts and glow.ts but for its colours. By the size of its field one sees what one gets: a small grey one is
  * that of a moon, a blue one of a planet, a large yellow one of a sun. Its edge is a thin line, exactly where it ends.
  */
-import { NOBODY, type PlanetPlan } from '../sim/index.ts';
+import { FOE, NOBODY, type PlanetPlan } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
 import type { World } from './globe.ts';
 import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar, type SeenWave } from './scene.ts';
-import { SPHERES, type SphereLook } from './spheres.ts';
+import { sphere, type SphereLook } from './spheres.ts';
 import { RAD, within } from './surfaces.ts';
 
 /** Where its map says nothing else, a field smaller than `planet` is that of a moon, from `sun` on that of a sun. No map has such a one near to these: tests/unit/space.test.ts. */
@@ -126,8 +126,8 @@ export function moving(b: Brush, picture: Picture, width: number, spheres: Spher
   for (const w of picture.waves) if (w.radius > 0) wave(b, w, ways.flat);
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.stars) wake(b, star);
-  if (ways.halo) for (const s of picture.spheres) ways.halo(b, s);
-  for (const s of picture.spheres) SPHERES[spheres](b, s, time);
+  if (ways.halo) for (const s of picture.spheres) if (s.owner !== FOE) ways.halo(b, s);
+  for (const s of picture.spheres) sphere(b, spheres, s, time);
   for (const star of picture.stars) {
     if (!star.grown) continue;
     if (star.won) winner(b, star, time, ways.flat);

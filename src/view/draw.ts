@@ -6,8 +6,9 @@ import { begin, isThere, prepare } from './globe.ts';
 import { COMET, SIZES, TIMES, type Design } from './look.ts';
 import { inkOf, lookOf } from './looks.ts';
 import { soft, type Picture, type SeenSphere } from './scene.ts';
-import { SPHERES, type SphereLook } from './spheres.ts';
+import { sphere, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
+import { arrival, goal, walls } from './voyage.ts';
 import { Wall } from './wall.ts';
 
 /** Where the sky is in the window, in pixels of the page */
@@ -41,7 +42,7 @@ export function sampler(canvas: HTMLCanvasElement, design: Design, look: SphereL
   if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext('2d')!, b = new Brush(ctx, looks, inkOf(design)), scale = Math.min(h / 6.4, w / 26), y = h / scale / 2, across = w / scale, t = seconds % SAMPLE.loop, since = t - SAMPLE.take;
-  const ball = (id: number, x: number, owner: number, fill = 1, taken = 1): void => { const s: SeenSphere = { id, owner, x, y, fill: owner === NOBODY ? 0 : fill, taken }; lookOf(design).halo?.(b, s); SPHERES[look](b, s, seconds); };
+  const ball = (id: number, x: number, owner: number, fill = 1, taken = 1): void => { const s: SeenSphere = { id, owner, x, y, fill: owner === NOBODY ? 0 : fill, taken }; lookOf(design).halo?.(b, s); sphere(b, look, s, seconds); };
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = b.ink.night; ctx.fillRect(0, 0, w, h);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -97,6 +98,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   const inside = new Wall(frame, picture.walls.filter((w) => w.deep > 0)), brush = new Brush(ctx, looks, ink);
   inside.trace(ctx, 0); ctx.clip();
   look.fields(brush, picture);
+  if (picture.voyage) { walls(brush, picture.voyage); goal(brush, picture.voyage, picture.time); }
   ctx.restore();
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
   if (edge) look.margin(brush, edge);
@@ -104,6 +106,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.save();
   inside.trace(ctx, 0); ctx.clip();
   look.sky(brush, picture, frame, spheres);
+  if (picture.voyage) arrival(brush, picture.voyage, frame.width);
   ctx.restore();
   look.wall(brush, new Wall(frame, picture.walls));
   if (!glory) return;

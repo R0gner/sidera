@@ -6,7 +6,7 @@ import type { Festive } from './looks.ts';
 import { figure, wake } from './figure.ts';
 import { INK } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
-import { SPHERES, type SphereLook } from './spheres.ts';
+import { sphere, type SphereLook } from './spheres.ts';
 import type { Wall } from './wall.ts';
 
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
@@ -171,7 +171,7 @@ export function sky(b: Brush, picture: Picture, { width }: Frame, spheres: Spher
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.stars) wake(b, star);
-  for (const s of picture.spheres) SPHERES[spheres](b, s, picture.time);
+  for (const s of picture.spheres) sphere(b, spheres, s, picture.time);
   for (const star of picture.stars) {
     if (!star.grown) continue;
     if (star.won) crown(b, star, picture.time);

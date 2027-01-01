@@ -19,7 +19,7 @@ export interface Level extends MapPlan {
 }
 
 /** Groups of so many close together, and a gap after each. shift: how far all of them are on their way, as a part of a group. */
-const rows = (groups: number, many: number, apart: number, shift = 0): number[] => Array.from({ length: groups * many }, (_, i) => (((Math.floor(i / many) + (i % many) * apart + shift) / groups) % 1));
+const rows = (groups: number, many: number, apart: number, shift = 0.1): number[] => Array.from({ length: groups * many }, (_, i) => (((Math.floor(i / many) + (i % many) * apart + shift) / groups) % 1));
 /** A wall from the top to the bottom with one way through */
 const gate = (x: number, y: number, room: number): Wall[] => [{ x0: x, y0: -2, x1: x, y1: y - room / 2 }, { x0: x, y0: y + room / 2, x1: x, y1: 92 }];
 const down = (x: number, seconds: number, at: number[]): Stream => ({ x0: x, y0: -3, x1: x, y1: 93, seconds, at }), up = (x: number, seconds: number, at: number[]): Stream => ({ x0: x, y0: 93, x1: x, y1: -3, seconds, at });
@@ -42,7 +42,7 @@ export const LEVELS: readonly Level[] = [
     id: 'walls', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 72 },
     planets: [{ x: 18, y: 32, size: 2.5, field: 14 }, { x: 56, y: 58, size: 2.5, field: 14 }, { x: 94, y: 32, size: 2.5, field: 14 }, { x: 131, y: 58, size: 2.5, field: 12 }],
     walls: [...gate(37, 66, 24), ...gate(75, 24, 24), ...gate(113, 66, 24)],
-    streams: [down(33, 14, rows(3, 3, 0.1)), up(71, 14, rows(3, 3, 0.1)), down(109, 14, rows(3, 3, 0.1)), { x0: 60, y0: 88, x1: 163, y1: 88, seconds: 12, at: rows(4, 3, 0.15) }],
+    streams: [down(33, 14, rows(3, 3, 0.1)), up(71, 14, rows(3, 3, 0.1)), down(109, 14, rows(3, 3, 0.1))],
   },
 ];
 

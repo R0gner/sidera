@@ -26,7 +26,7 @@ test('light comes from the nearest sun and wanders over to another one without a
 });
 test('the first planet of a map is the Earth, and moons do not count', () => {
   const planet = (field: number) => ({ x: 0, y: 0, size: 2, field, hole: false, near: [], dents: [] });
-  expect(bodiesOf({ walls: [], planets: [planet(11), planet(19), planet(14), planet(21)], spheres: [], stars: [], rings: [], waves: [], ready: false, time: 0 }).map((b) => b.world)).toEqual(['moon', 'earth', 'moon', 'jupiter']);
+  expect(bodiesOf({ voyage: null, walls: [], planets: [planet(11), planet(19), planet(14), planet(21)], spheres: [], stars: [], rings: [], waves: [], ready: false, time: 0 }).map((b) => b.world)).toEqual(['moon', 'earth', 'moon', 'jupiter']);
 });
 test('every surface is worked out in small steps, and is whole', () => {
   for (const name of SURFACE_NAMES) {

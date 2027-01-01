@@ -8,7 +8,7 @@ export function make<K extends keyof HTMLElementTagNameMap>(what: K | `${K}.${st
   return e;
 }
 
-const SAME = ['class', 'aria-label', 'aria-hidden'] as const;
+const SAME = ['class', 'aria-label', 'aria-hidden', 'aria-pressed'] as const;
 /** Makes what stands in the page into what should stand there. Elements stay, only what is different changes, so nothing that is there appears once more. */
 export function settle(parent: Element, wanted: readonly Node[]): void {
   const there = Array.from(parent.childNodes);
