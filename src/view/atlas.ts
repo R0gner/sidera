@@ -101,7 +101,7 @@ function lighthouse(b: Brush, { x, y, size, field }: SeenPlanet, time: number): 
 }
 /** One end of a wormhole, coloured by hand: lines that wind into it, and two circles with degrees that turn against each other */
 function mouth(b: Brush, m: SeenMouth, time: number): void {
-  const { x, y, end } = m, color = end ? INK.orange : INK.green, way = end ? -1 : 1, r = MOUTH.size;
+  const { x, y, second } = m, color = second ? INK.orange : INK.green, way = second ? -1 : 1, r = MOUTH.size;
   b.disc(x, y, r, DEEP);
   b.whirl(x, y, 0.5, r - 1.3, 6, 0.45 * way, 0.07, -time * 0.9 * way, color);
   b.broken(x, y, r - 0.15, 3, 0.74, time * 0.45 * way, color, 0.34); b.ticks(x, y, r, 36, () => 0.7, color, 0.14, time * 0.45 * way);

@@ -45,7 +45,8 @@ export class Ways {
   constructor(id: string, sky: Sky) {
     const laid = laidIn(id, sky), { level, goal, walls, shut, fragments } = laid, by = level.barrier ?? level.door, lever = by && createVoyage(id, [0], 1, sky).planets[by.planet]!, closed = endsAt(laid, 0, false);
     this.goal = new Grid(sky, goal, walls, endsAt(laid, 0, true));
-    this.fragments = fragments.map((f) => ({ ...f, grid: new Grid(sky, f, walls, closed) }));
+    const planets = createVoyage(id, [0], 1, sky).planets, all = level.clock ? level.clock.marks.map((i) => ({ x: planets[i]!.x, y: planets[i]!.y })) : fragments;
+    this.fragments = all.map((f) => ({ ...f, grid: new Grid(sky, f, walls, closed) }));
     this.door = lever ? { shut: new Grid(sky, goal, shut, closed), lever: new Grid(sky, lever, shut, closed), x: lever.x, y: lever.y } : null;
   }
   from(x: number, y: number, world: World): number {
@@ -55,7 +56,8 @@ export class Ways {
     const missing = this.fragments.filter((_, i) => !trip.got.includes(i));
     // The shortest way over all that are missing
     const over = (at: Spot, left: typeof missing): number => (left.length ? Math.min(...left.map((f) => f.grid.from(at.x, at.y) + over(f, left.filter((o) => o !== f)))) : this.goal.from(at.x, at.y));
-    if (missing.length) return over({ x, y }, missing);
+    // Somebody who winds up a mark gets nearer to all that comes after it
+    if (missing.length) return over({ x, y }, missing) - 30 * Math.max(0, ...trip.wound.map((w) => w % 1));
     const { door } = this, far = this.goal.from(x, y);
     if (!door || door.shut.from(x, y) < 390) return far;
     return trip.open ? far : door.lever.from(x, y) + this.goal.from(door.x, door.y) + 20;
@@ -83,7 +85,7 @@ function after(way: Way, press: boolean, steps: number): Way | null {
 /** What a press would be right now. null: nothing that helps. */
 const wouldBe = (w: World): 'release' | 'hold' | 'dash' | null => { const s = star(w); return s.hold !== NOBODY ? 'release' : fieldAt(w.planets, s.x, s.y) !== NOBODY ? 'hold' : s.dash || s.rest ? null : 'dash'; };
 function keyOf(w: World): string {
-  const s = star(w), { lit, open, got, woken } = w.trip!, trip = `${lit} ${open > 0} ${got.join()} ${Math.round(woken / 30)}`;
+  const s = star(w), { lit, open, got, woken, wound } = w.trip!, trip = `${wound.map((x) => Math.ceil(x * 6)).join('')} ${lit} ${open > 0} ${got.join()} ${Math.round(woken / 30)}`;
   if (s.hold !== NOBODY) return `${trip} ${s.hold} ${s.spin} ${Math.round(s.angle * 7) % 44} ${Math.round(s.radius / 1.5)} ${Math.ceil(s.rest / 20)}`;
   return `${trip} ${Math.round(s.x / 1.5)} ${Math.round(s.y / 1.5)} ${Math.round(Math.atan2(s.dy, s.dx) * 5)} ${Math.ceil(s.dash / 5)} ${Math.ceil(s.rest / 20)}`;
 }

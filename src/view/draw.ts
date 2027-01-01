@@ -9,7 +9,7 @@ import { soft, type Picture, type SeenSphere } from './scene.ts';
 import type { Sign } from './signs.ts';
 import { sphere, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
-import { arrival, barrier, beacon, door, fragments, goal, walls } from './voyage.ts';
+import { arrival, barrier, bars, beacon, beams, beats, door, fragments, goal, marks, walls, wheels } from './voyage.ts';
 import { Wall } from './wall.ts';
 
 /** Where the sky is in the window, in pixels of the page */
@@ -104,7 +104,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
     look.fields(brush, p);
     if (!p.voyage) return;
     const { voyage, time } = p;
-    walls(brush, voyage); barrier(brush, voyage); door(brush, voyage, time); beacon(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time);
+    wheels(brush, voyage); beams(brush, voyage); walls(brush, voyage); bars(brush, voyage); beats(brush, voyage); marks(brush, voyage, time); barrier(brush, voyage); door(brush, voyage, time); beacon(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time);
   };
   if (before) beside(before, () => ground(before.picture));
   if (slide) beside(slide, () => ground(picture)); else ground(picture);

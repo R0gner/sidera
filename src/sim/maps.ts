@@ -24,6 +24,8 @@ export interface PlanetPlan {
   quick?: number;
   /** Which planet it makes an eight with. Both say so, neither moves, and they stay as far from each other in every sky. */
   eight?: number;
+  /** Only in a voyage: its field is there for so many seconds and then gone for so many, and how far that is at the beginning */
+  beat?: { on: number; off: number; at: number };
 }
 export interface MapPlan {
   id: string;

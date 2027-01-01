@@ -14,6 +14,8 @@ export interface Wall { x0: number; y0: number; x1: number; y1: number }
 export interface Stream extends Wall { seconds: number; at: readonly number[]; /** It leads through the middle of this end of a wormhole, and goes on from the other one */ hole?: number }
 /** One end of a wormhole, in a voyage it may move like a planet */
 export type End = Pick<PlanetPlan, 'x' | 'y' | 'path'>;
+export interface Wheel { x: number; y: number; radius: number; seconds: number; at: readonly number[] }
+export interface Turnstile { x: number; y: number; long: number; arms: number; seconds: number; at: number }
 export interface Level extends MapPlan {
   /** How far from the first planet everybody begins, and which way round */
   start: { radius: number; spin: 1 | -1 };
@@ -30,6 +32,14 @@ export interface Level extends MapPlan {
   door?: { planet: number; end: number; to: { x: number; y: number }; stays: number };
   /** A chain of hostile spheres that goes round on its way for ever, and its last link is gold. Whoever touches that makes it shorter, and it goes on with the next speed. Without any link the goal opens. way: each part of it ends in a wormhole, and the next one begins at the other end. */
   snake?: { way: readonly (readonly (readonly [number, number])[])[]; links: number; speeds: readonly number[] };
+  /** Hostile spheres on a circle around a place, once round in so many seconds, less than 0: the other way. at: where each of them is, in turns. */
+  wheels?: readonly Wheel[];
+  /** Bars around a middle that push whoever they meet, and put nobody out */
+  turnstiles?: readonly Turnstile[];
+  /** Light from a planet that goes round and puts out whoever it meets. Whatever stands in its way gives shade. */
+  beams?: readonly { planet: number; seconds: number; at: number }[];
+  /** The same from the middle of the goal, and with every planet of marks around which somebody has gone once it turns with the next time */
+  clock?: { hands: readonly { at: number; seconds: readonly number[] }[]; marks: readonly number[] };
   /** The goal is only open once all of them are found */
   fragments?: readonly { x: number; y: number }[];
   /** A hostile sphere that follows whoever is nearest, so quick, once somebody has let go */
@@ -192,12 +202,81 @@ export const LEVELS: readonly Level[] = [
     streams: [up(82, 14, rows(3, 6, 0.1))],
     snake: { links: 27, speeds: [19, 24, 29], way: [[[128, 74], [140, 62], [124, 45], [104, 30], [82, 45], [60, 62], [44, 45], [38, 74]], [[128, 16], [104, 12], [82, 26], [82, 64], [104, 78], [82, 84], [60, 74], [44, 56], [48, 36], [38, 16]]] },
   },
+  // The third world: clockwork. Three moons go round, and each of them takes one along.
+  {
+    id: 'satellites', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 148, y: 26 },
+    planets: [{ x: 16, y: 64, size: 2.5, field: 14 }, ...[0, 1, 2].map((i): PlanetPlan => ({ x: 80, y: 45, size: 2, field: 11, kind: 'moon', path: { x: 28, y: 28, seconds: 16, at: i / 3 } })), { x: 80, y: 45, size: 7, field: 0, kind: 'sun' }],
+    walls: [...gate(38, 26, 26), ...gate(122, 64, 26)],
+  },
+  // Two fields are one, and in the middle one changes over
+  {
+    id: 'eightfold', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 18, y: 24, size: 2.5, field: 14 }, { x: 66, y: 45, size: 3, field: 19, kind: 'planet', eight: 2 }, { x: 94, y: 45, size: 3, field: 19, kind: 'planet', eight: 1 }],
+    walls: [{ x0: 80, y0: -2, x1: 80, y1: 37 }, { x0: 80, y0: 53, x1: 80, y1: 92 }, ...gate(118, 30, 26)],
+    streams: [down(40, 14, rows(3, 4, 0.1)), up(124, 14, rows(3, 4, 0.1))],
+  },
+  // Where the gaps are one gets in and out
+  {
+    id: 'gears', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 148, y: 72 },
+    planets: [{ x: 16, y: 24, size: 2.5, field: 13 }, { x: 60, y: 45, size: 3, field: 14 }, { x: 102, y: 45, size: 3, field: 14 }],
+    wheels: [{ x: 60, y: 45, radius: 19, seconds: 14, at: rows(3, 3, 0.1) }, { x: 102, y: 45, radius: 19, seconds: -14, at: rows(3, 3, 0.1) }],
+    walls: [{ x0: 81, y0: -2, x1: 81, y1: 32 }, { x0: 81, y0: 58, x1: 81, y1: 92 }, ...gate(128, 30, 30)],
+  },
+  // Behind a wall one is safe from the light
+  {
+    id: 'lighthouse', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 60, y: 76, size: 2.5, field: 12 }, { x: 104, y: 15, size: 2.5, field: 12 }, { x: 80, y: 45, size: 1.6, field: 0, kind: 'sun' }],
+    walls: [{ x0: 38, y0: 30, x1: 38, y1: 60 }, { x0: 64, y0: 57, x1: 77, y1: 65 }, { x0: 85, y0: 25, x1: 98, y1: 35 }, { x0: 126, y0: -2, x1: 126, y1: 56 }],
+    beams: [{ planet: 3, seconds: 11, at: 0.3 }],
+  },
+  // Nowhere else one gets round so quickly
+  {
+    id: 'quick', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 },
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 80, y: 45, size: 1.2, field: 30, quick: 1.5, kind: 'neutron' }],
+    walls: [...gate(42, 45, 24), ...gate(118, 45, 24)],
+    streams: [down(60, 12, rows(3, 5, 0.1)), up(100, 12, rows(3, 5, 0.1))],
+  },
+  // A field that goes lets go of everybody
+  {
+    id: 'blink', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 72 },
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 56, y: 28, size: 2.5, field: 14, beat: { on: 3, off: 2, at: 0 } }, { x: 94, y: 62, size: 2.5, field: 14, beat: { on: 3, off: 2, at: 2.5 } }, { x: 131, y: 28, size: 2.5, field: 13, beat: { on: 3, off: 2, at: 0 } }],
+    walls: [...gate(37, 45, 24), ...gate(75, 45, 24), ...gate(113, 45, 24)],
+    streams: [down(41, 14, rows(3, 4, 0.1)), up(79, 14, rows(3, 4, 0.1)), down(117, 14, rows(3, 4, 0.1))],
+  },
+  // It pushes, and puts nobody out
+  {
+    id: 'turnstile', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 45 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 78, y: 72, size: 2.5, field: 13 }, { x: 78, y: 18, size: 2.5, field: 13 }, { x: 134, y: 72, size: 2.5, field: 12 }],
+    walls: [...gate(48, 45, 30), ...gate(108, 45, 30)], turnstiles: [{ x: 48, y: 45, long: 13, arms: 3, seconds: 9, at: 0 }, { x: 108, y: 45, long: 13, arms: 3, seconds: -9, at: 0.1 }],
+    streams: [down(63, 14, rows(3, 3, 0.1)), up(93, 14, rows(3, 3, 0.1))],
+  },
+  // And the shade goes round with the moon
+  {
+    id: 'twolights', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 45 },
+    planets: [{ x: 16, y: 45, size: 2.5, field: 13 }, { x: 80, y: 45, size: 3.5, field: 15, kind: 'planet' }, { x: 80, y: 45, size: 3, field: 9, kind: 'moon', path: { x: 27, y: 27, seconds: 10, at: 0.5 } }, { x: 56, y: 12, size: 1.6, field: 0, kind: 'sun' }, { x: 104, y: 78, size: 1.6, field: 0, kind: 'sun' }],
+    walls: [{ x0: 32, y0: 14, x1: 32, y1: 64 }, { x0: 128, y0: 26, x1: 128, y1: 76 }],
+    beams: [{ planet: 3, seconds: 10, at: 0.25 }, { planet: 4, seconds: -10, at: 0.5 }],
+  },
+  // Everything in the same beat
+  {
+    id: 'works', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 20 },
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 62, y: 30, size: 3, field: 13 }, { x: 104, y: 66, size: 2.5, field: 14, beat: { on: 3, off: 3, at: 0 } }, { x: 134, y: 84, size: 1.6, field: 0, kind: 'sun' }],
+    walls: [...gate(38, 45, 28), ...gate(84, 60, 26), { x0: 120, y0: 44, x1: 120, y1: 92 }], turnstiles: [{ x: 84, y: 60, long: 11, arms: 2, seconds: 12, at: 0 }],
+    wheels: [{ x: 62, y: 30, radius: 18, seconds: 12, at: rows(3, 6, 0.1) }], beams: [{ planet: 3, seconds: 6, at: 0.5 }], streams: [down(44, 12, rows(3, 5, 0.1)), up(126, 12, rows(3, 4, 0.1))],
+  },
+  // Once around each of the four, and with each of them the quick hand gets quicker
+  {
+    id: 'clock', rings: 0, start: { radius: 7.5, spin: 1 }, goal: { x: 80, y: 45 },
+    planets: [{ x: 13, y: 45, size: 2.5, field: 11 }, { x: 44, y: 16, size: 2.5, field: 12 }, { x: 116, y: 16, size: 2.5, field: 12 }, { x: 116, y: 74, size: 2.5, field: 12 }, { x: 44, y: 74, size: 2.5, field: 12 }],
+    walls: [{ x0: 28, y0: 31, x1: 28, y1: 59 }, { x0: 142, y0: 31, x1: 142, y1: 59 }],
+    clock: { hands: [{ at: 0.72, seconds: [32, 32, 32, 32] }, { at: 0.28, seconds: [-20, -17, -14, -11] }], marks: [1, 2, 3, 4] },
+  },
 ];
 
 export const levelOf = (id: string): Level | undefined => LEVELS.find((l) => l.id === id);
 
 /** What of a level lies in a sky of this shape */
-export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number }
+export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number; wheels: readonly Wheel[]; turnstiles: readonly Turnstile[]; beams: NonNullable<Level['beams']> }
 export interface Link { x: number; y: number; jump?: number }
 /** So far apart are two places on the way of the snake */
 export const STEP = 0.2;
@@ -228,10 +307,11 @@ export function laidIn(id: string, { width, height }: Sky): Laid {
   const level = levelOf(id) ?? LEVELS[0]!, wide = width / SKY.width, high = height / SKY.height;
   const lay = <W extends Wall>(w: W): W => ({ ...w, x0: w.x0 * wide, y0: w.y0 * high, x1: w.x1 * wide, y1: w.y1 * high });
   const walls = (level.walls ?? []).map(lay), spot = <S extends { x: number; y: number }>(s: S): S => ({ ...s, x: s.x * wide, y: s.y * high });
-  const ends = (level.holes ?? []).map((e): End => ({ ...spot(e), ...(e.path && { path: { ...e.path, x: e.path.x * wide, y: e.path.y * high } }) })), { door, snake } = level;
+  const { beams = [], clock } = level, ends = (level.holes ?? []).map((e): End => ({ ...spot(e), ...(e.path && { path: { ...e.path, x: e.path.x * wide, y: e.path.y * high } }) })), { door, snake } = level;
   const laid: Laid = {
     level, goal: spot(level.goal), walls, shut: level.barrier ? [...walls, lay(level.barrier.wall)] : walls, streams: (level.streams ?? []).map(lay), fragments: (level.fragments ?? []).map(spot),
-    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], needs: snake ? snake.speeds.length : (level.fragments ?? []).length,
+    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], needs: clock ? clock.marks.length : snake ? snake.speeds.length : (level.fragments ?? []).length,
+    wheels: (level.wheels ?? []).map(spot), turnstiles: (level.turnstiles ?? []).map(spot), beams,
   };
   last = { id, width, height, laid };
   return laid;

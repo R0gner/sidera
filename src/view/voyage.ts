@@ -48,6 +48,44 @@ export function walls(b: Brush, { walls: all }: SeenVoyage): void {
   ctx.restore();
 }
 
+/** Light that puts out: white between two lines, with thorns along both sides as everything hostile has */
+export function beams(b: Brush, { beams: all }: SeenVoyage): void {
+  const { ctx } = b, { print } = b.ink, half = VOYAGE.beam;
+  for (const { x0, y0, x1, y1, opacity } of all) b.faint(opacity, () => {
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    b.faint(0.45, () => { ctx.fillStyle = print; ctx.fillRect(0, -half, long, half * 2); });
+    ctx.strokeStyle = print; ctx.lineWidth = 0.3; ctx.beginPath();
+    for (const side of [-half, half]) { ctx.moveTo(0, side); ctx.lineTo(long, side); }
+    for (let x = 1.5; x < long; x += 2.6) for (const side of [-1, 1]) { ctx.moveTo(x, side * half); ctx.lineTo(x + 0.35, side * (half + 0.75)); }
+    ctx.stroke(); ctx.restore();
+  });
+}
+/** They push and put nobody out, so they are as smooth as walls, and round in their middle */
+export function bars(b: Brush, { bars: all }: SeenVoyage): void {
+  const { ctx } = b, { print, night } = b.ink;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [color, wide] of [[print, VOYAGE.wall * 2], [night, VOYAGE.wall * 2 - 0.4]] as const) for (const w of all) b.faint(w.opacity, () => b.line([[w.x0, w.y0], [w.x1, w.y1]], color, wide));
+  ctx.restore();
+  for (const w of all) b.faint(w.opacity, () => { b.disc(w.x0, w.y0, 1.7, print); b.disc(w.x0, w.y0, 0.8, night); });
+}
+/** The way of the spheres of a wheel */
+export function wheels(b: Brush, { wheels: all }: SeenVoyage): void { for (const { x, y, radius } of all) b.faint(0.25, () => b.ring(x, y, radius, b.ink.print, 0.25)); }
+/** Around a field that goes a line runs out, and around one that comes it grows */
+export function beats(b: Brush, { beats: all }: SeenVoyage): void {
+  for (const { x, y, field, on, left } of all) { b.faint(0.35, () => b.broken(x, y, field, 24, 0.5, 0, b.ink.print, 0.2)); b.ring(x, y, field + 0.8, b.ink.print, 0.45, -TURN / 4, -TURN / 4 + TURN * (on ? left : 1 - left)); }
+}
+/** Gold grows around whatever somebody goes round, and stays when they are once around */
+export function marks(b: Brush, { marks: all }: SeenVoyage, time: number): void {
+  const { gold, asleep } = b.ink;
+  for (const { x, y, size, wound, lit } of all) {
+    const r = size + 1.4;
+    b.ring(x, y, r, asleep, 0.3); b.ticks(x, y, r + 1.5, 12, () => 0.7, asleep, 0.25);
+    b.ring(x, y, r, gold, 0.7, -TURN / 4, -TURN / 4 + TURN * Math.max(wound, lit ? 1 : 0));
+    b.faint(lit, () => { b.faint(0.2, () => b.disc(x, y, r + 1.6, gold)); b.ticks(x, y, r + 1.6, 12, (i) => (i % 2 ? 0.8 : 1.4), gold, 0.4, time * 0.12); });
+  }
+}
+
 /** Part of a line, from one place on it to another, 0 to 1 */
 const partOf = ({ x0, y0, x1, y1 }: Wall, from: number, to: number): [number, number][] => [from, to].map((p) => [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p]);
 /** Gold and with dashes: it can be opened. It goes back into both of its ends, and a dotted line leads to the planet that does it. */

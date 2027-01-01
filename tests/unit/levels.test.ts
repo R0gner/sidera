@@ -1,6 +1,6 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
-import { createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { beamsAt, createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, planOf, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
@@ -253,6 +253,57 @@ test('the snake: its last link is no danger, each time it is caught it is shorte
   expect(Math.max(...way)).toBeLessThan(STAR.speed);
   sent(world, 1, { ...goal, dash: 10 });
   expect(stepped(world).map((e) => e.type)).toContain('reach');
+});
+
+// The third world
+test('a beam puts out whoever it meets, and not behind a wall or a planet', () => {
+  const world = createVoyage('lighthouse', [0], 1), laid = laidIn('lighthouse', world.sky), { planet } = laid.beams[0]!, lamp = world.planets[planet]!;
+  let free = 0, shade = 0;
+  for (let i = 0; i < 12 * RATE; i++) {
+    const [beam] = beamsAt(laid, world.planets, laid.walls, world.tick + 1, []), { x0, y0, x1, y1 } = beam!, long = hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / long, dy = (y1 - y0) / long;
+    const at = (far: number): boolean => { const one: World = structuredClone(world); sent(one, 0, { x: lamp.x + dx * far - dy * 0.5, y: lamp.y + dy * far + dx * 0.5, dx, dy }); stepped(one); return one.stars[0]!.out !== NOBODY; };
+    expect(at(8)).toBe(true); free++;
+    const beyond = lamp.size + long + 6, x = lamp.x + dx * beyond, y = lamp.y + dy * beyond;
+    if (long < 60 && x > 3 && x < 157 && y > 3 && y < 87 && world.planets.every((p) => hypot(p.x - x, p.y - y) > p.size + 3)) { expect(at(beyond), `${i}`).toBe(false); shade++; }
+    stepped(world);
+  }
+  expect(free).toBeGreaterThan(100); expect(shade).toBeGreaterThan(50);
+});
+test('a field that goes lets go of everybody, and comes again', () => {
+  const world = createVoyage('blink', [0], 1), i = 1, p = world.planets[i]!, { beat } = planOf('blink').planets[i]!;
+  sent(world, 0, { hold: i, radius: 8, angle: 0, x: p.x + 8, y: p.y });
+  expect(stepped(world, beat!.on * RATE - 2).some((e) => e.type === 'release')).toBe(false);
+  expect(stepped(world, 4).some((e) => e.type === 'release')).toBe(true);
+  expect(world.stars[0]!.hold).toBe(NOBODY); expect(p.field).toBe(0);
+  stepped(world, beat!.off * RATE);
+  expect(world.planets[i]!.field).toBeGreaterThan(0);
+});
+test('a turnstile pushes whoever is in its way, and puts nobody out', () => {
+  const world = createVoyage('turnstile', [0], 1), { x, y } = laidIn('turnstile', world.sky).turnstiles[0]!;
+  for (let i = 0; i < 20 * RATE; i++) {
+    Object.assign(world.stars[0]!, { hold: NOBODY, ...(i % 60 ? {} : { x: x + 5, y: y + 5, dx: -0.6, dy: -0.8 }) });
+    stepped(world);
+    const s = world.stars[0]!;
+    if (s.out !== NOBODY) { expect(world.spheres.some((o) => hypot(o.x - s.x, o.y - s.y) < 3)).toBe(true); Object.assign(s, { out: NOBODY }); world.over = false; }
+    expect(Number.isFinite(s.x + s.y) && s.x > 0 && s.y > 0 && s.x < 160 && s.y < 90).toBe(true);
+  }
+});
+test('the clock: once around each of the four, the quick hand gets quicker, and then both are gone', () => {
+  const world = createVoyage('clock', [0], 1), { level, goal, needs } = laidIn('clock', world.sky), quick: number[] = [], left: number[] = [];
+  for (const mark of level.clock!.marks) {
+    const before = world.trip!.hands[1]!, p = world.planets[mark]!;
+    sent(world, 0, { hold: mark, radius: 8, angle: 0, x: p.x + 8, y: p.y, safe: 1e6, out: NOBODY });
+    stepped(world, 30);
+    quick.push(Math.abs(world.trip!.hands[1]! - before));
+    // Half a circle is not enough
+    for (const e of stepped(world, 120)) if (e.type === 'fragment') left.push(e.left);
+  }
+  expect(left).toEqual([3, 2, 1, 0]); expect(world.trip!.got).toHaveLength(needs);
+  expect(quick).toEqual([...quick].sort((a, b) => a - b));
+  const still = world.trip!.hands.slice();
+  sent(world, 0, { x: goal.x - 12, y: goal.y, safe: 0 });
+  expect(stepped(world, 60).map((e) => e.type)).toContain('reach');
+  expect(world.trip!.hands).toEqual(still);
 });
 
 test('nobody ever stands still: from the first step of a level everybody circles, and a press on the way there counts once they arrive', () => {

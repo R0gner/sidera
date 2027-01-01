@@ -188,7 +188,7 @@ export class Pages {
   /** A mark for each level of the world one is in, and it leads to all of them */
   private marks(level: string): Node[] {
     const { done } = this.game.options, from = Math.floor(LEVELS.findIndex((l) => l.id === level) / WORLD) * WORLD;
-    return LEVELS.slice(from, from + WORLD).map((l) => make('i', { className: ['mark', done.includes(l.id) ? 'done' : '', l.id === level ? 'at' : ''].join(' ').trim() }));
+    return LEVELS.slice(from, from + WORLD).map((l, k) => make('i', { className: ['mark', (from + k + 1) % WORLD ? '' : 'boss', done.includes(l.id) ? 'done' : '', l.id === level ? 'at' : ''].filter(Boolean).join(' ') }));
   }
   /** Every world is a row of its levels, and the last one of each is larger. Above them stands which one is chosen. */
   private levels(): HTMLElement {
