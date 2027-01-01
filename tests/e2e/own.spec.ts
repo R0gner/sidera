@@ -218,8 +218,10 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
   for (const gap of [first.left, first.top, first.right, first.bottom]) expect(Math.abs(gap - first.room)).toBeLessThan(1);
   // In the middle of a round all of the sky is still there, with a margin
   await page.setViewportSize({ width: 1000, height: 700 });
-  await expect.poll(async () => (await look()).top).toBeGreaterThan(10);
+  // The window is smaller a moment before the page hears of it
+  await expect.poll(() => page.evaluate(() => { const { width, height } = (window as unknown as Inside).sidera.layout; return [width, height]; })).toEqual([1000, 700]);
   const other = await look();
+  expect(other.top).toBeGreaterThan(10);
   expect(other.sky).toEqual(first.sky);
   for (const gap of [other.left, other.top, other.right, other.bottom]) expect(gap).toBeGreaterThan(-1);
   await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.goal = 1e6; });
