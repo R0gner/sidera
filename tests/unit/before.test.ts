@@ -51,3 +51,15 @@ for (const [i, { id, style, bank }] of CHARACTERS.entries()) {
 test('the fuller the sky, the fuller the sound', () => {
   for (const i of CHARACTERS.keys()) { const many = (stars: number) => [1, 2, 3].reduce((n, seed) => n + listen(i, stars, 40, seed).filter((x) => ['voice', 'touch', 'drone'].includes(x.kind)).length, 0); expect(many(8)).toBeGreaterThan(many(2) * 1.5); }
 });
+test('through a wormhole one is heard, upwards from the green end and downwards from the orange one, in the key', () => {
+  for (const { style } of CHARACTERS) {
+    const tones = (mouth: number): Note[] => {
+      const notes: Note[] = [], match = createMatch([{ place: 0, bot: 'easy' }, { place: 1, bot: 'easy' }], { length: 'long', map: null }, 3);
+      new Score(style, { play: (note) => { notes.push(note); return { end: () => undefined, level: () => undefined }; } }, 3).happened(1, [{ type: 'through', star: 0, mouth, x: 0, y: 0, toX: 9, toY: 9 }], match);
+      return notes.sort((a, b) => a.at - b.at);
+    };
+    const up = tones(0), down = tones(1);
+    expect(up.length).toBe(2); expect(up[1]!.pitch).toBeGreaterThan(up[0]!.pitch); expect(down[1]!.pitch).toBeLessThan(down[0]!.pitch);
+    for (const n of [...up, ...down]) { expect(SCALE).toContain((n.pitch - style.key) % 12); expect(n.at).toBeLessThan(1.2); }
+  }
+});

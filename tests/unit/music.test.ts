@@ -191,3 +191,8 @@ test('beacon, barrier and fragments are heard, and the last fragment is the high
   const top = (left: number): number => { const { match, notes, score } = still(); score.happened(1, [{ type: 'fragment', star: 0, x: 0, y: 0, left }], match); return Math.max(...notes.filter((n) => n.kind === 'touch').map((n) => n.pitch)); };
   expect(top(2)).toBeLessThan(top(1)); expect(top(1)).toBeLessThan(top(0));
 });
+test('through a wormhole one is heard, upwards from the green end and downwards from the orange one', () => {
+  const tones = (mouth: number): number[] => { const { match, notes, score } = still(); score.happened(1, [{ type: 'through', star: 0, mouth, x: 0, y: 0, toX: 9, toY: 9 }], match); return notes.filter((n) => n.kind === 'touch' && n.who === 0).sort((a, b) => a.at - b.at).map((n) => n.pitch); };
+  const up = tones(0), down = tones(1);
+  expect(up.length).toBe(2); expect(up[1]!).toBeGreaterThan(up[0]!); expect(down).toEqual(up.slice().reverse());
+});

@@ -1,13 +1,13 @@
 /** Seen out of a spaceship: bodies as they are, with seas, clouds, craters and a night side, in a very dark sky */
-import { RING } from '../sim/index.ts';
+import { MOUTH, RING } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import { globe, put, type World } from './globe.ts';
 import type { Festive, Look } from './looks.ts';
-import { soft, type SeenPlanet, type SeenRing } from './scene.ts';
-import { added, bodies, bodiesOf, clear, drawnIn, half, horizon, lightAt, lit, margin, moving, pale, pane, ROLL, shine, turnOf, unitOf, type Body, type Ways } from './space.ts';
+import { soft, type SeenMouth, type SeenPlanet, type SeenRing } from './scene.ts';
+import { added, bodies, bodiesOf, clear, currents, drawnIn, half, horizon, lightAt, lighthouse, lit, margin, moving, pale, pane, ROLL, shine, stir, turnOf, unitOf, type Body, type Ways } from './space.ts';
 import { REACH } from './surfaces.ts';
 
-const TINT = { sun: '#ffc838', planet: '#4f9dff', moon: '#c3c9d4' } as const, EDGE = 'rgba(255,190,140,.42)';
+const TINT = { sun: '#ffc838', planet: '#4f9dff', moon: '#c3c9d4', neutron: '#9f8cff' } as const, EDGE = 'rgba(255,190,140,.42)';
 /** How much one sees of each from above */
 const PITCH: Partial<Record<World, number>> = { earth: 0.32, mars: 0.15, saturn: 0.3 };
 
@@ -41,12 +41,25 @@ function body(b: Brush, { p, i, kind, world, lx, ly }: Body, time: number, scale
   switch (kind) {
     case 'hole': hole(b, p, time); break;
     case 'sun': sun(b, p, i, time, scale, lx, ly); break;
+    // So hot that it is blue
+    case 'neutron': { const { x, y, size } = p; lighthouse(b, p, time, '#a99aff', 0.75); b.disc(x, y, size, shine(b, x, y, 0, size, [[0, '#f1ecff'], [0.5, '#b9aaff'], [1, '#7a63e8']])); break; }
     default: planet(b, p, world, i, time, scale, lx, ly);
   }
 }
 
 const WAYS: Ways = {
   flat: false,
+  /** Space that is wound up like water that runs off, with a rim of light in pieces */
+  mouth(b, m: SeenMouth, time) {
+    const { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size;
+    added(b, () => b.disc(x, y, r * 1.7, shine(b, x, y, r * 0.5, r * 1.7, [[0, clear(color, 0.3)], [0.55, clear(color, 0.2)], [1, clear(color, 0)]])));
+    b.disc(x, y, r, shine(b, x, y, 0, r, [[0, clear(b.ink.hole, 0.95)], [0.3, clear(b.ink.hole, 0.8)], [1, clear(color, 0.28)]]));
+    b.whirl(x, y, 0.7, r - 0.5, 5, 0.5 * way, 0.07, -time * 0.9 * way, shine(b, x, y, 0.6, r, [[0, clear(color, 0.95)], [0.6, clear(color, 0.75)], [1, clear(color, 0.25)]]));
+    b.broken(x, y, r - 0.1, 3, 0.74, time * 0.45 * way, color, 0.36);
+    b.broken(x, y, r - 0.95, 4, 0.6, -time * 0.6 * way, color, 0.2);
+    b.disc(x, y, 0.95, b.ink.hole);
+    stir(b, m, color);
+  },
   /** A gate that somebody has built: dark metal, whose lamps go on one after the other while it is not ready */
   ring(b, { x, y, drawn, used, opacity }: SeenRing, time) {
     const r = RING.size, from = time * 0.12 + 1.6 * soft(used) - TURN / 4, to = from + TURN * drawn, whole = drawn === 1, { gold, asleep } = b.ink;
@@ -77,14 +90,15 @@ export const SHIP: Look = {
     for (const { p, kind } of bodiesOf(picture)) {
       if (kind === 'hole') { drawnIn(b, p, picture.time, '#ffb27a'); continue; }
       const tint = TINT[kind], much = kind === 'planet' ? 1.15 : kind === 'moon' ? 0.85 : 1;
-      b.disc(p.x, p.y, p.field, shine(b, p.x, p.y, p.size, p.field, [[0, clear(tint, 0.2 * much)], [0.45, clear(tint, 0.125 * much)], [1, clear(tint, 0.1 * much)]]));
+      b.side(p.x, p.y, p.eight, () => b.disc(p.x, p.y, p.field, shine(b, p.x, p.y, p.size, p.field, [[0, clear(tint, 0.2 * much)], [0.45, clear(tint, 0.125 * much)], [1, clear(tint, 0.1 * much)]])));
+      if (kind === 'neutron') currents(b, p, picture.time, pale(tint), 0.16);
     }
   },
   margin,
   wall: ({ ctx }, edge) => edge.stroke(ctx, 'rgba(200,220,255,.62)', 0.2),
   sky(b, picture, { width }, spheres) {
     const all = bodiesOf(picture);
-    for (const it of all) { b.ring(it.p.x, it.p.y, it.p.field - 0.06, it.kind === 'hole' ? EDGE : clear(pale(TINT[it.kind]), 0.46), 0.12); lit(b, it, picture, 0.3); }
+    for (const it of all) { b.side(it.p.x, it.p.y, it.p.eight, () => b.ring(it.p.x, it.p.y, it.p.field - 0.06, it.kind === 'hole' ? EDGE : clear(pale(TINT[it.kind]), 0.46), 0.12)); lit(b, it, picture, 0.3); }
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
   },

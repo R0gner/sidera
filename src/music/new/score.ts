@@ -272,6 +272,8 @@ export class Score {
           break;
         // Only air, and at once. The piece makes a little room for it, or in double time nobody would hear it.
         case 'dash': this.play('air', at, LADDER[HOMES[e.star % 8]!]!, 0.9, PANS[e.star % 8]!, e.star); this.back(at, 0.6, 0.18); break;
+        // Gone here and there again: air, and their voice from far below to far above, or from above if they went in at the orange end
+        case 'through': { const from = this.onBeat(at), home = HOMES[e.star % 8]!; this.play('air', at, LADDER[home]!, 0.5, PANS[e.star % 8]!, e.star); (e.mouth ? [3, -1] : [-1, 3]).forEach((rungs, i) => this.voice(from + i * SIXTEENTH, e.star, home + rungs, 0.6)); break; }
         // Before a round whoever presses hears their own voice. In it nothing happens yet, and it sounds like that.
         case 'refused':
           if (this.match?.phase === 'ready') this.voice(at, e.star, HOMES[e.star % 8]!, 0.6);

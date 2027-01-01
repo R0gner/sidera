@@ -13,6 +13,8 @@ export const INK = {
   dark: '#12233f', hole: '#03060c', bright: '#ffffff',
   /** A ring that is not open yet */
   asleep: '#8294ae',
+  /** The two ends of a wormhole, always in this order. No player has these: theirs are softer. */
+  green: '#46d67c', orange: '#ff7d2e',
   ink: '#f3ebd3', quiet: '#b8c3d6', line: '#5f7596', lit: '#e9c56c',
 } as const;
 export type Ink = Record<keyof typeof INK, string>;
@@ -23,9 +25,9 @@ export type Design = (typeof DESIGNS)[number];
 /** The same words for the others: print is always what is free, gold what one wants to reach, and night lies behind everything one reads */
 export const INKS: Record<Design, Ink> = {
   chart: INK,
-  ship: { night: '#05070d', field: '#0d1728', print: '#f4f6fb', gold: '#ffcf7d', dark: '#04060b', hole: '#000000', bright: '#ffffff', asleep: '#8b95a8', ink: '#eef2fa', quiet: '#a8b4c8', line: '#4b5a74', lit: '#ffcf7d' },
-  poster: { night: '#201a2b', field: '#33293f', print: '#fffaf0', gold: '#f9bd4f', dark: '#17121f', hole: '#000000', bright: '#ffffff', asleep: '#8d8496', ink: '#fbf1dc', quiet: '#c3b8cb', line: '#6c5f7e', lit: '#f9bd4f' },
-  glow: { night: '#050a10', field: '#0b1c28', print: '#ffffff', gold: '#ffd88f', dark: '#04080d', hole: '#000000', bright: '#ffffff', asleep: '#7f93a0', ink: '#eaf3f7', quiet: '#9fb5c2', line: '#40586a', lit: '#ffd88f' },
+  ship: { night: '#05070d', field: '#0d1728', print: '#f4f6fb', gold: '#ffcf7d', dark: '#04060b', hole: '#000000', bright: '#ffffff', asleep: '#8b95a8', green: '#3fe07f', orange: '#ff7422', ink: '#eef2fa', quiet: '#a8b4c8', line: '#4b5a74', lit: '#ffcf7d' },
+  poster: { night: '#201a2b', field: '#33293f', print: '#fffaf0', gold: '#f9bd4f', dark: '#17121f', hole: '#000000', bright: '#ffffff', asleep: '#8d8496', green: '#35c76f', orange: '#f86a1f', ink: '#fbf1dc', quiet: '#c3b8cb', line: '#6c5f7e', lit: '#f9bd4f' },
+  glow: { night: '#050a10', field: '#0b1c28', print: '#ffffff', gold: '#ffd88f', dark: '#04080d', hole: '#000000', bright: '#ffffff', asleep: '#7f93a0', green: '#3df08c', orange: '#ff7a2a', ink: '#eaf3f7', quiet: '#9fb5c2', line: '#40586a', lit: '#ffd88f' },
 };
 
 /** Bodies of the spaceship as long as their surface is not there: towards the light, and away from it */
@@ -59,7 +61,7 @@ export const COMET = { head: STAR.size, rim: 0.17, edge: SIZES.line, wide: 1.5, 
 export const FIRE = ['#ee4a2c', '#ff9436', '#ffe066'] as const;
 
 /** Seconds. Calm: everything fades and grows, nothing flashes or shakes. */
-export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, fades: 2, ebbs: 0.4, won: 1.4, heard: 0.5, wobbles: 0.6, told: 0.6 } as const;
+export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, fades: 2, ebbs: 0.4, won: 1.4, heard: 0.5, wobbles: 0.6, told: 0.6, /** Into a wormhole, out of it, and until it is calm again */ passes: 0.3, comes: 0.2, stirs: 0.9 } as const;
 
 /** How a planet answers when a player hits it: how deep it is pressed in, as a length, so that the giants hardly move. At most by all of them, and how often it swings in a second. */
 export const DENT = { deep: 0.5, most: 0.4, swings: 3.4 } as const;

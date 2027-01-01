@@ -3,14 +3,15 @@
  * On a screen of another shape their places move apart or together (planIn), sizes and fields stay.
  * Fields stay inside of the sky, unless a map says `beyond`: there whoever circles turns round at the edge.
  */
+import type { Mouth } from './types.ts';
 import { levelOf } from './levels.ts';
 import { cos, sin } from './math.ts';
-import { RATE, SKY, type Sky } from './numbers.ts';
+import { MOUTH, RATE, SKY, type Sky } from './numbers.ts';
 
 export interface PlanetPlan {
   x: number; y: number; size: number; field: number;
   /** What it is, where its field would say something else: small ones are moons, large ones suns (src/view/space.ts). Only for the picture, no rule asks. */
-  kind?: 'sun' | 'planet' | 'moon';
+  kind?: 'sun' | 'planet' | 'moon' | 'neutron';
   /** Goes around x, y as far as this, once in so many seconds. Less than 0: the other way. at: where it begins, in turns. */
   path?: {
     x: number; y: number; seconds: number; at: number;
@@ -19,6 +20,10 @@ export interface PlanetPlan {
   };
   /** A black hole: whoever holds on gets so much nearer every second, and whoever touches it is out */
   pull?: number;
+  /** One circles so many times as quick around it */
+  quick?: number;
+  /** Which planet it makes an eight with. Both say so, neither moves, and they stay as far from each other in every sky. */
+  eight?: number;
 }
 export interface MapPlan {
   id: string;
@@ -29,6 +34,8 @@ export interface MapPlan {
   circling?: { planet: number; count: number; radius: number }[];
   /** So many go around along the edge */
   belt?: number;
+  /** The two ends of a wormhole, no field gets there */
+  mouths?: readonly [Mouth, Mouth];
   beyond?: true;
 }
 
@@ -123,6 +130,44 @@ export const MAPS: readonly MapPlan[] = [
     planets: [{ x: 80, y: 45, size: 5, field: 17, kind: 'sun' }, { x: 80, y: 45, size: 2.25, field: 10.5, kind: 'planet', path: EARTH }, { x: 80, y: 45, size: 1.25, field: 7, kind: 'moon', path: { ...EARTH, moon: { radius: 13.5, times: 3, at: 0.25 } } }],
     rings: 1,
   },
+  // Out on the left and in again on the right: a wormhole with an end at each side
+  {
+    id: 'wormhole',
+    planets: [{ x: 41, y: 45, size: 3, field: 17, kind: 'planet' }, { x: 119, y: 45, size: 3, field: 17, kind: 'planet' }, { x: 80, y: 20, size: 1.5, field: 13 }, { x: 80, y: 70, size: 1.5, field: 13 }],
+    rings: 1,
+    mouths: [{ x: 11, y: 45 }, { x: 149, y: 45 }],
+  },
+  // From one corner to the one farthest away
+  {
+    id: 'shortcut',
+    planets: [{ x: 80, y: 45, size: 5, field: 20, kind: 'sun' }, { x: 42, y: 62, size: 2, field: 13 }, { x: 118, y: 28, size: 2, field: 13 }, { x: 52, y: 17, size: 1.5, field: 11 }, { x: 108, y: 73, size: 1.5, field: 11 }],
+    rings: 1,
+    mouths: [{ x: 17, y: 20 }, { x: 143, y: 70 }],
+  },
+  // A tiny star that holds half of the sky, and one circles quicker in it than anywhere else
+  {
+    id: 'neutron',
+    planets: [{ x: 80, y: 45, size: 1.1, field: 35, quick: 1.5, kind: 'neutron' }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
+    rings: 1,
+  },
+  // Two of them, whose fields overlap
+  {
+    id: 'lighthouses',
+    planets: [{ x: 51, y: 45, size: 1.1, field: 30, quick: 1.5, kind: 'neutron' }, { x: 109, y: 45, size: 1.1, field: 30, quick: 1.5, kind: 'neutron' }, { x: 80, y: 14, size: 2, field: 11 }, { x: 80, y: 76, size: 2, field: 11 }],
+    rings: 1,
+  },
+  // Two whose fields are one: whoever holds on flies an eight around both
+  {
+    id: 'eight',
+    planets: [{ x: 66, y: 45, size: 3, field: 19, kind: 'planet', eight: 1 }, { x: 94, y: 45, size: 3, field: 19, kind: 'planet', eight: 0 }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
+    rings: 1,
+  },
+  // An eight on each side, upright
+  {
+    id: 'eights',
+    planets: [{ x: 42, y: 33, size: 2.5, field: 16, kind: 'planet', eight: 1 }, { x: 42, y: 57, size: 2.5, field: 16, kind: 'planet', eight: 0 }, { x: 118, y: 33, size: 2.5, field: 16, kind: 'planet', eight: 3 }, { x: 118, y: 57, size: 2.5, field: 16, kind: 'planet', eight: 2 }, { x: 80, y: 45, size: 2, field: 15 }],
+    rings: 1,
+  },
 ];
 
 export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? levelOf(id) ?? MAPS[0]!;
@@ -133,6 +178,11 @@ export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[
   const plan = planOf(id), wide = width / SKY.width, high = height / SKY.height;
   const inside = (at: number, field: number, length: number): number => (plan.beyond ? at : Math.min(length - field, Math.max(field, at)));
   const planets = plan.planets.map((p): PlanetPlan => {
+    if (p.eight !== undefined) {
+      // Both go to the same side, so the circles between them always touch
+      const q = plan.planets[p.eight]!, mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, ox = Math.abs(p.x - mx), oy = Math.abs(p.y - my);
+      return { ...p, x: inside(mx * wide, p.field + ox, width) + p.x - mx, y: inside(my * high, p.field + oy, height) + p.y - my };
+    }
     if (!p.path) return { ...p, x: inside(p.x * wide, p.field, width), y: inside(p.y * high, p.field, height) };
     const x = p.x * wide, y = p.y * high;
     // A moon has to have the way of what it circles around, so its map leaves room for it in every sky
@@ -141,6 +191,10 @@ export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[
   });
   last = { id, width, height, planets };
   return planets;
+}
+export function mouthsIn(id: string, { width, height }: Sky): readonly Mouth[] | undefined {
+  const inside = (at: number, length: number): number => Math.min(length - MOUTH.edge, Math.max(MOUTH.edge, at));
+  return planOf(id).mouths?.map(({ x, y }) => ({ x: inside((x * width) / SKY.width, width), y: inside((y * height) / SKY.height, height) }));
 }
 /** Where a planet is after so many steps, and how it moves: lengths in a second */
 export function placeOf({ x, y, path }: PlanetPlan, tick: number): { x: number; y: number; vx: number; vy: number } {

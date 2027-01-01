@@ -38,6 +38,26 @@ export class Brush {
   }
   faint(opacity: number, paint: () => void): void { const { ctx } = this, before = ctx.globalAlpha; ctx.globalAlpha = before * Math.max(0, opacity); paint(); ctx.globalAlpha = before; }
   inside(x: number, y: number, r: number, paint: () => void): void { const { ctx } = this; ctx.save(); ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TURN); ctx.clip(); paint(); ctx.restore(); }
+  /** Only inside of a field, or of the one two planets share */
+  joined(x: number, y: number, r: number, other: { x: number; y: number } | undefined, paint: () => void): void { const { ctx } = this; ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TURN); if (other) { ctx.moveTo(other.x + r, other.y); ctx.arc(other.x, other.y, r, 0, TURN); } ctx.clip(); paint(); ctx.restore(); }
+
+  /** Only on this side of the middle between x, y and the other one: where two fields are one, each paints its half and nothing lies twice */
+  side(x: number, y: number, other: { x: number; y: number } | undefined, paint: () => void): void {
+    if (!other) { paint(); return; }
+    const { ctx } = this, mx = (x + other.x) / 2, my = (y + other.y) / 2, far = Math.hypot(other.x - x, other.y - y), ux = (other.x - x) / far, uy = (other.y - y) / far, at = (out: number, along: number): [number, number] => [mx - ux * out - uy * along, my - uy * out + ux * along];
+    ctx.save(); ctx.beginPath(); ctx.moveTo(...at(0, -99)); ctx.lineTo(...at(0, 99)); ctx.lineTo(...at(199, 99)); ctx.lineTo(...at(199, -99)); ctx.clip();
+    paint();
+    ctx.restore();
+  }
+  /** Blades that wind from one circle to another, as of a whirl. wide: how much of the outer circle each has, in turns. */
+  whirl(x: number, y: number, from: number, to: number, count: number, winds: number, wide: number, turn: number, color: string | CanvasGradient): void {
+    const { ctx } = this, n = 12, at = (t: number, shift: number): [number, number] => { const r = from + (to - from) * t, a = turn + winds * TURN * t + shift * TURN; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; };
+    ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i < count; i++) { for (let k = 0; k <= n; k++) { const spot = at(k / n, i / count - (wide / 2) * (k / n)); if (k) ctx.lineTo(...spot); else ctx.moveTo(...spot); } for (let k = n; k >= 0; k--) ctx.lineTo(...at(k / n, i / count + (wide / 2) * (k / n))); ctx.closePath(); }
+    ctx.fill();
+  }
+  /** A ring in so many pieces. part: how much of it there is. */
+  broken(x: number, y: number, r: number, count: number, part: number, turn: number, color: string, width: number): void { const { ctx } = this; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); for (let i = 0; i < count; i++) { const a = turn + (i * TURN) / count; ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.arc(x, y, r, a, a + (TURN * part) / count); } ctx.stroke(); }
 
   /** A star as an area. points: how many, inner and outer: how far from the middle. */
   star(x: number, y: number, turn: number, points: number, inner: number, outer: number, color: string, round: number, edge?: string, width = 0): void {

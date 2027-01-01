@@ -18,7 +18,7 @@ const overlaps = (id: string, sky: { width: number; height: number }): Map<strin
   return out;
 };
 
-test('there are thirteen, and about half of them move', () => { expect(new Set(MAPS.map((m) => m.id)).size).toBe(13); expect(MAPS.filter((m) => m.planets.some((p) => p.path)).length).toBe(7); });
+test('there are nineteen, and seven of them move', () => { expect(new Set(MAPS.map((m) => m.id)).size).toBe(19); expect(MAPS.filter((m) => m.planets.some((p) => p.path)).length).toBe(7); });
 test('the sky is always as large, and as wide as the window within limits', () => {
   expect(skyOf(16 / 9)).toEqual(SKY);
   for (const shape of [0.5, 1, 4 / 3, 1.5, 2, 3, 9]) { const { width, height } = skyOf(shape); expect(width * height).toBeCloseTo(14_400); expect(width / height).toBeCloseTo(Math.min(SHAPES.most, Math.max(SHAPES.least, shape))); }

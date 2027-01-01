@@ -82,4 +82,10 @@ export type SphereLook = keyof typeof SPHERES;
 /** In the order of the design lab */
 export const SPHERE_LOOKS = Object.keys(SPHERES) as SphereLook[];
 /** One of them, as it was chosen. Those of a voyage always look the same. */
-export const sphere = (b: Brush, look: SphereLook, s: SeenSphere, time: number): void => (s.owner === FOE ? foe(b, s, time) : SPHERES[look](b, s, time));
+export const sphere = (b: Brush, look: SphereLook, s: SeenSphere, time: number): void => {
+  if (s.grown === undefined || s.grown === 1) { if (s.owner === FOE) foe(b, s, time); else SPHERES[look](b, s, time); return; }
+  const { ctx } = b, { x, y, grown } = s;
+  ctx.save(); ctx.translate(x, y); ctx.scale(grown, grown); ctx.translate(-x, -y);
+  b.faint(Math.min(1, grown * 2), () => SPHERES[look](b, s, time));
+  ctx.restore();
+};

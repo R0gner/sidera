@@ -3,18 +3,18 @@
  * that is the same in ship.ts, poster.ts and glow.ts but for its colours. By the size of its field one sees what one gets: a small grey one is
  * that of a moon, a blue one of a planet, a large yellow one of a sun. Its edge is a thin line, exactly where it ends.
  */
-import { FOE, NOBODY, type PlanetPlan } from '../sim/index.ts';
+import { FOE, MOUTH, NOBODY, type PlanetPlan } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
 import type { World } from './globe.ts';
-import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar, type SeenWave } from './scene.ts';
+import { soft, type Picture, type SeenMouth, type SeenPlanet, type SeenRing, type SeenStar, type SeenWave } from './scene.ts';
 import { sphere, type SphereLook } from './spheres.ts';
 import { RAD, within } from './surfaces.ts';
 
 /** Where its map says nothing else, a field smaller than `planet` is that of a moon, from `sun` on that of a sun. No map has such a one near to these: tests/unit/space.test.ts. */
 export const BORDERS = { planet: 17, sun: 27 } as const;
-export type Kind = 'moon' | 'planet' | 'sun' | 'hole';
+export type Kind = 'moon' | 'planet' | 'sun' | 'neutron' | 'hole';
 export const kindOf = ({ hole, field, kind }: { hole: boolean; field: number; kind?: PlanetPlan['kind'] }): Kind => (hole ? 'hole' : kind ?? (field >= BORDERS.sun ? 'sun' : field >= BORDERS.planet ? 'planet' : 'moon'));
 /** The first planet of a map is the Earth, and so on */
 const WORLDS: readonly World[] = ['earth', 'jupiter', 'saturn', 'mars', 'neptune'];
@@ -29,8 +29,10 @@ export function lightAt(x: number, y: number, suns: readonly { x: number; y: num
 }
 export function bodiesOf({ planets }: Picture): Body[] {
   let count = 0;
-  const kinds = planets.map(kindOf), suns = planets.filter((_, i) => kinds[i] === 'sun');
-  return planets.map((p, i) => { const kind = kinds[i]!; return { p, i, kind, world: kind === 'planet' ? WORLDS[count++ % WORLDS.length]! : kind === 'sun' ? 'sun' : 'moon', ...lightAt(p.x, p.y, kind === 'sun' ? [] : suns) }; });
+  // Two that one circles in an eight are of the same kind, so that one sees that they belong together
+  const worlds: World[] = [], next = (p: SeenPlanet, i: number): World => { const pair = planets.findIndex((q, k) => k < i && p.eight && q.x === p.eight.x && q.y === p.eight.y); return worlds[pair] ?? WORLDS[count++ % WORLDS.length]!; };
+  const kinds = planets.map(kindOf), suns = planets.filter((_, i) => kinds[i] === 'sun' || kinds[i] === 'neutron');
+  return planets.map((p, i) => { const kind = kinds[i]!, world = kind === 'planet' ? next(p, i) : kind === 'sun' ? 'sun' : 'moon'; worlds[i] = world; return { p, i, kind, world, ...lightAt(p.x, p.y, kind === 'sun' || kind === 'neutron' ? [] : suns) }; });
 }
 
 /** How each of them leans, where it begins and how many degrees it turns in a second */
@@ -70,9 +72,10 @@ export function lit(b: Brush, body: Body, picture: Picture, inwards: number): vo
   const { p } = body, { ctx } = b;
   for (const { place, angle, much } of guestsOf(body, picture)) {
     const x = p.x + Math.cos(angle) * p.field, y = p.y + Math.sin(angle) * p.field, ink = b.color(place), reach = Math.min(15, p.field * 0.8);
-    b.faint(much, () => {
-      b.inside(p.x, p.y, p.field, () => b.disc(x, y, reach, shine(b, x, y, 0, reach, [[0, clear(ink, inwards)], [0.35, clear(ink, inwards * 0.4)], [1, clear(ink, 0)]])));
-      ctx.strokeStyle = shine(b, x, y, 0, reach, [[0, clear(ink, 0.95)], [0.45, clear(ink, 0.57)], [1, clear(ink, 0)]]); ctx.lineWidth = 0.24; ctx.beginPath(); ctx.arc(p.x, p.y, p.field - 0.1, angle - 1.3, angle + 1.3); ctx.stroke();
+    // In the middle of an eight there is no edge: the light goes out towards it, and what is left of it lies in both halves alike
+    b.faint(much * (p.eight ? within(1 + (Math.hypot(x - p.eight.x, y - p.eight.y) - p.field) / 4) : 1), () => {
+      b.joined(p.x, p.y, p.field, p.eight, () => b.disc(x, y, reach, shine(b, x, y, 0, reach, [[0, clear(ink, inwards)], [0.35, clear(ink, inwards * 0.4)], [1, clear(ink, 0)]])));
+      b.side(p.x, p.y, p.eight, () => { ctx.strokeStyle = shine(b, x, y, 0, reach, [[0, clear(ink, 0.95)], [0.45, clear(ink, 0.57)], [1, clear(ink, 0)]]); ctx.lineWidth = 0.24; ctx.beginPath(); ctx.arc(p.x, p.y, p.field - 0.1, angle - 1.3, angle + 1.3); ctx.stroke(); });
     });
   }
 }
@@ -93,7 +96,7 @@ export function pane(b: Brush, { left, top, scale, width, height }: Frame, deep:
 export const unitOf = (width: number, height: number): number => Math.sqrt((width * height) / (160 * 90));
 
 /** What is flat has no light around it */
-export interface Ways { flat: boolean; ring: (b: Brush, r: SeenRing, time: number) => void; halo?: (b: Brush, s: Picture['spheres'][number]) => void }
+export interface Ways { flat: boolean; ring: (b: Brush, r: SeenRing, time: number) => void; mouth: (b: Brush, m: SeenMouth, time: number) => void; halo?: (b: Brush, s: Picture['spheres'][number]) => void }
 /** Whoever is out fades. Six motes of them drift away, and a small one stays until the next round. */
 function gone(b: Brush, { in: isIn, sunk, grown, x, y, place }: SeenStar): void {
   if (isIn || sunk) return;
@@ -119,12 +122,26 @@ function winner(b: Brush, { x, y, won }: SeenStar, time: number, flat: boolean):
     ctx.fill();
   });
 }
+/** Something quick goes round in the field of a neutron star: three broken circles, the inner ones sooner */
+export function currents(b: Brush, { x, y, field }: SeenPlanet, time: number, color: string, width: number): void { for (const [part, count, quick] of [[0.28, 2, 1.1], [0.52, 3, 0.62], [0.78, 4, 0.4]] as const) b.faint(0.32, () => b.broken(x, y, field * part, count, 0.42, time * quick, color, width)); }
+/** A neutron star is tiny and turns like a lighthouse: light to both sides, that wanders round slowly */
+export function lighthouse(b: Brush, { x, y, size }: SeenPlanet, time: number, color: string, much: number): void {
+  const { ctx } = b;
+  added(b, () => {
+    b.disc(x, y, size * 5, shine(b, x, y, size * 0.6, size * 5, [[0, clear(color, much)], [0.3, clear(color, much * 0.35)], [1, clear(color, 0)]]));
+    for (const a of [time * 0.55, time * 0.55 + TURN / 2]) for (const [long, wide] of [[15, 0.2], [11, 0.09]] as const) { ctx.fillStyle = shine(b, x, y, 0, long, [[0, clear(color, much)], [0.4, clear(color, much * 0.4)], [1, clear(color, 0)]]); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, long, a - wide, a + wide); ctx.fill(); }
+  });
+}
+/** What goes into an end of a wormhole or comes out of it is felt at both: a circle goes out, as from a drop */
+export function stir(b: Brush, { x, y, stirred }: SeenMouth, color: string): void { if (stirred < 1) b.faint(0.7 * (1 - stirred), () => b.ring(x, y, MOUTH.size + 4 * soft(stirred), color, 0.25)); }
 /** Everything that moves, in the order in which it lies above each other */
 export function moving(b: Brush, picture: Picture, width: number, spheres: SphereLook, ways: Ways): void {
   const { time } = picture;
+  for (const m of picture.mouths) ways.mouth(b, m, time);
   for (const r of picture.rings) ways.ring(b, r, time);
   for (const w of picture.waves) if (w.radius > 0) wave(b, w, ways.flat);
   for (const star of picture.stars) gone(b, star);
+  for (const star of picture.leaving) { wake(b, star); figure(b, star); }
   for (const star of picture.stars) wake(b, star);
   if (ways.halo) for (const s of picture.spheres) if (s.owner !== FOE) ways.halo(b, s);
   for (const s of picture.spheres) sphere(b, spheres, s, time);

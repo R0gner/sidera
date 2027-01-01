@@ -1,14 +1,14 @@
 /** Illustrated, as on a well made poster: flat areas in few shades, clear outlines, no light that fades */
-import { RING } from '../sim/index.ts';
+import { MOUTH, RING } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import { keep, pixels, show, type World } from './globe.ts';
 import type { Festive, Look } from './looks.ts';
-import { soft, type SeenPlanet, type SeenRing } from './scene.ts';
-import { bodies, bodiesOf, clear, guestsOf, half, lightAt, margin, moving, patch, ROLL, seenAt, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
+import { soft, type SeenMouth, type SeenPlanet, type SeenRing } from './scene.ts';
+import { bodies, bodiesOf, clear, currents, guestsOf, half, lightAt, margin, moving, patch, ROLL, seenAt, stir, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
 import { LANDS, RAD, SOUTH } from './surfaces.ts';
 
 const FLAT = { hill: '#272033', hill2: '#2d253a', dark: '#17121f', cream: '#fbf1dc', sun: '#f4a63a', sun2: '#f9bd4f', sun3: '#fdd476', ember: '#dd7f2c', sea: '#2d78a8', sea2: '#3c8fbd', land: '#a9c27c', dry: '#dcc48a', ice: '#f2f0e4', moon: '#b9b4bd', moon2: '#a19ba8', moon3: '#cfcad0' } as const;
-const TINT = { sun: '#f4b23a', planet: '#4a9fe0', moon: '#b9b4c4' } as const;
+const TINT = { sun: '#f4b23a', planet: '#4a9fe0', moon: '#b9b4c4', neutron: '#9d83f2' } as const;
 
 const round = (lon: number, lat: number, w: number, h = w, wild = 0): Spot[] => Array.from({ length: 14 }, (_, i) => { const a = (i * TURN) / 14, r = 1 + wild * (Math.sin(a * 2 + lon) + 0.7 * Math.sin(a * 3 + lat)); return [lon + (Math.cos(a) * w * r) / Math.max(0.3, Math.cos(lat * RAD)), lat + Math.sin(a) * h * r] as const; });
 /** A line along a degree of latitude, with round ends */
@@ -56,6 +56,12 @@ function hole(b: Brush, { x, y, size }: SeenPlanet, time: number): void {
     ctx.fill();
   }
   b.disc(x, y, size, b.ink.hole); b.ring(x, y, size * 1.02, FLAT.cream, size * 0.045);
+}
+/** Tiny, and it turns like a lighthouse. What goes round in its field does so quicker than elsewhere. */
+function neutron(b: Brush, { x, y, size }: SeenPlanet, time: number): void {
+  const { ctx } = b, turn = time * 0.55;
+  for (const [long, wide, opacity] of [[9, 0.3, 0.26], [6, 0.17, 0.5]] as const) for (const a of [turn, turn + TURN / 2]) { ctx.fillStyle = clear('#c9b8ff', opacity); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, long, a - wide / 2, a + wide / 2); ctx.fill(); }
+  b.disc(x, y, size + 0.75, '#5b3fb0'); b.disc(x, y, size, '#bba6ff'); b.disc(x - size * 0.2, y - size * 0.2, size * 0.5, '#efe8ff');
 }
 /** The moon: large flat seas, and craters with a light bottom */
 function moon(b: Brush, p: Round, turn: number, roll: number): void {
@@ -110,6 +116,7 @@ function ball(b: Brush, world: World, id: string, p: Round, time: number, i: num
 function body(b: Brush, { p, i, kind, world, lx, ly }: Body, time: number, scale: number): void {
   const { x, y, size } = p, { ctx } = b, paint = (): void => ball(b, world, `${i}`, p, time, i, lx, ly, scale);
   if (kind === 'hole') { hole(b, p, time); return; }
+  if (kind === 'neutron') { neutron(b, p, time); return; }
   switch (world) {
     case 'sun': tongues(b, p, time); paint(); break;
     case 'earth': b.disc(x, y, size * 1.1, clear('#8fd0f2', 0.2)); paint(); break;
@@ -123,6 +130,16 @@ function body(b: Brush, { p, i, kind, world, lx, ly }: Body, time: number, scale
 
 const WAYS: Ways = {
   flat: true,
+  /** A whirl in two broken rings that turn against each other */
+  mouth(b, m: SeenMouth, time) {
+    const { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size;
+    b.disc(x, y, r, clear(color, 0.18));
+    b.broken(x, y, r - 0.3, 3, 0.72, time * 0.45 * way, color, 0.6);
+    b.broken(x, y, r - 1.15, 4, 0.6, -time * 0.6 * way, color, 0.38);
+    b.whirl(x, y, 0.5, r - 1.6, 4, 0.42 * way, 0.115, -time * 0.9 * way, color);
+    b.disc(x, y, 0.95, b.ink.hole);
+    stir(b, m, color);
+  },
   /** Four wedges point to where one flies through */
   ring(b, { x, y, drawn, used, opacity }: SeenRing, time) {
     const { ctx } = b, r = RING.size, from = -TURN / 4, color = drawn < 1 ? b.ink.asleep : b.ink.gold, turn = time * 0.25 + 1.6 * soft(used);
@@ -154,7 +171,8 @@ export const POSTER: Look = {
     for (const { p, kind } of bodiesOf(picture)) {
       if (kind === 'hole') { b.disc(p.x, p.y, p.field, clear('#0b0710', 0.45)); for (let i = 0; i < 3; i++) { const way = (picture.time * 0.06 + i / 3) % 1; b.faint(Math.min(1, way * 3) * 0.34, () => b.disc(p.x, p.y, p.size + (1 - way) * (p.field - p.size), '#0b0710')); } continue; }
       // Two flat steps: the whole field, and nearer to the body a little more
-      b.disc(p.x, p.y, p.field, clear(TINT[kind], kind === 'moon' ? 0.13 : 0.15)); b.disc(p.x, p.y, p.size + (p.field - p.size) * 0.5, clear(TINT[kind], 0.06));
+      b.side(p.x, p.y, p.eight, () => b.disc(p.x, p.y, p.field, clear(TINT[kind], kind === 'moon' ? 0.13 : 0.15))); b.disc(p.x, p.y, p.size + (p.field - p.size) * 0.5, clear(TINT[kind], 0.06));
+      if (kind === 'neutron') currents(b, p, picture.time, TINT.neutron, 0.34);
     }
   },
   margin,
@@ -163,9 +181,11 @@ export const POSTER: Look = {
     const all = bodiesOf(picture), { ctx } = b;
     for (const it of all) {
       const { p, kind } = it;
-      b.ring(p.x, p.y, p.field - 0.07, kind === 'hole' ? 'rgba(240,164,74,.5)' : clear(TINT[kind], 0.62), 0.14);
-      // Whom it holds: a flat sickle along the edge, next to them
-      for (const { place, angle, much } of guestsOf(it, picture)) { const w = (7 / p.field) * (0.3 + 0.7 * much), n = 16; ctx.fillStyle = b.color(place); ctx.beginPath(); ctx.arc(p.x, p.y, p.field, angle - w, angle + w); for (let k = n; k >= 0; k--) { const t = (k / n) * 2 - 1, r = p.field - 0.62 * much * (1 - t * t); ctx.lineTo(p.x + Math.cos(angle + t * w) * r, p.y + Math.sin(angle + t * w) * r); } ctx.fill(); }
+      b.side(p.x, p.y, p.eight, () => {
+        b.ring(p.x, p.y, p.field - 0.07, kind === 'hole' ? 'rgba(240,164,74,.5)' : clear(TINT[kind], 0.62), 0.14);
+        // Whom it holds: a flat sickle along the edge, next to them
+        for (const { place, angle, much } of guestsOf(it, picture)) { const w = (7 / p.field) * (0.3 + 0.7 * much), n = 16; ctx.fillStyle = b.color(place); ctx.beginPath(); ctx.arc(p.x, p.y, p.field, angle - w, angle + w); for (let k = n; k >= 0; k--) { const t = (k / n) * 2 - 1, r = p.field - 0.62 * much * (1 - t * t); ctx.lineTo(p.x + Math.cos(angle + t * w) * r, p.y + Math.sin(angle + t * w) * r); } ctx.fill(); }
+      });
     }
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
