@@ -16,6 +16,10 @@ test('up and down alone lead everywhere, also to what stands beside a column', (
   const page = [at(100, 0), at(100, 50), at(100, 100), at(0, 60), at(0, 110)];
   for (const way of ['up', 'down'] as const) { const been = [0]; for (let i = 1; i < page.length; i++) been.push(toward(page, been.at(-1)!, way)); expect(new Set(been).size).toBe(page.length); expect(toward(page, been.at(-1)!, way)).toBe(0); }
 });
+test('two columns, and what comes first stands above the left one: nobody gets stuck there', () => {
+  const page = [at(0, 0), at(100, 0), at(100, 50), at(100, 100), at(0, 110)];
+  for (const way of ['up', 'down'] as const) { const been = [0]; for (let i = 1; i < page.length; i++) been.push(toward(page, been.at(-1)!, way)); expect(new Set(been).size).toBe(page.length); expect(toward(page, been.at(-1)!, way)).toBe(0); }
+});
 test('nothing there yet', () => expect(toward([], 0, 'down')).toBe(0));
 test('one column that ends with two things side by side: down leads to both, up to the last, and left to the one beside it', () => {
   const page = [{ x: 0, y: 0, width: 200, height: 40 }, { x: 0, y: 50, width: 200, height: 40 }, at(0, 100), at(110, 100)];
