@@ -86,9 +86,11 @@ test('the design lab from the first page, and back there', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(lab).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(people).toHaveCount(0);
   // Whoever plays with a button keeps it: a tap is the next tail
   await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.switch')).toHaveClass(/\bon\b/);
   await pad(page, 0);
   await expect(people).toHaveCount(1);
   await pad(page, 12);
