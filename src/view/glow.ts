@@ -1,13 +1,13 @@
 /** Almost only light: dark balls with a thin lit edge, towns on the night side of the Earth, fields like bubbles. The quietest of them. */
-import { NOBODY, RING } from '../sim/index.ts';
+import { MOUTH, NOBODY, RING } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import { isThere, keep, partOf, pixels, put, show, type World } from './globe.ts';
 import type { Festive, Look } from './looks.ts';
-import { soft, type SeenPlanet, type SeenRing, type SeenSphere } from './scene.ts';
-import { added, bodies, bodiesOf, clear, drawnIn, half, horizon, lightAt, lit, margin, moving, pale, pane, patch, ROLL, seenAt, shine, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
+import { soft, type SeenMouth, type SeenPlanet, type SeenRing, type SeenSphere } from './scene.ts';
+import { added, bodies, bodiesOf, clear, currents, drawnIn, half, horizon, lightAt, lighthouse, lit, margin, moving, pale, pane, patch, ROLL, seenAt, shine, stir, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
 import { ease, LANDS, REACH, within, type SurfaceName } from './surfaces.ts';
 
-const TINT = { sun: '#ffbe4a', planet: '#3f8cff', moon: '#aab4c8' } as const;
+const TINT = { sun: '#ffbe4a', planet: '#3f8cff', moon: '#aab4c8', neutron: '#a08aff' } as const;
 /** The light of each, as long as its surface is not there */
 const EDGES: Partial<Record<World, string>> = { earth: '#8fbcff', mars: '#e08a62', jupiter: '#dcb48c', saturn: '#e4cb92', neptune: '#8fa8f2', moon: '#c4c9d3' };
 /** Where people live, so many lights that one knows the lands by them */
@@ -64,6 +64,7 @@ function body(b: Brush, { p, i, kind, world, lx, ly }: Body, time: number, scale
     case 'sun':
       if (partOf('ember') < 1) b.disc(x, y, size, shine(b, x, y, 0, size, [[0, '#a45312'], [0.6, '#bd6a1c'], [1, '#ffc866']]));
       put(b, 'ember', x, y, size * REACH.ember, time * 0.02); break;
+    case 'neutron': lighthouse(b, p, time, '#a594ff', 0.6); b.disc(x, y, size, '#8d76f0'); b.ring(x, y, size - 0.1, '#e2dbff', 0.2); break;
     default: planet(b, p, world, i, time, lx, ly, scale);
   }
 }
@@ -76,6 +77,17 @@ function halo(b: Brush, { x, y, owner, fill }: SeenSphere): void {
 
 const WAYS: Ways = {
   flat: false, halo,
+  /** Threads of light that wind into it, in two hoops that turn against each other */
+  mouth(b, m: SeenMouth, time) {
+    const { ctx } = b, { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size - 0.2;
+    b.ring(x, y, r, shine(b, x, y, r - 2, r + 2, [[0, clear(color, 0)], [0.5, clear(color, 0.4)], [1, clear(color, 0)]]), 4);
+    ctx.strokeStyle = color; ctx.lineWidth = 0.22; ctx.beginPath();
+    for (let i = 0; i < 7; i++) for (let k = 0; k <= 12; k++) { const t = k / 12, q = 0.9 + (r - 1.7) * t, a = -time * 0.9 * way + (i * TURN) / 7 + way * 2.4 * t; if (k) ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); else ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    ctx.stroke();
+    b.broken(x, y, r, 3, 0.74, time * 0.45 * way, color, 0.34); b.broken(x, y, r - 0.8, 4, 0.6, -time * 0.6 * way, color, 0.2);
+    b.disc(x, y, 0.9, b.ink.hole);
+    stir(b, m, color);
+  },
   /** A hoop of light */
   ring(b, { x, y, drawn, used, opacity }: SeenRing, time) {
     const r = RING.size - 0.3, from = -TURN / 4 + time * 0.1, to = from + TURN * drawn, { gold, asleep } = b.ink, out = r * (1 + 0.5 * soft(used));
@@ -105,14 +117,15 @@ export const GLOW: Look = {
       if (kind === 'hole') { drawnIn(b, p, picture.time, '#ffcf9a'); continue; }
       // As a bubble: hardly anything in the middle, and light towards its edge
       const tint = TINT[kind], much = kind === 'moon' ? 0.9 : 1;
-      b.disc(p.x, p.y, p.field, shine(b, p.x, p.y, 0, p.field, [[0, clear(tint, 0.05 * much)], [0.55, clear(tint, 0.07 * much)], [0.85, clear(tint, 0.13 * much)], [1, clear(tint, 0.23 * much)]]));
+      b.side(p.x, p.y, p.eight, () => b.disc(p.x, p.y, p.field, shine(b, p.x, p.y, 0, p.field, [[0, clear(tint, 0.05 * much)], [0.55, clear(tint, 0.07 * much)], [0.85, clear(tint, 0.13 * much)], [1, clear(tint, 0.23 * much)]])));
+      if (kind === 'neutron') currents(b, p, picture.time, pale(tint), 0.14);
     }
   },
   margin, halo,
   wall: ({ ctx }, edge) => edge.stroke(ctx, 'rgba(190,226,240,.6)', 0.2),
   sky(b, picture, { width }, spheres) {
     const all = bodiesOf(picture);
-    for (const it of all) { b.ring(it.p.x, it.p.y, it.p.field - 0.05, it.kind === 'hole' ? 'rgba(255,207,154,.4)' : clear(pale(TINT[it.kind]), 0.5), 0.1); lit(b, it, picture, 0.42); }
+    for (const it of all) { b.side(it.p.x, it.p.y, it.p.eight, () => b.ring(it.p.x, it.p.y, it.p.field - 0.05, it.kind === 'hole' ? 'rgba(255,207,154,.4)' : clear(pale(TINT[it.kind]), 0.5), 0.1)); lit(b, it, picture, 0.42); }
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
   },

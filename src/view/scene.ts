@@ -2,12 +2,14 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
-import { DASH, fieldAt, HEIR, hypot, laidIn, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type Star, type Wall, type World } from '../sim/index.ts';
+import { DASH, fieldAt, HEIR, hypot, laidIn, MOUTH, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type Sphere, type Star, type Wall, type World } from '../sim/index.ts';
 import { DENT, SIZES, TIMES, WALL } from './look.ts';
 
-export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
+export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** It is half of an eight: where the other one is */ eight?: { x: number; y: number }; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
 /** fill: 1 is dangerous for everybody but its owner, anything less does nothing yet */
-export interface SeenSphere { id: number; owner: number; x: number; y: number; fill: number; /** It has just become somebody's: 0 to 1, and stays 1 */ taken: number }
+export interface SeenSphere { id: number; owner: number; x: number; y: number; fill: number; /** It has just become somebody's: 0 to 1, and stays 1 */ taken: number; /** Less than 1 while it goes into a wormhole or comes out of one */ grown?: number; /** How often it has gone through one */ trips?: number }
+/** One end of a wormhole, 0 is green and 1 is orange. stirred: since something has gone through, 0 to 1, and stays 1. */
+export interface SeenMouth { x: number; y: number; end: number; stirred: number }
 export interface SeenStar {
   place: number; x: number; y: number; /** Where its head looks: where it flies to, and turning softly */ turn: number; grown: number; /** Seconds of the round, for flames: they wait in a pause */ time: number; dash: boolean;
   /** It is still in the round */
@@ -26,6 +28,10 @@ export interface SeenStar {
   sunk: boolean;
   /** A press that did nothing was heard, 1 to 0 */
   heard: number;
+  /** Just out of a wormhole nobody can put it out: how much is left of that, 1 to 0 */
+  safe?: number;
+  /** How often it has gone through a wormhole */
+  trips?: number;
 }
 export interface SeenRing {
   id: number; x: number; y: number;
@@ -49,7 +55,7 @@ export interface SeenVoyage {
   /** got: since somebody has found it, 0 to 1, and stays 1. The goal is shut until all of them are. */
   fragments: { x: number; y: number; got: number }[];
 }
-export interface Picture { voyage: SeenVoyage | null; walls: SeenWall[]; planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
+export interface Picture { voyage: SeenVoyage | null; walls: SeenWall[]; planets: SeenPlanet[]; mouths: SeenMouth[]; /** Those who are just going into a wormhole. They are somewhere else already. */ leaving: SeenStar[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
 
 interface Spot { x: number; y: number }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -87,13 +93,19 @@ export class Scene {
   private running = new Map<number, SeenWave>();
   private ebbing: (SeenWave & { at: number })[] = [];
   private heard = new Map<number, number>();
+  /** Through a wormhole: who was it as they went in, from where to where in that step, and when that step began */
+  private passed: { star?: Star; sphere?: Sphere; trips: number; /** How much of it was there: it may have come out only just now */ grown: number; from: Spot; to: Spot; into: Spot; trail: Spot[]; at: number }[] = [];
+  /** How often, and when the last time. Stars have their place as a name, spheres "s" and their number. */
+  private trips = new Map<string, { count: number; at: number }>();
+  /** When something went through each end */
+  private stirred: number[] = [];
   private time = 0;
 
   /** Before every step: where everything was */
   before({ world }: Match): void {
     if (this.world !== world) {
       this.world = world;
-      this.trails.clear(); this.turns.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = []; this.since.clear();
+      this.trails.clear(); this.turns.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = []; this.since.clear(); this.passed = []; this.trips.clear(); this.stirred = [];
     }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
@@ -120,6 +132,8 @@ export class Scene {
       switch (e.type) {
         case 'ring': this.used.push({ id: e.ring, x: e.x, y: e.y, at: world.tick }); break;
         case 'bounce': if (e.planet !== NOBODY) this.dent(world, e.planet, e); else this.bulge(world, e.star, e); break;
+        case 'through': this.pass(world, `${e.star}`, e, this.old.stars[world.stars.findIndex((s) => s.id === e.star)]!); break;
+        case 'carried': this.pass(world, `s${e.sphere}`, e, this.old.spheres.get(e.sphere)); break;
         case 'refused': this.heard.set(e.star, this.time); break;
         case 'take': this.taken.set(e.sphere, world.tick); this.young.set(e.sphere, world.spheres.find((s) => s.id === e.sphere)?.young || SPHERE.young); break;
         case 'beacon': this.since.set(e.type, world.tick); this.back(world); break;
@@ -128,6 +142,22 @@ export class Scene {
         default:
       }
     }
+  }
+
+  /** In the same step it flies into one end and out of the other. It is two things in the picture, and neither of them jumps. */
+  private pass(world: World, name: string, e: Extract<Happening, { type: 'through' | 'carried' }>, old: Spot | undefined): void {
+    const { tick } = world, from = old ? { ...old } : { x: e.x, y: e.y }, last = this.trips.get(name), count = last?.count ?? 0, star = e.type === 'through' ? world.stars.find((s) => s.id === e.star) : undefined, sphere = e.type === 'carried' ? world.spheres.find((s) => s.id === e.sphere) : undefined;
+    this.passed = this.passed.filter((g) => tick - g.at < 2 * RATE * TIMES.passes);
+    this.passed.push({ ...(star ? { star: { ...star } } : {}), ...(sphere ? { sphere: { ...sphere } } : {}), trips: count, grown: last ? Math.min(1, (tick - 1 - last.at) / RATE / TIMES.comes) : 1, from, to: { x: e.x, y: e.y }, into: world.mouths![e.mouth]!, trail: star ? [...(this.trails.get(star.id) ?? [])] : [], at: tick - 1 });
+    this.trips.set(name, { count: count + 1, at: tick - 1 });
+    this.stirred[0] = this.stirred[1] = tick - 1;
+    if (old) { old.x = e.toX - (e.x - from.x); old.y = e.toY - (e.y - from.y); }
+    if (star) this.trails.set(star.id, []);
+  }
+  /** Where something is that goes in: as it was flying, and then slower into the middle */
+  private sinking({ from, to, into, at, grown }: { from: Spot; to: Spot; into: Spot; at: number; grown: number }, tick: number): Spot & { grown: number } {
+    const steps = tick - at, part = Math.min(1, Math.max(0, steps - 1) / RATE / TIMES.passes), way = soft(part);
+    return steps < 1 ? { x: mix(from.x, to.x, steps), y: mix(from.y, to.y, steps), grown } : { x: mix(to.x, into.x, way), y: mix(to.y, into.y, way), grown: grown * (1 - part) };
   }
 
   private dent(world: World, planet: number, { x, y }: Spot): void {
@@ -190,32 +220,41 @@ export class Scene {
     this.time += seconds;
     const fresh = this.world === world, at = (old: Spot | undefined, now: Spot): Spot => (fresh && old ? { x: mix(old.x, now.x, part), y: mix(old.y, now.y, part) } : { x: now.x, y: now.y });
     const tick = fresh ? world.tick - 1 + part : world.tick;
-    const plans = planOf(world.map).planets, planets = world.planets.map((p, i): SeenPlanet => ({ ...at(this.old.planets[i], p), size: p.size, field: p.field, hole: p.pull > 0, kind: plans[i]?.kind, near: [], dents: fresh ? this.dentsOf(i, tick) : [] }));
+    const plans = planOf(world.map).planets, planets = world.planets.map((p, i): SeenPlanet => ({ ...at(this.old.planets[i], p), size: p.size, field: p.field, hole: p.pull > 0, kind: plans[i]?.kind, near: [], dents: fresh ? this.dentsOf(i, tick) : [], ...(p.eight ? { eight: { x: world.planets[p.eight.other]!.x, y: world.planets[p.eight.other]!.y } } : {}) }));
+    // Since something has come out of a wormhole, 0 to 1, and stays 1
+    const come = (name: string): number => { const trip = fresh ? this.trips.get(name) : undefined; return trip ? Math.min(1, Math.max(0, tick - trip.at) / RATE / TIMES.comes) : 1; }, tripsOf = (name: string): { trips?: number } => { const trip = this.trips.get(name); return fresh && trip ? { trips: trip.count } : {}; };
     const won = phase === 'done' ? 1 : phase === 'over' ? Math.min(1, (past - 1 + part) / RATE / TIMES.won) : 0;
     const stars = world.stars.map((s, i): SeenStar => {
       const spot = at(this.old.stars[i], s), hole = s.out === NOBODY ? undefined : planets.find((p) => p.hole && hypot(p.x - s.x, p.y - s.y) < p.size + STAR.size + 1), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [], turn = fresh ? this.turns.get(s.id) : undefined;
       const seen: SeenStar = {
-        ...spot, place: s.id, turn: turn ? mix(turn.from, turn.to, part) : headingOf(s), grown: s.out === NOBODY ? soft(this.past(`back ${s.id}`, tick)) : Math.max(0, 1 - Math.max(0, gone)), time: tick / RATE, dash: s.dash > 0, in: s.out === NOBODY,
+        ...spot, place: s.id, turn: turn ? mix(turn.from, turn.to, part) : headingOf(s), grown: s.out === NOBODY ? Math.min(come(`${s.id}`), soft(this.past(`back ${s.id}`, tick))) : Math.max(0, 1 - Math.max(0, gone)), time: tick / RATE, dash: s.dash > 0, in: s.out === NOBODY, ...(s.safe ? { safe: Math.max(0, s.safe - part) / MOUTH.safe } : {}), ...tripsOf(`${s.id}`),
         ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat(spot), dashed: s.dash ? Math.max(0, DASH.steps - s.dash - 1 + part) / RATE : this.dashed.get(s.id) ?? 0, told: s.dash || s.rest ? 1 : Math.min(1, Math.max(0, tick - (this.told.get(s.id) ?? -1e9)) / RATE / TIMES.told), won: s.out === NOBODY ? Math.max(0, won) : 0, sunk: !!hole, heard: Math.max(0, 1 - (this.time - (this.heard.get(s.id) ?? -9)) / TIMES.heard),
       };
       if (hole) { const into = soft(Math.min(1, Math.max(0, gone))); seen.x = mix(spot.x, hole.x, into); seen.y = mix(spot.y, hole.y, into); }
       if (s.out !== NOBODY) return seen;
       const held = s.hold, field = held === NOBODY ? fieldAt(world.planets, s.x, s.y) : held;
-      if (field !== NOBODY) planets[field]!.near.push(s.id);
+      if (field === NOBODY) return seen;
+      planets[field]!.near.push(s.id);
+      // An eight is one field, so both halves of it have the same guests
+      const { eight } = world.planets[field]!;
+      if (eight) planets[eight.other]!.near.push(s.id);
       return seen;
     });
     const left = new Map(world.stars.filter((s) => s.out !== NOBODY).map((s) => [s.id, Math.min(0.5, Math.max(0, tick - s.out) / RATE)]));
     const waves = world.waves.map((w): SeenWave => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (radius - RING.size) / 4, (RING.reach - radius) / 8) : Math.min(radius / 5, Math.max(0.25, 0.9 - radius / 120)) }; });
     const isReached = (world.reached ?? NOBODY) !== NOBODY;
+    const going = fresh ? this.passed.filter((g) => tick - g.at < 1 + TIMES.passes * RATE) : [];
     return {
+      mouths: (world.mouths ?? []).map(({ x, y }, end) => ({ x, y, end, stirred: fresh && this.stirred[end] !== undefined ? Math.min(1, Math.max(0, tick - this.stirred[end]!) / RATE / TIMES.stirs) : 1 })),
+      leaving: going.flatMap((g): SeenStar[] => { const now = stars.find((s) => s.place === g.star?.id); if (!now) return []; const { grown, ...spot } = this.sinking(g, tick); return [{ ...now, ...spot, grown, in: true, sunk: true, won: 0, told: 1, heard: 0, safe: 0, trips: g.trips, trail: g.trail.concat(spot) }]; }),
       voyage: world.trip ? this.voyage(world, planets, tick, !isReached ? 0 : phase === 'done' ? Infinity : Math.max(0.01, (past - 1 + part) / RATE)) : null,
       walls: fresh ? this.walls.map((w) => ({ side: w.side, at: w.along, deep: w.deep * swing(Math.max(0, tick - w.at) / RATE) })).filter((w) => w.deep) : [],
       planets, stars, ready: phase === 'ready', time: this.time,
-      spheres: world.spheres.map((s): SeenSphere => ({
-        id: s.id, owner: s.owner, ...at(this.old.spheres.get(s.id), s),
+      spheres: [...going.flatMap(({ sphere: s, ...g }): SeenSphere[] => (s ? [{ id: s.id, owner: s.owner, fill: s.owner === NOBODY ? 0 : 0.999, taken: 1, trips: g.trips, ...this.sinking(g, tick) }] : [])), ...world.spheres.map((s): SeenSphere => ({
+        id: s.id, owner: s.owner, ...at(this.old.spheres.get(s.id), s), ...(come(`s${s.id}`) < 1 ? { grown: come(`s${s.id}`) } : {}), ...tripsOf(`s${s.id}`),
         fill: s.owner === NOBODY ? 0 : 1 - Math.min(1, Math.max(left.get(s.owner) ?? 0, (s.young - part) / (this.young.get(s.id) ?? SPHERE.young))),
         taken: Math.min(1, Math.max(0, tick - (this.taken.get(s.id) ?? -1e9)) / RATE / TIMES.taken),
-      })),
+      }))],
       rings: [
         ...world.rings.map(({ id, x, y, draw, stay }): SeenRing => ({ id, x, y, drawn: draw ? 1 - Math.max(0, draw + 1 - part) / (RING.draw + 1) : 1, opacity: Math.min(1, (stay + 1 - part) / RATE / TIMES.fades), used: 0 })),
         // What is left of the round before does not belong into the first picture of the next one

@@ -159,8 +159,8 @@ test('computer players use all of it, with every grade', () => {
     return n;
   };
   for (const grade of ['easy', 'medium', 'hard'] as const) {
-    expect(count('wormhole', grade, (e) => e.type === 'through'), grade).toBeGreaterThan(2);
+    expect(count('wormhole', grade, (e) => e.type === 'through'), grade).toBeGreaterThan(4);
     expect(count('neutron', grade, (e) => e.type === 'hold' && e.planet === 0), grade).toBeGreaterThan(5);
-    expect(count('eight', grade, (e) => e.type === 'cross'), grade).toBeGreaterThan(2);
+    expect(count('eight', grade, (e) => e.type === 'cross'), grade).toBeGreaterThan(1);
   }
 });

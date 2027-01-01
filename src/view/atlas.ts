@@ -1,12 +1,13 @@
 /** A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand */
-import { NOBODY } from '../sim/index.ts';
+import { MOUTH, NOBODY } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import type { Festive } from './looks.ts';
 import { figure, wake } from './figure.ts';
 import { INK } from './look.ts';
-import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
+import { soft, type Picture, type SeenMouth, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
 import { sphere, type SphereLook } from './spheres.ts';
+import { stir } from './space.ts';
 import type { Wall } from './wall.ts';
 
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
@@ -20,7 +21,7 @@ function chart(b: Brush, x: number, y: number, unit: number, far: number): void 
   ctx.stroke();
 }
 /** What a map says it is: a sun, a globe, one with craters. Otherwise by its size and its place in the map. */
-const ENGRAVED = { sun: 0, planet: 3, moon: 2 } as const;
+const ENGRAVED = { sun: 0, planet: 3, moon: 2, neutron: 5 } as const;
 function engraved(b: Brush, p: SeenPlanet, i: number): void {
   const { ctx } = b, { x, y, size } = p, thin = Math.max(0.1, size * 0.028), kind = p.kind ? ENGRAVED[p.kind] : size > 3.5 ? 0 : 1 + (i % 4);
   b.disc(x, y, size, PRINT);
@@ -43,6 +44,8 @@ function engraved(b: Brush, p: SeenPlanet, i: number): void {
       case 2: for (const [dx, dy, r] of [[-0.35, -0.3, 0.3], [0.32, -0.42, 0.16], [0.4, 0.22, 0.34], [-0.2, 0.42, 0.2], [-0.62, 0.3, 0.1], [0.02, 0, 0.09]] as const) { b.ring(x + dx * size, y + dy * size, r * size, DEEP, thin * 1.3); b.ring(x + dx * size, y + dy * size, r * size * 0.6, DEEP, thin); } break;
       // A globe with its net
       case 3: for (const part of [0.34, 0.72]) { ctx.strokeStyle = DEEP; ctx.lineWidth = thin * 1.2; ctx.beginPath(); ctx.ellipse(x, y, size * part, size, 0, 0, TURN); ctx.stroke(); ctx.beginPath(); ctx.ellipse(x, y, size, size * part, 0, 0, TURN); ctx.stroke(); } b.line([[x - size, y], [x + size, y]], DEEP, thin * 1.2); b.line([[x, y - size], [x, y + size]], DEEP, thin * 1.2); break;
+      // Too small for a picture: a dark star
+      case 5: b.star(x, y, 0, 4, size * 0.24, size * 0.86, DEEP, 0.02); break;
       // Half of it in lines
       default: for (let n = -9; n < 10; n++) { const at = (n / 9) * size, half = Math.sqrt(Math.max(0, size * size - at * at)); b.line([[x + Math.abs(at) * 0.15, y + at], [x + half, y + at]], DEEP, thin * 1.6); } b.ring(x - size * 0.42, y, size * 0.2, DEEP, thin * 1.2);
     }
@@ -89,6 +92,22 @@ function hole(b: Brush, { x, y, size, field }: SeenPlanet, time: number): void {
   b.disc(x, y, size + 0.9, INK.hole);
   b.ticks(x, y, size + 0.9, 36, () => 0.6, GOLD, 0.16, time * 0.08);
   b.ring(x, y, size + 0.9, GOLD, 0.3); b.ring(x, y, size, GOLD, 0.16);
+}
+/** It turns like a lighthouse, and in its field everything goes round quicker: broken circles, the inner ones sooner */
+function lighthouse(b: Brush, { x, y, size, field }: SeenPlanet, time: number): void {
+  b.faint(0.4, () => { for (const [part, count, quick] of [[0.28, 2, 1.1], [0.52, 3, 0.62], [0.78, 4, 0.4]] as const) { b.broken(x, y, field * part, count, 0.42, time * quick, PRINT, 0.16); b.broken(x, y, field * part - 0.5, count, 0.42, time * quick, PRINT, 0.1); } });
+  // Fans of fine lines to both sides
+  for (const side of [0, TURN / 2]) for (let i = -4; i <= 4; i++) { const a = time * 0.55 + side + i * 0.05, long = 9 - Math.abs(i) * 0.9; b.line([[x + Math.cos(a) * (size + 0.5), y + Math.sin(a) * (size + 0.5)], [x + Math.cos(a) * long, y + Math.sin(a) * long]], GOLD, 0.13); }
+}
+/** One end of a wormhole, coloured by hand: lines that wind into it, and two circles with degrees that turn against each other */
+function mouth(b: Brush, m: SeenMouth, time: number): void {
+  const { x, y, end } = m, color = end ? INK.orange : INK.green, way = end ? -1 : 1, r = MOUTH.size;
+  b.disc(x, y, r, DEEP);
+  b.whirl(x, y, 0.5, r - 1.3, 6, 0.45 * way, 0.07, -time * 0.9 * way, color);
+  b.broken(x, y, r - 0.15, 3, 0.74, time * 0.45 * way, color, 0.34); b.ticks(x, y, r, 36, () => 0.7, color, 0.14, time * 0.45 * way);
+  b.broken(x, y, r - 1, 4, 0.6, -time * 0.6 * way, color, 0.2);
+  b.disc(x, y, 0.9, INK.hole); b.ring(x, y, 0.9, color, 0.12);
+  stir(b, m, color);
 }
 /** Whoever is out fades, and six sparks leave them slowly. A small fixed star of the chart stays where it was, until the next round. */
 function gone(b: Brush, star: SeenStar): void {
@@ -158,18 +177,23 @@ export function margin(b: Brush, { menu, taps, size }: Margin): void {
 /** Everything in the sky. spheres: how they look. */
 export function sky(b: Brush, picture: Picture, { width }: Frame, spheres: SphereLook): void {
   for (const p of picture.planets) {
-    b.faint(0.6, () => {
-      b.ring(p.x, p.y, p.field, PRINT, 0.2);
-      b.ring(p.x, p.y, p.field - 1, PRINT, 0.1);
-      b.ticks(p.x, p.y, p.field, p.field > 18 ? 180 : 72, (i) => (i % (p.field > 18 ? 15 : 6) ? 1 : 1.9), PRINT, 0.13);
+    b.side(p.x, p.y, p.eight, () => {
+      b.faint(0.6, () => {
+        b.ring(p.x, p.y, p.field, PRINT, 0.2);
+        b.ring(p.x, p.y, p.field - 1, PRINT, 0.1);
+        b.ticks(p.x, p.y, p.field, p.field > 18 ? 180 : 72, (i) => (i % (p.field > 18 ? 15 : 6) ? 1 : 1.9), PRINT, 0.13);
+      });
+      if (p.near.length) p.near.forEach((place, i) => b.ring(p.x, p.y, p.field + 0.35 - i * 0.75, b.color(place), 0.6));
     });
-    if (p.near.length) p.near.forEach((place, i) => b.ring(p.x, p.y, p.field + 0.35 - i * 0.75, b.color(place), 0.6));
+    if (p.kind === 'neutron') lighthouse(b, p, picture.time);
     if (p.hole) pressed(b, p, () => hole(b, p, picture.time));
   }
   picture.planets.forEach((p, i) => { if (!p.hole) pressed(b, p, () => engraved(b, p, i)); });
+  for (const m of picture.mouths) mouth(b, m, picture.time);
   for (const r of picture.rings) compass(b, r, picture.time);
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
   for (const star of picture.stars) gone(b, star);
+  for (const star of picture.leaving) { wake(b, star); figure(b, star); }
   for (const star of picture.stars) wake(b, star);
   for (const s of picture.spheres) sphere(b, spheres, s, picture.time);
   for (const star of picture.stars) {

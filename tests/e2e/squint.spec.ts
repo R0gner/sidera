@@ -41,3 +41,38 @@ for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'],
     }
   });
 }
+
+/** Without any colour at all, which is harder than for anybody who takes red for green: a wormhole is dark in the middle and light around it, a sphere the other way round */
+test('an end of a wormhole is never taken for the sphere of a player, where that is 11 pixels wide', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/');
+  for (const key of LETTERS) await page.keyboard.press(key);
+  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { map: 'wormhole' }); game.start(); });
+  await until(page, 'fly');
+  for (const design of DESIGNS) for (const spheres of SPHERE_LOOKS) {
+    const { mouths, balls, wide } = await page.evaluate((chosen) => {
+      const game = (window as unknown as Inside).sidera, { world } = game.match!, ball = world.spheres[0]!, canvas = document.querySelector('canvas')!, { left, top, scale } = game.layout.sky, dense = canvas.width / innerWidth;
+      game.still = 1e9; game.frame = () => undefined;
+      Object.assign(game.options, chosen);
+      const spots = Array.from({ length: 8 }, (_, i) => ({ x: (world.sky.width * (i + 1)) / 9, y: 6 }));
+      world.rings = []; world.waves = []; world.stars.forEach((s) => { s.x = world.sky.width / 2; s.y = world.sky.height / 2; });
+      world.spheres = spots.map(({ x, y }, i) => ({ ...ball, id: 900 + i, owner: i, young: 0, coming: false, around: -1, belt: -1, x, y }));
+      (game as unknown as { paint: (seconds: number, played: number) => void }).paint(1 / 60, 0);
+      const ctx = canvas.getContext('2d')!;
+      // How light it is on average between two circles around a place
+      const light = ({ x, y }: { x: number; y: number }, from: number, to: number): number => {
+        const r = Math.ceil(to * scale * dense), px = Math.round((left + x * scale) * dense), py = Math.round((top + y * scale) * dense), { data } = ctx.getImageData(px - r, py - r, 2 * r + 1, 2 * r + 1);
+        let sum = 0, count = 0;
+        for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const far = Math.hypot(i, j) / scale / dense, k = ((j + r) * (2 * r + 1) + i + r) * 4; if (far < from || far > to) continue; sum += 0.3 * data[k]! + 0.59 * data[k + 1]! + 0.11 * data[k + 2]!; count++; }
+        return sum / count;
+      };
+      // Inside of what a sphere would be, and where it has ended long ago
+      const compare = (at: { x: number; y: number }): number => light(at, 0, 0.8) - light(at, 3, 4.1);
+      return { mouths: world.mouths!.map(compare), balls: world.spheres.map(compare), wide: 2.6 * scale };
+    }, { design, spheres });
+    const look = `${design}, ${spheres}: ${JSON.stringify({ mouths, balls })}`;
+    expect(wide).toBeLessThan(11.5);
+    expect(Math.max(...mouths), look).toBeLessThan(-20);
+    expect(Math.min(...balls), look).toBeGreaterThan(40);
+  }
+});

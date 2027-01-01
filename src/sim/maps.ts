@@ -133,7 +133,7 @@ export const MAPS: readonly MapPlan[] = [
   // Out on the left and in again on the right: a wormhole with an end at each side
   {
     id: 'wormhole',
-    planets: [{ x: 41, y: 45, size: 3, field: 17 }, { x: 119, y: 45, size: 3, field: 17 }, { x: 80, y: 20, size: 1.5, field: 13 }, { x: 80, y: 70, size: 1.5, field: 13 }],
+    planets: [{ x: 41, y: 45, size: 3, field: 17, kind: 'planet' }, { x: 119, y: 45, size: 3, field: 17, kind: 'planet' }, { x: 80, y: 20, size: 1.5, field: 13 }, { x: 80, y: 70, size: 1.5, field: 13 }],
     rings: 1,
     mouths: [{ x: 11, y: 45 }, { x: 149, y: 45 }],
   },
@@ -159,13 +159,13 @@ export const MAPS: readonly MapPlan[] = [
   // Two whose fields are one: whoever holds on flies an eight around both
   {
     id: 'eight',
-    planets: [{ x: 66, y: 45, size: 3, field: 19, eight: 1 }, { x: 94, y: 45, size: 3, field: 19, eight: 0 }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
+    planets: [{ x: 66, y: 45, size: 3, field: 19, kind: 'planet', eight: 1 }, { x: 94, y: 45, size: 3, field: 19, kind: 'planet', eight: 0 }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
     rings: 1,
   },
   // An eight on each side, upright
   {
     id: 'eights',
-    planets: [{ x: 42, y: 33, size: 2.5, field: 16, eight: 1 }, { x: 42, y: 57, size: 2.5, field: 16, eight: 0 }, { x: 118, y: 33, size: 2.5, field: 16, eight: 3 }, { x: 118, y: 57, size: 2.5, field: 16, eight: 2 }, { x: 80, y: 45, size: 2, field: 15 }],
+    planets: [{ x: 42, y: 33, size: 2.5, field: 16, kind: 'planet', eight: 1 }, { x: 42, y: 57, size: 2.5, field: 16, kind: 'planet', eight: 0 }, { x: 118, y: 33, size: 2.5, field: 16, kind: 'planet', eight: 3 }, { x: 118, y: 57, size: 2.5, field: 16, kind: 'planet', eight: 2 }, { x: 80, y: 45, size: 2, field: 15 }],
     rings: 1,
   },
 ];

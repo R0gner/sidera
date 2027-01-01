@@ -202,6 +202,8 @@ export function figure(b: Brush, star: SeenStar): void {
     b.ring(x, y, head * size - wide / 2, lighter(color, 0.8), wide);
     sign(b, b.sign(star.place), x, y, head * size, star.turn);
   });
+  // Nobody can put it out yet
+  if (star.safe) b.faint(0.9 * Math.min(1, star.safe * 2), () => b.ring(x, y, 2.3, b.ink.print, 0.22));
   // The next dash is ready: a circle goes out from it, as from a drop
   if (star.in && told < 1) b.faint(0.8 * (1 - told), () => b.ring(x, y, 1.7 + 2.2 * ease(told), color, 0.25));
 }
