@@ -35,16 +35,23 @@ export class Seats {
   }
 }
 
-const apart = (a: string, b: string): number => [1, 3, 5].reduce((sum, i) => sum + (parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) ** 2, 0);
-/** People from a lobby keep their colours, and everybody else gets those that are least like them */
+/** Where a colour is on the wheel, 0 to 1, and how colourful it is */
+function hueOf(color: string): { hue: number; much: number } {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255) as [number, number, number], most = Math.max(r, g, b), much = most - Math.min(r, g, b);
+  const around = much ? (most === r ? (g - b) / much + 6 : most === g ? (b - r) / much + 2 : (r - g) / much + 4) : 0;
+  return { hue: (around % 6) / 6, much };
+}
+/** Mostly the place on the wheel. Strong colours stay strong: red is nearer to red than to pink. */
+const apart = (a: string, b: string): number => { const [one, other] = [hueOf(a), hueOf(b)], far = Math.abs(one.hue - other.hue); return Math.min(far, 1 - far) + 0.1 * Math.abs(one.much - other.much); };
+/**
+ * The colours of a lobby are made for a light page, and some of them could not be seen on the chart. So everybody gets one of the eight
+ * here, as near to their own as there is: first whoever has a clear one, then those who are nearly black or grey, then everybody else.
+ */
 export function colorsOf(own: readonly (string | null)[]): string[] {
-  const taken = own.filter((c) => c !== null);
-  if (!taken.length) return COLORS.slice();
-  const out = own.slice();
-  for (let i = 0; i < out.length; i++) {
-    if (out[i]) continue;
-    const far = (c: string): number => Math.min(...out.filter((o) => o !== null).map((o) => apart(o, c)));
-    out[i] = COLORS.reduce((best, c) => (far(c) > far(best) ? c : best));
-  }
+  if (own.every((c) => c === null)) return COLORS.slice();
+  const out: (string | null)[] = own.map(() => null), left = COLORS.slice(), take = (i: number, color: string): void => { out[i] = color; left.splice(left.indexOf(color), 1); };
+  const pairs = own.flatMap((c, i) => (c && hueOf(c).much > 0.2 ? COLORS.map((color) => ({ i, color, far: apart(c, color) })) : [])).sort((a, b) => a.far - b.far);
+  for (const { i, color } of pairs) if (!out[i] && left.includes(color)) take(i, color);
+  for (const first of [true, false]) own.forEach((c, i) => { if (!out[i] && !!c === first) take(i, left.includes(COLORS[i]!) ? COLORS[i]! : left[0]!); });
   return out as string[];
 }

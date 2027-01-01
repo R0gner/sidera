@@ -6,9 +6,9 @@ import { asStandard, kindOfPad, pads, type Lobby, type Pad } from 'couchgames-sd
 
 export type What = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'menu';
 /** Of whoever has pressed last, for the hints. id: what the browser calls the controller. */
-export type Device = { kind: 'keys' | 'phone' | 'finger' } | { kind: 'pad'; id: string };
+export type Device = { kind: 'keys' | 'phone' | 'finger' } | { kind: 'pad'; id: string; /** Nobody knows which button is where, see Down */ unsure: boolean };
 /** What stands at a place: the key, or the button and which controller */
-export type Label = { kind: 'key'; code: string; text: string } | { kind: 'button'; button: number; id: string; pad: number } | { kind: 'finger' } | { kind: 'phone' };
+export type Label = { kind: 'key'; code: string; text: string } | { kind: 'button'; button: number; id: string; pad: number; unsure: boolean } | { kind: 'finger' } | { kind: 'phone' };
 export interface Down {
   /** Who it is: one key, one button of one controller, one place to tap, or in a lobby a person */
   source: string;
@@ -17,6 +17,8 @@ export interface Down {
   label: Label;
   /** In menus it goes back, so holding it begins nothing */
   back: boolean;
+  /** The browser does not know this controller (Firefox, with some): its numbers say nothing about the places, so every button is for playing. */
+  unsure: boolean;
 }
 export interface Said { downs: Down[]; ups: string[]; whats: What[]; /** Keys that nobody can play with */ refused: boolean }
 
@@ -40,7 +42,28 @@ export function meaning(button: number, id: string): What | null {
 /** Of a controller everything is for playing but the cross, which chooses, and what opens the menu. A phone has one large button, and "Back" is none. */
 export const canPlayPad = (button: number, id: string): boolean => button !== START && button !== SELECT && button < HOME && !(button >= CROSS && button < CROSS + 4) && !(button === RIGHT && !id);
 
-function wayOf(pad: Pad): What | null {
+/** So far a button that is pressed little by little has to go, of the way that is left from where it rests */
+const PRESSED = 0.55, NEUTRAL = 0.35;
+/**
+ * What is pressed on one controller. Triggers and sticks of some rest somewhere else than at 0. That never counts: a button has to go
+ * beyond where it rests, and a stick has to have been in its middle before. The first press, with which a browser shows a controller at
+ * all, counts.
+ */
+export class Feel {
+  private readonly rest: number[] = [];
+  private calm = false;
+  read(pad: Pick<Pad, 'buttons' | 'axes'>): { on: Set<number>; way: What | null } {
+    const on = new Set<number>();
+    pad.buttons.forEach((b, i) => {
+      const value = b.value || (b.pressed ? 1 : 0), rest = this.rest[i] = Math.min(this.rest[i] ?? 1, value < 1 ? value : this.rest[i] ?? 0);
+      if (value > rest + (1 - rest) * PRESSED) on.add(i);
+    });
+    this.calm ||= Math.max(Math.abs(pad.axes[0] ?? 0), Math.abs(pad.axes[1] ?? 0)) < NEUTRAL;
+    return { on, way: wayOf(this.calm ? pad : { ...pad, buttons: pad.buttons, axes: [] }) };
+  }
+}
+
+function wayOf(pad: Pick<Pad, 'buttons' | 'axes'>): What | null {
   for (let i = 0; i < 4; i++) if (pad.buttons[CROSS + i]?.pressed) return CROSSED[i]!;
   const x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
   if (Math.max(Math.abs(x), Math.abs(y)) < TILTED) return null;
@@ -52,6 +75,7 @@ export class Input {
   device: Device;
   private said: Said = { downs: [], ups: [], whats: [], refused: false };
   private readonly held = new Map<string, Set<number>>();
+  private readonly feels = new Map<string, Feel>();
   private readonly tilted = new Map<string, { way: What | null; next: number }>();
   private readonly phones: ReturnType<typeof pads> | null;
   private readonly lobby: Lobby | null;
@@ -81,7 +105,7 @@ export class Input {
     if (!canPlay(e.code)) { this.said.refused ||= !way; return; }
     const raw = `key:${e.code}`, person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ source: person ? `person:${person}` : raw, raw, back: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
+    this.said.downs.push({ source: person ? `person:${person}` : raw, raw, back: false, unsure: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
   }
 
   /** A finger or the mouse: at its own place, or in a lobby for whoever sits at the keyboard with it */
@@ -89,35 +113,39 @@ export class Input {
     this.device = { kind: kind === 'mouse' ? 'keys' : 'finger' };
     const person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, label: { kind: 'finger' } });
+    this.said.downs.push({ source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, unsure: false, label: { kind: 'finger' } });
   }
 
-  private controllers(): { pad: Pad; who: string; source: string | null; index: number }[] {
-    if (this.lobby) return this.lobby.seats.flatMap(({ person, pad: index }) => { const pad = this.phones!.of(person); return pad ? [{ pad, who: `pad:${person}`, source: `person:${person}`, index: index ?? 0 }] : []; });
+  private controllers(): { pad: Pad; who: string; source: string | null; index: number; unsure: boolean }[] {
+    if (this.lobby) return this.lobby.seats.flatMap(({ person, pad: index }) => { const pad = this.phones!.of(person); return pad ? [{ pad, who: `pad:${person}`, source: `person:${person}`, index: index ?? 0, unsure: false }] : []; });
     let list: readonly (Gamepad | null)[] = [];
     try { list = Array.from(navigator.getGamepads()); } catch { /* not allowed here, the same as none */ }
-    return list.flatMap((pad) => (pad?.connected ? [{ pad: { ...asStandard(pad), connected: true, id: pad.id } as Pad, who: `pad:${pad.index}`, source: null, index: pad.index }] : []));
+    return list.flatMap((pad) => {
+      if (!pad?.connected) return [];
+      const { buttons, axes, mapping } = asStandard(pad);
+      return [{ pad: { buttons, axes, mapping, connected: true, id: pad.id } as Pad, who: `pad:${pad.index}`, source: null, index: pad.index, unsure: mapping !== 'standard' }];
+    });
   }
 
   /** now: milliseconds */
   ask(now: number): Said {
-    for (const { pad, who, source, index } of this.controllers()) {
-      const id = pad.id ?? '', before = this.held.get(who) ?? new Set<number>(), on = new Set<number>();
-      pad.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) on.add(i); });
+    for (const { pad, who, source, index, unsure } of this.controllers()) {
+      const key = `${who} ${pad.id ?? ''}`, feel = this.feels.get(key) ?? new Feel(), { on, way } = feel.read(pad), id = pad.id ?? '', before = this.held.get(who) ?? new Set<number>();
+      this.feels.set(key, feel);
       for (const b of on) {
         if (before.has(b)) continue;
-        this.device = id ? { kind: 'pad', id } : { kind: 'phone' };
+        this.device = id ? { kind: 'pad', id, unsure } : { kind: 'phone' };
         const does = meaning(b, id), raw = `${who}:${b}`;
         if (does) this.said.whats.push(does);
-        if (canPlayPad(b, id)) this.said.downs.push({ source: source ?? raw, raw, back: does === 'back', label: id ? { kind: 'button', button: b, id, pad: index + 1 } : { kind: 'phone' } });
+        if (unsure || canPlayPad(b, id)) this.said.downs.push({ source: source ?? raw, raw, back: does === 'back' && !unsure, unsure, label: id ? { kind: 'button', button: b, id, pad: index + 1, unsure } : { kind: 'phone' } });
       }
       for (const b of before) if (!on.has(b)) this.said.ups.push(`${who}:${b}`);
       this.held.set(who, on);
-      const way = wayOf(pad), last = this.tilted.get(who);
+      const last = this.tilted.get(who);
       if (!way) { this.tilted.delete(who); continue; }
       const again = last?.way === way;
       if (again && now < last.next) continue;
-      this.device = id ? { kind: 'pad', id } : { kind: 'phone' };
+      this.device = id ? { kind: 'pad', id, unsure } : { kind: 'phone' };
       this.said.whats.push(way);
       this.tilted.set(who, { way, next: now + (again ? NEXT : FIRST) });
     }

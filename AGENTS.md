@@ -19,6 +19,12 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 - On the first page and after a match a press belongs to whoever plays: it joins, and held it begins. So only arrows, stick, mouse, finger and Escape or Start choose something there. In the menu the usual buttons count.
 - Everything works with one controller alone, with keys alone and with fingers alone, and a hint is only there while its button works.
 
+## Look
+- A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand. Strictly flat: lines, hatching and plain colour, no gradients, no glow, no shadows. Frames are the double line of old sheets, and as few as possible. Titles are in Fell, everything else in Alegreya.
+- `src/view/atlas.ts` paints it, `brush.ts` has the plain shapes, `look.ts` all colours and sizes. What does not move belongs into `ground()`: it is painted once for a window.
+- Everybody gets one of the eight colours of the chart, in a lobby the one nearest to their own: `colorsOf()` in `src/seats.ts`.
+- `tools/looks/pages.mjs` makes a picture of every page in four windows. `npm run firefox` plays the finished game in the real Firefox, with controllers it does not know.
+
 ## Music
 - `src/music/score.ts` decides which tone comes when and knows no sound, `glass.ts`, `choir.ts` and `lantern.ts` are three instruments with their own way to move, behind `?music=` until one is chosen. `make.ts` makes every tone once at the beginning, with its room, and `play.ts` only starts finished tones: oscillators, filters and echoes while it plays are too much for an old phone.
 - Everything is soft: no tone begins or ends at once, all in one key, few at a time. After a change: `npm run music`, which plays real rounds of 2, 4 and 8 and the menu into files and measures them. All of them should be within 3 LU, about -20 LUFS, with no peak above -2 dB.

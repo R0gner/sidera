@@ -1,5 +1,8 @@
-# Atkinson Hyperlegible Next
+# Letters
 
-Made for the Braille Institute so that letters are not mistaken for each other. SIL Open Font License, see `OFL.txt`. From https://github.com/googlefonts/atkinson-hyperlegible-next, `fonts/variable/AtkinsonHyperlegibleNext[wght].ttf`, here with the weights 400 to 800 and with the characters of European languages that use Latin letters. The fonts of the device are taken for anything else.
+Both under the SIL Open Font License, the files of Fontsource (https://fontsource.org).
 
-Made with fonttools: `instancer` with `wght` from 400 to 800, then `subset` with U+20-7E, U+A0-17F, U+218-21B, U+1E9E, U+1EF2-1EF3, the accents U+300-30C and U+327-328, and U+2010-2026, U+2039-203A, U+20AC, as woff2.
+- **Alegreya** by Juan Pablo del Peral, Huerta Tipografica, made for reading long texts: everything but the titles. `alegreya.woff2` has the letters of Western Europe, `alegreya-more.woff2` those of the rest of Europe and is only loaded for a name that needs it. Licence: `alegreya.OFL.txt`.
+- **IM Fell DW Pica** by Igino Marini, after types of the 17th century: titles, `fell.woff2`. Licence: `fell.OFL.txt`.
+
+For anything else the serif letters of the device are taken.
