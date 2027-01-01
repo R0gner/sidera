@@ -3,9 +3,10 @@ import type { Person } from 'couchgames-sdk';
 import type { Label } from './input.ts';
 import { MOST_PLAYERS, type Grade } from './sim/index.ts';
 import { TAIL_NAMES, type Tail } from './view/figure.ts';
+import { SIGN_NAMES, type Sign } from './view/signs.ts';
 import { COLORS } from './view/look.ts';
 
-export interface Sitting { place: number; source: string; label: Label; /** From a lobby */ person: string | null; tail: Tail; /** Who has come later has more */ since: number }
+export interface Sitting { place: number; source: string; label: Label; /** From a lobby */ person: string | null; tail: Tail; /** In the head */ sign: Sign; /** Who has come later has more */ since: number }
 
 export class Seats {
   private come = 0;
@@ -16,7 +17,7 @@ export class Seats {
   /** At this place, or the first one that is free. false: there is none. */
   join(source: string, label: Label, place = this.all.indexOf(null), person: string | null = null): boolean {
     if (this.of(source) || place < 0 || this.all[place]) return false;
-    this.all[place] = { place, source, label, person, tail: TAIL_NAMES[0]!, since: ++this.come };
+    this.all[place] = { place, source, label, person, tail: TAIL_NAMES[0]!, sign: SIGN_NAMES[0]!, since: ++this.come };
     return true;
   }
   leave(place: number): void { this.all[place] = null; }

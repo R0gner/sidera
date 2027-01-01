@@ -13,7 +13,7 @@ export const lettersOf = (face: Face, more = false): Promise<unknown> => { const
 /** All of them, before somebody goes through them in the design lab */
 export const allLetters = (): void => FACE_IDS.forEach((face) => void lettersOf(face, true));
 
-const SAME = ['class', 'aria-label', 'aria-hidden'] as const;
+const SAME = ['class', 'aria-label', 'aria-hidden', 'data-place'] as const;
 /** Makes what stands in the page into what should stand there. Elements stay, only what is different changes, so nothing that is there appears once more. */
 export function settle(parent: Element, wanted: readonly Node[]): void {
   const there = Array.from(parent.childNodes);

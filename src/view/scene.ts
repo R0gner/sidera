@@ -2,14 +2,14 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
-import { DASH, fieldAt, HEIR, hypot, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type World } from '../sim/index.ts';
+import { DASH, fieldAt, HEIR, hypot, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type Star, type World } from '../sim/index.ts';
 import { DENT, SIZES, TIMES, WALL } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
 /** fill: 1 is dangerous for everybody but its owner, anything less does nothing yet */
 export interface SeenSphere { id: number; owner: number; x: number; y: number; fill: number; /** It has just become somebody's: 0 to 1, and stays 1 */ taken: number }
 export interface SeenStar {
-  place: number; x: number; y: number; grown: number; /** Seconds of the round, for flames: they wait in a pause */ time: number; dash: boolean;
+  place: number; x: number; y: number; /** Where its head looks: where it flies to, and turning softly */ turn: number; grown: number; /** Seconds of the round, for flames: they wait in a pause */ time: number; dash: boolean;
   /** It is still in the round */
   in: boolean;
   /** 1: the next dash is ready */
@@ -45,6 +45,11 @@ interface Spot { x: number; y: number }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Begins quickly and arrives slowly */
 export const soft = (t: number): number => 1 - (1 - t) ** 3;
+/** So much of the way to where it flies now it turns in a step */
+const TURNS = 0.2;
+const headingOf = ({ hold, angle, spin, dx, dy }: Star): number => (hold === NOBODY ? Math.atan2(dy, dx) : angle + (spin * Math.PI) / 2);
+/** The short way round */
+const around = (from: number, to: number): number => { const a = to - from; return a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); };
 /** Pressed in, out, and at rest again. age: in seconds. */
 const swing = (age: number): number => Math.sin(age * DENT.swings * 2 * Math.PI) * (1 - Math.min(1, age / TIMES.wobbles)) ** 2;
 
@@ -52,6 +57,7 @@ export class Scene {
   private world: World | null = null;
   private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: new Map<number, number>() };
   private trails = new Map<number, Spot[]>();
+  private turns = new Map<number, { from: number; to: number }>();
   private dashed = new Map<number, number>();
   /** The step in which the next dash was ready */
   private told = new Map<number, number>();
@@ -73,12 +79,16 @@ export class Scene {
   before({ world }: Match): void {
     if (this.world !== world) {
       this.world = world;
-      this.trails.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = [];
+      this.trails.clear(); this.turns.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = [];
     }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
       spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(world.waves.map((w) => [w.id, w.radius])),
     };
+    for (const star of world.stars) {
+      const from = this.turns.get(star.id)?.to ?? headingOf(star);
+      this.turns.set(star.id, { from, to: star.out === NOBODY ? from + TURNS * around(from, headingOf(star)) : from });
+    }
     for (const { id, x, y, out, dash, rest } of world.stars) {
       const trail = this.trails.get(id) ?? [];
       if (out === NOBODY && world.tick) trail.push({ x, y }); else trail.shift();
@@ -141,9 +151,9 @@ export class Scene {
     const plans = planOf(world.map).planets, planets = world.planets.map((p, i): SeenPlanet => ({ ...at(this.old.planets[i], p), size: p.size, field: p.field, hole: p.pull > 0, kind: plans[i]?.kind, near: [], dents: fresh ? this.dentsOf(i, tick) : [] }));
     const won = phase === 'done' ? 1 : phase === 'over' ? Math.min(1, (past - 1 + part) / RATE / TIMES.won) : 0;
     const stars = world.stars.map((s, i): SeenStar => {
-      const spot = at(this.old.stars[i], s), hole = s.out === NOBODY ? undefined : planets.find((p) => p.hole && hypot(p.x - s.x, p.y - s.y) < p.size + STAR.size + 1), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [];
+      const spot = at(this.old.stars[i], s), hole = s.out === NOBODY ? undefined : planets.find((p) => p.hole && hypot(p.x - s.x, p.y - s.y) < p.size + STAR.size + 1), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [], turn = fresh ? this.turns.get(s.id) : undefined;
       const seen: SeenStar = {
-        ...spot, place: s.id, grown: Math.max(0, 1 - Math.max(0, gone)), time: tick / RATE, dash: s.dash > 0, in: s.out === NOBODY,
+        ...spot, place: s.id, turn: turn ? mix(turn.from, turn.to, part) : headingOf(s), grown: Math.max(0, 1 - Math.max(0, gone)), time: tick / RATE, dash: s.dash > 0, in: s.out === NOBODY,
         ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat(spot), dashed: s.dash ? Math.max(0, DASH.steps - s.dash - 1 + part) / RATE : this.dashed.get(s.id) ?? 0, told: s.dash || s.rest ? 1 : Math.min(1, Math.max(0, tick - (this.told.get(s.id) ?? -1e9)) / RATE / TIMES.told), won: s.out === NOBODY ? Math.max(0, won) : 0, sunk: !!hole, heard: Math.max(0, 1 - (this.time - (this.heard.get(s.id) ?? -9)) / TIMES.heard),
       };
       if (hole) { const into = soft(Math.min(1, Math.max(0, gone))); seen.x = mix(spot.x, hole.x, into); seen.y = mix(spot.y, hole.y, into); }

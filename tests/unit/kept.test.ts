@@ -42,6 +42,7 @@ test('it counts for a minute, and whoever does not fit is left out', () => {
   for (const wrong of [seat(8), seat(0, { label: null }), seat(0, { source: 'key:KeyB' }), seat(0, { source: 'key:Escape', label: key('Escape') }), seat(0, { source: 'pad:0:3' }), seat(0, { person: 'x' }), seat(0, { source: 'tap:9', label: { kind: 'finger' } }), null, 4]) expect(people({ at: 0, seats: [wrong] })).toEqual([]);
   expect(people({ at: 0, seats: [seat(0), seat(1), seat(0, { source: 'tap:2', label: { kind: 'finger' } }), seat(2, { source: 'tap:2', label: { kind: 'finger' } })] })).toEqual([0, 2]);
   expect(checkedKept({ at: 0, seats: [seat(0, { tail: 'gone' })] }, 1000)!.seats[0]!.tail).toBe('light');
+  for (const [sign, is] of [['paw', 'paw'], ['gone', 'none'], [undefined, 'none']]) expect(checkedKept({ at: 0, seats: [seat(0, { sign })] }, 1000)!.seats[0]!.sign).toBe(is);
 });
 test('a match only goes on if every person in it is there', () => {
   const s = standing(), match = { standing: { ...s, players: s.players.map((p, i) => ({ ...p, bot: i ? p.bot : null })) }, result: 'abc' };
@@ -49,7 +50,7 @@ test('a match only goes on if every person in it is there', () => {
   expect(checkedKept({ at: 0, seats: [seat(1)], match }, 1)).toMatchObject({ match: null, seats: [{ place: 1 }] });
 });
 test('controllers that got another number are found by what they are called', () => {
-  const pad = (place: number, index: number, button: number, id: string) => ({ place, source: `pad:${index}:${button}`, label: { kind: 'button' as const, button, id, pad: index + 1, unsure: false }, person: null, tail: 'fire' as const, since: place + 1 });
+  const pad = (place: number, index: number, button: number, id: string) => ({ place, source: `pad:${index}:${button}`, label: { kind: 'button' as const, button, id, pad: index + 1, unsure: false }, person: null, tail: 'fire' as const, sign: 'none' as const, since: place + 1 });
   const sorted = (names: [number, string][]): string[] => { const seats = new Seats(); seats.again([pad(0, 0, 4, 'one'), pad(1, 0, 5, 'one'), pad(2, 1, 0, 'two'), pad(3, 2, 0, 'two')], false); seats.sorted(new Map(names)); return seats.people.map((s) => s.source); };
   expect(sorted([[0, 'one'], [1, 'two'], [2, 'two']])).toEqual(['pad:0:4', 'pad:0:5', 'pad:1:0', 'pad:2:0']);
   expect(sorted([[0, 'two'], [1, 'two'], [2, 'one']])).toEqual(['pad:2:4', 'pad:2:5', 'pad:1:0', 'pad:0:0']);

@@ -10,7 +10,7 @@ import { colorsOf, Seats, type Sitting } from './seats.ts';
 import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import { another, type Said } from './said.ts';
 import type { Sound } from './sound.ts';
-import { anyTail, nextTail, Tails, whoIs } from './tails.ts';
+import { anyTail, nextSign, nextTail, signHabits, tailHabits, whoIs } from './tails.ts';
 import { layoutOf, placesAt, shapeIn, type Layout } from './ui/layout.ts';
 import { allLetters } from './ui/dom.ts';
 import { toward, type Spot, type Way } from './ui/ways.ts';
@@ -29,7 +29,7 @@ const AGAIN = 0.8, LEFT = 1.6;
 const QUIET = 1.5, NEWS = 5;
 
 export type Page = 'home' | 'match' | 'done';
-export type Above = 'menu' | 'lab' | 'ask' | null;
+export type Above = 'menu' | 'lab' | 'comets' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
 export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void; /** A way to another page, on a page where presses belong to whoever plays: right leads there as well */ into?: true }
 
@@ -53,8 +53,8 @@ export class Game {
   readonly lobby: Lobby | null;
   /** Is called whenever something of the pages is another */
   changed: () => void = () => undefined;
-  /** What the design lab was opened from */
-  private labFrom: Above = null;
+  /** What the design lab or the comets were opened from */
+  private from: Above = null;
   private readonly screen = new FullScreen(() => this.show());
   private readonly sound: Sound;
   private readonly canvas: HTMLCanvasElement;
@@ -77,7 +77,8 @@ export class Game {
   spots: Spot[] = [];
   /** Where the comets of the places are on the first page, says src/ui/pages.ts */
   shown: Shown[] = [];
-  private readonly tails = new Tails();
+  private readonly tails = tailHabits();
+  private readonly signs = signHabits();
   /** Those of computer players */
   private chance = COLORS.map(anyTail);
 
@@ -113,9 +114,9 @@ export class Game {
   who(place: number): Looks { return this.looks[place]!; }
   private named(): void {
     const people = this.seats.all.map((s) => this.lobby?.group.people.find((p) => p.id === s?.person) ?? null), colors = colorsOf(people.map((p) => p?.color ?? null));
-    this.looks = people.map((p, i) => ({ color: colors[i]!, name: p?.name ?? this.t.stars[i]!, tail: this.seats.all[i]?.tail ?? this.chance[i]! }));
+    this.looks = people.map((p, i) => ({ color: colors[i]!, name: p?.name ?? this.t.stars[i]!, tail: this.seats.all[i]?.tail ?? this.chance[i]!, sign: this.seats.all[i]?.sign ?? 'none' }));
   }
-  private dress(s: Sitting): void { s.tail = this.tails.of(whoIs(s)); }
+  private dress(s: Sitting): void { s.tail = this.tails.of(whoIs(s)); s.sign = this.signs.of(whoIs(s)); }
   /** A tap of their own button: the next tail. After the last one the place is free again, in a lobby nobody leaves here. */
   private another(s: Sitting): void {
     const next = nextTail(s.tail);
@@ -125,6 +126,13 @@ export class Game {
     this.sound.menu(false);
     if (!next && !this.lobby) { this.leave(s.place); return; }
     this.named(); this.show();
+  }
+  /** On the page with the comets: the next sign in the head */
+  sign(place: number): void {
+    const s = this.seats.all[place];
+    if (!s || this.above !== 'comets') return;
+    s.sign = nextSign(s.sign); this.signs.keep(whoIs(s), s.sign);
+    this.sound.menu(false); this.named(); this.show();
   }
   leave(place: number): void { this.seats.leave(place); this.holding = null; this.named(); this.show(); }
   /** Everybody who would play, people and computer players */
@@ -172,8 +180,9 @@ export class Game {
       { id: 'spheres', text: t.rows.spheres, value: t.spheres[o.spheres], turn: (by) => this.set({ spheres: round(SPHERE_LOOKS, o.spheres, by) }) },
       { id: 'face', text: t.rows.face, value: t.faces[o.face], turn: (by) => this.set({ face: round(FACE_IDS, o.face, by) }) },
       { id: 'music', text: t.rows.music, value: t.musics[o.music], turn: (by) => this.set({ music: round(MUSIC_IDS, o.music, by) }) },
-      { id: 'back', text: t.back, press: () => this.outOfLab() },
+      { id: 'back', text: t.back, press: () => this.backTo('lab') },
     ];
+    if (this.above === 'comets') return [{ id: 'back', text: t.back, press: () => this.backTo('comets') }];
     if (this.above === 'menu') {
       const full = this.screen.can && !this.lobby && this.input.device.kind !== 'pad';
       return [
@@ -197,6 +206,7 @@ export class Game {
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
       { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
       ...(this.lineup.some((p) => p.bot) ? [{ id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by: 1 | -1) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) }] : []),
+      { id: 'comets', text: t.comets, press: () => { this.from = this.above; this.open(this.page, 'comets'); }, into: true },
       { id: 'lab', text: t.lab, press: () => this.intoLab(), into: true },
     ];
   }
@@ -239,9 +249,9 @@ export class Game {
   }
   home(): void { this.match = null; this.chance = COLORS.map(anyTail); this.named(); this.open('home'); }
   pause(): void { if (this.above) return; this.open(this.page, 'menu'); }
-  private intoLab(): void { this.labFrom = this.above; this.sound.ready(); allLetters(); this.open(this.page, 'lab'); }
+  private intoLab(): void { this.from = this.above; this.sound.ready(); allLetters(); this.open(this.page, 'lab'); }
   /** Back to where one has come from */
-  private outOfLab(): void { this.open(this.page, this.labFrom); this.chosen = this.items.findIndex((it) => it.id === 'lab'); this.show(); }
+  private backTo(id: 'lab' | 'comets'): void { this.open(this.page, this.from); this.chosen = this.items.findIndex((it) => it.id === id); this.show(); }
   goOn(): void { this.still = AGAIN; this.open(this.page); }
 
   /** Somebody has come or left in the lobby */
@@ -301,7 +311,7 @@ export class Game {
       case 'up': case 'down': if (items.length) this.choose(what); break;
       case 'left': case 'right': if (what === 'right' && item?.into) { this.does('ok'); return; } if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
       case 'ok': if (item?.press) { this.sound.menu(true); item.press(); } break;
-      case 'back': case 'menu': if (this.above === 'lab') { this.outOfLab(); return; } if (this.above) this.goOn(); else this.pause(); return;
+      case 'back': case 'menu': if (this.above === 'lab' || this.above === 'comets') { this.backTo(this.above); return; } if (this.above) this.goOn(); else this.pause(); return;
     }
     this.show();
   }
@@ -312,6 +322,7 @@ export class Game {
     const own = this.seats.of(d.source);
     if (own) this.pressed = this.now;
     if (this.page === 'match') { if (own) this.pending.push(own.place); return; }
+    if (this.above === 'comets' && own) { own.label = d.label; if (!(this.lobby && d.back)) this.sign(own.place); return; }
     if (d.leaves && !this.lobby && this.page === 'home') { const last = this.lastOf(d.source); if (last) this.leave(last.place); return; }
     if (own) { own.label = d.label; if (!(this.lobby && d.back)) this.holding = { raw: d.raw, source: d.source, since: this.now, at: d.at }; return; }
     if (this.page !== 'home' || this.lobby) return;
@@ -347,13 +358,15 @@ export class Game {
     if (whats.length || ups.length) this.touched = this.now;
     for (const what of whats) {
       if (this.above !== above || this.page !== page) break;
+      // With the comets every button belongs to whoever plays with it, and only going back is left
+      if (above === 'comets' && ((what !== 'back' && what !== 'menu') || (what === 'back' && !this.lobby && downs.some((d) => this.seats.of(d.source))))) continue;
       // On these pages whoever plays has nothing but their button: it joins, and held it begins. In a lobby going back opens the menu.
       // Somebody who does not play with this button may press what is chosen: otherwise they would join instead
       const opens = what === 'ok' && !above && page === 'home' && !!this.items[this.chosen]?.into && !downs.some((d) => this.seats.of(d.source));
       const only = !above && !opens && (what === 'ok' || (what === 'back' && (!this.lobby || page === 'match')));
       if (!only && !(page === 'match' && !above && what !== 'menu')) this.does(what);
     }
-    if (this.page === page && this.above === above && !above) for (const d of downs) this.down(d);
+    if (this.page === page && this.above === above && (!above || above === 'comets')) for (const d of downs) this.down(d);
     for (const up of ups) this.up(up);
     this.hold();
     if (this.page === 'home' && !this.above && !this.holding && this.now - this.touched > QUIET && this.update.due && this.renew()) return;
@@ -382,7 +395,7 @@ export class Game {
     if (match) this.play(match, played);
     // In the design lab one hears the music as it would be in the round that waits behind it
     this.sound.frame(this.page === 'match' && (!this.above || (this.above === 'lab' && match?.phase === 'fly')) ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now, this.options);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && (!this.above || this.above === 'comets') ? this.shown : [], this.now, this.options);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;

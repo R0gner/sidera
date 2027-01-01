@@ -3,6 +3,7 @@ import type { Looks } from './draw.ts';
 import type { Tail } from './figure.ts';
 import { INK, letters, SIZES, type Ink } from './look.ts';
 import type { SeenStar } from './scene.ts';
+import type { Sign } from './signs.ts';
 
 export const TURN = Math.PI * 2;
 /** The picture of the first page: in the middle above the title, as in style.css. null: no room, as on a lying phone. */
@@ -19,6 +20,7 @@ export class Brush {
   constructor(ctx: CanvasRenderingContext2D, who: (place: number) => Looks, ink: Ink = INK) { this.ctx = ctx; this.who = who; this.ink = ink; }
   color(place: number): string { return this.who(place).color; }
   tail(place: number): Tail { return this.who(place).tail; }
+  sign(place: number): Sign { return this.who(place).sign; }
   name(place: number): string { return this.who(place).name; }
 
   /** The same on another sheet */

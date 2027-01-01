@@ -17,6 +17,8 @@ export const en = {
     chain: 'The chain', carousel: 'Carousel', earth: 'Earth and moon',
   } as Record<string, string>,
   tails: { light: 'Tail of light', flames: 'Flames', sparks: 'Sparks', engraving: 'Engraving', fire: 'Fire', ribbon: 'Ribbon', stars: 'Constellation', hoops: 'Hoops' },
+  comets: 'Comets', signKey: 'Tap your button: another sign', signTap: 'Tap your comet: another sign',
+  signs: { none: 'No sign', arrow: 'Arrowhead', eye: 'Eye', rocket: 'Rocket', plane: 'Plane', fish: 'Fish', crescent: 'Crescent', star: 'Star', planet: 'Planet', bolt: 'Bolt', heart: 'Heart', paw: 'Paw', crown: 'Crown' },
   lab: 'Design lab', designs: { chart: 'Star chart', ship: 'Spaceship', poster: 'Poster', glow: 'Glowing' }, spheres: { plain: 'Plain', moons: 'Moons', globes: 'Globes', satellites: 'Satellites' }, faces: { jost: 'Clear', baloo: 'Round', oxanium: 'Angular', fell: 'Old print' }, musics: { before: 'As before', new: 'New' },
   stars: ['Vega', 'Rigel', 'Mira', 'Deneb', 'Altair', 'Sirius', 'Spica', 'Atria'],
   round: (n: number, map: string) => `Round ${n}: ${map}`,
