@@ -245,6 +245,9 @@ for (const [design, locale, face] of [['chart', 'en-US', 'jost'], ['chart', 'de-
     else for (const key of ['Backspace', 'Enter', 'Numpad5', 'PageDown', 'w', 'e', 'r', 't']) await page.keyboard.press(key);
     await expect(people(page)).toHaveCount(8);
     await look('the first page');
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.above = 'comets'; for (const { place } of game.seats.people) for (let i = 0; i <= place; i++) game.sign(place); });
+    await look('the comets');
+    await page.evaluate(() => (window as unknown as Inside).sidera.goOn());
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.pause(); });
     await look('the menu');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.above = 'lab'; game.resized(); });

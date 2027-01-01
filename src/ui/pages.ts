@@ -111,7 +111,8 @@ export class Pages {
     this.shown = shown;
     this.measure();
     game.spots = Array.from(this.page.querySelectorAll('.item'), (e) => e.getBoundingClientRect());
-    game.shown = page === 'home' && !above ? this.cards.flatMap((card, place) => { const at = card.querySelector('.comet')?.getBoundingClientRect(); return at ? [{ place, x: at.left + at.width / 2, y: at.top + at.height / 2, wide: at.width }] : []; }) : [];
+    const sways = above === 'comets', comets = sways ? Array.from(this.page.querySelectorAll<HTMLElement>('.mate[data-place]'), (e) => [Number(e.dataset['place']), e] as const) : page === 'home' && !above ? this.cards.map((card, place) => [place, card] as const) : [];
+    game.shown = comets.flatMap(([place, card]) => { const at = card.querySelector('.comet')?.getBoundingClientRect(); return at ? [{ place, x: at.left + at.width / 2, y: at.top + at.height / 2, wide: at.width, sways }] : []; });
     this.moving();
   }
 
@@ -136,7 +137,7 @@ export class Pages {
   }
 
   private row(item: Item, i: number): HTMLElement {
-    const { game } = this, { t } = game, on = i === game.chosen && game.input.device.kind !== 'finger' ? ' on' : '', cls = `item${on}`;
+    const { game } = this, { t } = game, on = i === game.chosen && game.input.device.kind !== 'finger' && game.above !== 'comets' ? ' on' : '', cls = `item${on}`;
     if (item.turn) {
       const turn = (by: 1 | -1) => make('button.turn', { type: 'button', ariaLabel: `${item.text}: ${by === 1 ? t.more : t.less}`, onclick: () => game.click(item.id, by) }, icon(by === 1 ? 'more' : 'less'));
       return make('div', { className: `${cls} row` }, make('span.label', {}, item.text, ...(item.note ? [make('span.note', {}, item.note)] : [])), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
@@ -147,6 +148,7 @@ export class Pages {
 
   private content(match: Match | null): Node[] {
     const { game } = this, { t } = game;
+    if (game.above === 'comets') return [this.comets()];
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
@@ -222,6 +224,14 @@ export class Pages {
     });
   }
 
+  /** Everybody who plays, large, and a press of their own button brings the next sign */
+  private comets(): HTMLElement {
+    const { game } = this, { t, seats, input: { device } } = game, finger = device.kind === 'finger', free = seats.all.indexOf(null), back = this.hint('back', device);
+    const mates = seats.people.map((s) => { const { name } = game.who(s.place), e = make('button.mate', { type: 'button', ariaLabel: `${name}, ${t.signs[s.sign]}`, onclick: () => game.sign(s.place) }, make('span.comet'), make('span.name', {}, name, ...(game.lobby ? [] : [this.key(s.label)])), make('span.quiet', {}, t.signs[s.sign])); e.dataset['place'] = `${s.place}`; return e; });
+    // Fingers have no button of their own: there they join here as well
+    if (finger && !game.lobby && free >= 0) mates.push(make('button.mate', { type: 'button', ariaLabel: t.free, onclick: () => game.input.tap(free, 'touch') }, icon('join')));
+    return make('div.comets', {}, make('h1', {}, t.comets), make('div.mates', {}, ...mates), make('p.hint', {}, make('span', {}, finger ? t.signTap : mates.length ? t.signKey : t.press), ...(back.length ? [make('span', {}, ...back, ...(back[0]!.textContent === t.back ? [] : [t.back]))] : [])), ...game.items.map((it, i) => this.row(it, i)));
+  }
   private menu(): HTMLElement {
     const { game } = this, { t, above } = game, { device } = game.input;
     const title = above === 'ask' ? t.ask : above === 'lab' ? t.lab : game.running ? t.pause : t.menu, item = game.items[game.chosen];

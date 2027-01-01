@@ -20,7 +20,9 @@ export function gloryAt(width: number, height: number, seconds: number): { x: nu
   const y = height * to(0.38, 0.2), r = Math.min(height * to(0.12, 0.07), width * 0.13), size = Math.max(22, Math.min(height * 0.075, width * 0.07));
   return { x: width / 2, y, r, name: y + r * 1.75 + size * 0.6, size };
 }
-const seen = (place: number, seconds: number, trail: SeenStar['trail']): SeenStar => ({ place, x: 0, y: 0, grown: 1, time: seconds, dash: false, in: true, ready: 1, trail, won: 0, sunk: false, heard: 0, dashed: 0, told: 1 });
+/** Along the last part of its way */
+const turnOf = (trail: SeenStar['trail']): number => { const [a, c] = trail.slice(-2); return a && c ? Math.atan2(c.y - a.y, c.x - a.x) : 0; };
+const seen = (place: number, seconds: number, trail: SeenStar['trail']): SeenStar => ({ place, x: 0, y: 0, turn: turnOf(trail), grown: 1, time: seconds, dash: false, in: true, ready: 1, trail, won: 0, sunk: false, heard: 0, dashed: 0, told: 1 });
 
 export function triumph(b: Brush, { width, height, seconds, winner, others }: Triumph, look: Look): void {
   const { ctx } = b, { x, y, r } = gloryAt(width, height, seconds), open = soft(Math.min(1, seconds / 1.4)), far = Math.hypot(width, height) * open, color = b.color(winner);

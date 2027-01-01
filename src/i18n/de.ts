@@ -19,6 +19,8 @@ export const de: Texts = {
     chain: 'Die Kette', carousel: 'Karussell', earth: 'Erde und Mond',
   },
   tails: { light: 'Lichtschweif', flames: 'Flammen', sparks: 'Funken', engraving: 'Kupferstich', fire: 'Feuer', ribbon: 'Band', stars: 'Sternbild', hoops: 'Reifen' },
+  comets: 'Kometen', signKey: 'Deine Taste tippen: anderes Zeichen', signTap: 'Deinen Kometen antippen: anderes Zeichen',
+  signs: { none: 'Ohne Zeichen', arrow: 'Pfeilspitze', eye: 'Auge', rocket: 'Rakete', plane: 'Flugzeug', fish: 'Fisch', crescent: 'Mondsichel', star: 'Stern', planet: 'Planet', bolt: 'Blitz', heart: 'Herz', paw: 'Pfote', crown: 'Krone' },
   lab: 'Designlabor', designs: { chart: 'Sternkarte', ship: 'Raumschiff', poster: 'Plakat', glow: 'Leuchtend' }, spheres: { plain: 'Schlicht', moons: 'Monde', globes: 'Globen', satellites: 'Trabanten' }, faces: { jost: 'Klar', baloo: 'Rund', oxanium: 'Kantig', fell: 'Alter Druck' }, musics: { before: 'Bisher', new: 'Neu' },
   stars: ['Wega', 'Rigel', 'Mira', 'Deneb', 'Atair', 'Sirius', 'Spica', 'Atria'],
   round: (n, map) => `Runde ${n}: ${map}`,
