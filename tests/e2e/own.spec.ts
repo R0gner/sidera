@@ -17,14 +17,23 @@ const pad = async (page: Page, button: number, ms = 100): Promise<void> => {
   await page.waitForTimeout(100);
 };
 
-test('a key joins, and the same one leaves again', async ({ page }) => {
+test('a key joins, every tap brings another tail, and after the last one the place is free again', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Any key or button joins')).toBeVisible();
   await page.keyboard.press('q');
   await expect(people(page)).toHaveCount(1);
   await expect(people(page)).toContainText('Vega');
   await expect(people(page).locator('kbd')).toHaveText('Q');
+  await expect(page.getByText('Tap your button: another tail. Hold: start.')).toBeVisible();
+  const tail = (): Promise<string | undefined> => page.evaluate(() => (window as unknown as Inside).sidera.seats.people[0]?.tail), seen = [await tail()];
+  for (let i = 1; i < 8; i++) { await page.keyboard.press('q'); await expect.poll(tail).not.toBe(seen.at(-1)); seen.push(await tail()); }
+  expect(new Set(seen).size).toBe(8);
   await page.keyboard.press('q');
+  await expect(people(page)).toHaveCount(0);
+  // Whoever comes again begins with the first one, and not where the next tap would throw them out
+  await page.keyboard.press('q');
+  await expect.poll(tail).toBe(seen[0]);
+  await page.getByRole('button', { name: 'Vega leaves' }).click();
   await expect(people(page)).toHaveCount(0);
   // Neither for playing nor for going anywhere else
   for (const key of ['Shift', 'ArrowUp', 'Tab']) await page.keyboard.press(key);
@@ -56,6 +65,39 @@ test('held counts also if a picture takes longer than that', async ({ page }) =>
   await page.evaluate(() => { const next = window.requestAnimationFrame.bind(window), until = performance.now() + 1500; window.requestAnimationFrame = (f) => { const wait = (): number => next((now) => (performance.now() < until ? wait() : f(now))); return wait(); }; });
   await hold(page, 'a');
   await expect(page.getByText(/^Round 1/)).toBeVisible();
+});
+
+test('a key and a controller keep their tail on this device, whichever button it is next time', async ({ page }) => {
+  await withPad(page);
+  await page.goto('/');
+  await page.locator('h1').waitFor();
+  const tails = (): Promise<string[]> => page.evaluate(() => (window as unknown as Inside).sidera.seats.people.map((s) => s.tail));
+  await page.keyboard.press('a'); await page.keyboard.press('a');
+  await pad(page, 7); await pad(page, 7); await pad(page, 7);
+  await expect.poll(tails).toEqual(['flames', 'sparks']);
+  await page.reload();
+  await page.keyboard.press('a');
+  await pad(page, 0);
+  await expect.poll(tails).toEqual(['flames', 'sparks']);
+});
+test('the left button of a controller leaves, and only then is that said', async ({ page }) => {
+  await withPad(page);
+  await page.goto('/');
+  await page.locator('h1').waitFor();
+  const hint = page.locator('.hint').getByText('Leave', { exact: true });
+  await pad(page, 2);
+  await expect(people(page)).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
+  // Two at one controller: the one who has come last goes first
+  await pad(page, 0); await pad(page, 7);
+  await expect(people(page)).toHaveCount(2);
+  await expect(hint).toBeVisible();
+  await pad(page, 2);
+  await expect(people(page)).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as Inside).sidera.seats.people[0]!.source)).toBe('pad:0:0');
+  await pad(page, 2);
+  await expect(people(page)).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
 });
 
 test('let go and pressed again between two pictures: nobody is thrown out', async ({ page }) => {
@@ -118,11 +160,12 @@ test('eight at one keyboard, by keys alone from the first page to another match'
 test('with one controller alone, also two people at it', async ({ page }) => {
   await withPad(page);
   await page.goto('/');
+  await page.locator('h1').waitFor();
   await pad(page, 0);
   await pad(page, 5);
   await expect(people(page)).toHaveCount(2);
   await expect(people(page).nth(1).locator('kbd')).toHaveText('RB 1');
-  await pad(page, 5);
+  await pad(page, 2);
   await expect(people(page)).toHaveCount(1);
   await pad(page, 13);
   await pad(page, 15);

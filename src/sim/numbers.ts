@@ -16,7 +16,8 @@ export function skyOf(shape: number): Sky {
 export const MOST_PLAYERS = 8;
 
 export const STAR = {
-  size: 1,
+  /** Exactly as large as the head that one sees */
+  size: 1.3,
   speed: 31,
   /** How strongly two stars that meet are pushed apart, compared with their flight */
   push: 0.45,

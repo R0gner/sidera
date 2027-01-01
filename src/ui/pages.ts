@@ -19,6 +19,7 @@ export class Pages {
   private readonly game: Game;
   private readonly page: HTMLElement;
   private readonly cards: HTMLButtonElement[];
+  private readonly outs: HTMLButtonElement[];
   private readonly corner: HTMLButtonElement;
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
   private lines: { line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
@@ -27,12 +28,14 @@ export class Pages {
     this.game = game;
     this.page = page;
     this.cards = Array.from({ length: 8 }, () => make('button.place', { type: 'button' }));
+    this.outs = this.cards.map((_, i) => make('button.leave', { type: 'button', onclick: () => game.leave(i) }, icon('close')));
+    const slots = this.cards.map((card, i) => make('div.slot', {}, card, this.outs[i]!));
     this.corner = make('button.corner', { type: 'button', ariaLabel: game.t.menu, onclick: () => { if (game.above) game.goOn(); else game.pause(); } }, icon('menu'));
-    places.append(make('div.strip.first', {}, ...this.cards.slice(0, 4)), make('div.strip.second', {}, ...this.cards.slice(4)), this.corner);
+    places.append(make('div.strip.first', {}, ...slots.slice(0, 4)), make('div.strip.second', {}, ...slots.slice(4)), this.corner);
     game.changed = () => this.show();
     addEventListener('pointerdown', (e) => {
       const at = e.target as Element | null;
-      if (at?.closest('.corner, #page button')) return;
+      if (at?.closest('.corner, .leave, #page button')) return;
       const card = this.cards.findIndex((c) => c === at);
       game.tapped(e.clientX, e.clientY, card < 0 ? null : card, e.pointerType);
     });
@@ -91,6 +94,7 @@ export class Pages {
     this.lines = [];
     this.page.replaceChildren(...this.content(match));
     this.measure();
+    game.shown = page === 'home' && !above ? this.cards.flatMap((card, place) => { const at = card.querySelector('.comet')?.getBoundingClientRect(); return at ? [{ place, x: at.left + at.width / 2, y: at.top + at.height / 2, wide: at.width }] : []; }) : [];
     this.moving();
   }
 
@@ -103,12 +107,14 @@ export class Pages {
       // In a match the whole picture is for tapping, see tapped() in src/game.ts
       card.disabled = page !== 'home';
       card.style.setProperty('--own', look.color);
+      this.outs[i]!.hidden = page !== 'home' || !own || !!game.lobby;
+      this.outs[i]!.ariaLabel = t.leaves(look.name);
       if (!player) { card.replaceChildren(...(page === 'home' && !game.lobby ? [icon('join')] : [])); card.ariaLabel = t.free; return; }
-      card.ariaLabel = look.name;
+      card.ariaLabel = page === 'home' ? `${look.name}, ${t.tails[look.tail]}` : look.name;
       const name = make('span.name', {}, look.name);
       // In a match they are not seen, only read aloud
       if (page !== 'home') { card.replaceChildren(name); return; }
-      card.replaceChildren(make('span.who', {}, sign(look.sign), name), own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
+      card.replaceChildren(make('span.comet'), make('span.who', {}, sign(look.sign), name), own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
     });
   }
 
@@ -145,8 +151,9 @@ export class Pages {
     const { game } = this, { t, ready } = game, finger = game.input.device.kind === 'finger', people = game.seats.people.length;
     const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
-    const under = game.wrongKey ? t.notThis : ready && !finger ? t.hold : '';
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i))));
+    const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
+    const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i))));
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */

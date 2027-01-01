@@ -7,7 +7,8 @@ export interface Layout { width: number; height: number; sides: boolean; /** How
 export function layoutOf(width: number, height: number, home: boolean, sky: Sky = SKY): Layout {
   const sides = width / height > 1.95;
   const narrow = sides ? Math.max(84, width * 0.1) : Math.max(44, height * 0.075);
-  const wide = sides ? Math.max(112, width * 0.14) : Math.max(height < 400 ? 48 : 64, height * 0.11), corner = Math.max(52, Math.min(height, width) * 0.072), strip = Math.round(home ? wide : narrow);
+  // On a phone held upright what closes a place is below it
+  const wide = sides ? Math.max(112, width * 0.15) : Math.max(height < 400 ? 54 : 64, height * (width <= 620 && height >= 700 ? 0.135 : 0.11)), corner = Math.max(52, Math.min(height, width) * 0.072), strip = Math.round(home ? wide : narrow);
   const scale = Math.min(width / sky.width, height / sky.height);
   return { width, height, sides, strip, corner, sky: { scale, left: (width - sky.width * scale) / 2, top: (height - sky.height * scale) / 2, width: sky.width, height: sky.height } };
 }

@@ -1,7 +1,7 @@
 /** What a moment looks like while it goes on: everything begins at once, goes one way and comes to rest */
 import { expect, test } from 'vitest';
-import { createMatch, NOBODY, RATE, stepMatch, type Match } from '../../src/sim/index.ts';
-import { DENT, TIMES } from '../../src/view/look.ts';
+import { createMatch, DASH, NOBODY, RATE, STAR, stepMatch, type Match } from '../../src/sim/index.ts';
+import { COMET, DENT, TIMES } from '../../src/view/look.ts';
 import { Scene, type Picture } from '../../src/view/scene.ts';
 
 /** Two stars that nobody steers, far from everything but what the test puts there */
@@ -76,4 +76,32 @@ test.each([['left', 5, 45, -1, 0, [1, 0]], ['lower', 60, 86, 0, 1, [0, -1]]] as 
   expect(away[0] ? [e.x, e.y] : [e.x]).toEqual(away[0] ? [0, y] : [x]);
   expect(rises(seen.slice(at).map((s) => s?.far ?? 1))).toBe(true);
   expect(seen.at(-1)).toBeUndefined();
+});
+test('the head of a comet is exactly what touches', () => expect(COMET.head).toBe(STAR.size));
+test('a dash is counted, and once the next one is ready that is told', () => {
+  const match = createMatch([0, 1].map((place) => ({ place, bot: null })), { length: 'long', map: 'crown' }, 3), scene = new Scene();
+  while (match.phase !== 'fly') stepMatch(match, []);
+  place(match, 0, 12, 10, 1, 0); place(match, 1, 150, 86, 0, 1); match.world.spheres = [];
+  const seen = Array.from({ length: 150 }, (_, i) => { scene.before(match); scene.happened(stepMatch(match, i === 5 ? [0] : []), match); return scene.picture(match, 1, 1 / RATE).stars[0]!; });
+  expect(seen[3]).toMatchObject({ dashed: 0, told: 1, ready: 1 });
+  const at = seen.findIndex((s) => s.dash), dash = seen.filter((s) => s.dash).map((s) => s.dashed);
+  expect(at).toBe(5);
+  expect(rises(dash)).toBe(true);
+  expect(seen[at + DASH.steps + 2]!.dashed).toBeCloseTo(DASH.steps / RATE, 1);
+  const ready = seen.findIndex((s, i) => i > at && s.told < 1), told = seen.slice(ready).map((s) => s.told);
+  expect(ready).toBeGreaterThan(at + DASH.steps + DASH.rest - 2);
+  expect(seen[ready]!.ready).toBe(1);
+  expect(told[0]).toBeLessThan(0.15);
+  expect(rises(told)).toBe(true);
+  expect(told.at(-1)).toBe(1);
+});
+test('the first picture of a round has nothing left of the one before', () => {
+  const match = createMatch([0, 1].map((place) => ({ place, bot: 'hard' })), { length: 'long', map: 'hole' }, 3), scene = new Scene();
+  let round = 1, changed = 0;
+  for (let i = 0; i < 9000; i++) {
+    scene.before(match); scene.happened(stepMatch(match, []), match);
+    const seen = scene.picture(match, 0.5, 1 / RATE);
+    if (match.round !== round) { round = match.round; changed++; expect([seen.rings, seen.waves, seen.edges]).toEqual([[], [], []]); }
+  }
+  expect(changed).toBeGreaterThan(2);
 });

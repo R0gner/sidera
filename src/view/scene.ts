@@ -9,13 +9,17 @@ export interface SeenPlanet { x: number; y: number; size: number; field: number;
 /** fill: 1 is dangerous for everybody but its owner, anything less does nothing yet. coming: how far its announcement at the edge is, 1: it is there. */
 export interface SeenSphere { id: number; owner: number; x: number; y: number; /** Which way it comes in, of length 1 */ dx: number; dy: number; coming: number; fill: number; /** It has just become somebody's: 0 to 1, and stays 1 */ taken: number }
 export interface SeenStar {
-  place: number; x: number; y: number; grown: number; turn: number; dash: boolean;
+  place: number; x: number; y: number; grown: number; /** Seconds of the round, for flames: they wait in a pause */ time: number; dash: boolean;
   /** It is still in the round */
   in: boolean;
   /** 1: the next dash is ready */
   ready: number;
-  /** lit: it was dashing there */
-  trail: { x: number; y: number; lit: number }[];
+  /** Where it was in the last steps, newest last */
+  trail: { x: number; y: number }[];
+  /** Seconds that the dash has lasted, or the last one did. 0: none yet. */
+  dashed: number;
+  /** Since the next dash has become ready, 0 to 1, and stays 1 */
+  told: number;
   /** How far it has won the round, 0 to 1 */
   won: number;
   /** It is out because of a black hole, and sinks into it */
@@ -46,7 +50,6 @@ function sideOf({ sky }: World, { x, y }: Spot): Omit<SeenEdge, 'far'> {
   const { off: _, ...side } = sides.reduce((a, b) => (b.off < a.off ? b : a));
   return side;
 }
-interface Passed extends Spot { lit: number }
 const along = ({ vx, vy }: { vx: number; vy: number }): { dx: number; dy: number } => { const far = Math.hypot(vx, vy) || 1; return { dx: vx / far, dy: vy / far }; };
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Begins quickly and arrives slowly */
@@ -55,7 +58,10 @@ export const soft = (t: number): number => 1 - (1 - t) ** 3;
 export class Scene {
   private world: World | null = null;
   private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: new Map<number, number>() };
-  private trails = new Map<number, Passed[]>();
+  private trails = new Map<number, Spot[]>();
+  private dashed = new Map<number, number>();
+  /** The step in which the next dash was ready */
+  private told = new Map<number, number>();
   private young = new Map<number, number>();
   /** When spheres were taken, in steps */
   private taken = new Map<number, number>();
@@ -74,17 +80,19 @@ export class Scene {
   before({ world }: Match): void {
     if (this.world !== world) {
       this.world = world;
-      this.trails.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.born.clear(); this.dents = []; this.edges = [];
+      this.trails.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.born.clear(); this.dents = []; this.edges = [];
     }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
       spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(world.waves.map((w) => [w.id, w.radius])),
     };
-    for (const { id, x, y, out, dash } of world.stars) {
+    for (const { id, x, y, out, dash, rest } of world.stars) {
       const trail = this.trails.get(id) ?? [];
-      if (out === NOBODY && world.tick) trail.push({ x, y, lit: dash ? 1 : 0 }); else trail.shift();
+      if (out === NOBODY && world.tick) trail.push({ x, y }); else trail.shift();
       if (trail.length > SIZES.trail) trail.shift();
       this.trails.set(id, trail);
+      if (dash) this.dashed.set(id, (DASH.steps - dash) / RATE);
+      if (rest === 1) this.told.set(id, world.tick + 1);
     }
   }
 
@@ -135,8 +143,8 @@ export class Scene {
     const stars = world.stars.map((s, i): SeenStar => {
       const spot = at(this.old.stars[i], s), hole = s.out === NOBODY ? undefined : planets.find((p) => p.hole && hypot(p.x - s.x, p.y - s.y) < p.size + STAR.size + 1), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [];
       const seen: SeenStar = {
-        ...spot, place: s.id, grown: Math.max(0, 1 - Math.max(0, gone)), turn: (tick / RATE) * 1.5, dash: s.dash > 0, in: s.out === NOBODY,
-        ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat({ ...spot, lit: s.dash ? 1 : 0 }), won: s.out === NOBODY ? Math.max(0, won) : 0, sunk: !!hole, heard: Math.max(0, 1 - (this.time - (this.heard.get(s.id) ?? -9)) / TIMES.heard),
+        ...spot, place: s.id, grown: Math.max(0, 1 - Math.max(0, gone)), time: tick / RATE, dash: s.dash > 0, in: s.out === NOBODY,
+        ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat(spot), dashed: s.dash ? Math.max(0, DASH.steps - s.dash - 1 + part) / RATE : this.dashed.get(s.id) ?? 0, told: s.dash || s.rest ? 1 : Math.min(1, Math.max(0, tick - (this.told.get(s.id) ?? -1e9)) / RATE / TIMES.told), won: s.out === NOBODY ? Math.max(0, won) : 0, sunk: !!hole, heard: Math.max(0, 1 - (this.time - (this.heard.get(s.id) ?? -9)) / TIMES.heard),
       };
       if (hole) { const into = soft(Math.min(1, Math.max(0, gone))); seen.x = mix(spot.x, hole.x, into); seen.y = mix(spot.y, hole.y, into); }
       if (s.out !== NOBODY) return seen;
@@ -155,9 +163,10 @@ export class Scene {
       })),
       rings: [
         ...world.rings.map(({ id, x, y, draw, stay }): SeenRing => ({ id, x, y, drawn: draw ? 1 - Math.max(0, draw + 1 - part) / (RING.draw + 1) : 1, opacity: Math.min(1, (stay + 1 - part) / RATE / TIMES.fades), used: 0, age: ageOf(id) })),
-        ...this.used.map(({ at, ...ring }): SeenRing => ({ ...ring, drawn: 1, opacity: 1, age: ageOf(ring.id), used: Math.max(0, tick - at) / RATE / TIMES.used })).filter((r) => r.used < 1),
+        // What is left of the round before does not belong into the first picture of the next one
+        ...(fresh ? this.used : []).map(({ at, ...ring }): SeenRing => ({ ...ring, drawn: 1, opacity: 1, age: ageOf(ring.id), used: Math.max(0, tick - at) / RATE / TIMES.used })).filter((r) => r.used < 1),
       ],
-      waves: [...waves, ...this.ebb(waves, tick)],
+      waves: [...waves, ...(fresh ? this.ebb(waves, tick) : [])],
       edges: !fresh ? [] : this.edges.map(({ at, ...e }): SeenEdge => ({ ...e, far: Math.max(0, tick - at) / RATE / TIMES.answers })).filter((e) => e.far < 1),
     };
   }

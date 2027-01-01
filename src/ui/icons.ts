@@ -4,6 +4,7 @@ import { SIGNS } from '../view/signs.ts';
 const ICONS = {
   less: '<path d="M15 5l-7 7 7 7"/>', more: '<path d="M9 5l7 7-7 7"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   join: '<path d="M12 5v14M5 12h14"/>',
   computer: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M8 9v2M16 9v2"/>',
   finger: '<path d="M9 12V5a2 2 0 0 1 4 0v6l5 1.500a2 2 0 0 1 1.500 2.300L18.500 21H10l-5-6a1.800 1.800 0 0 1 2.600-2.400z"/>',

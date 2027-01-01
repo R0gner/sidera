@@ -4,15 +4,18 @@ import { FullScreen } from './fullscreen.ts';
 import type { Texts } from './i18n/index.ts';
 import { Input, type Down, type What } from './input.ts';
 import { FILLS, load, save, type Options } from './options.ts';
-import { colorsOf, Seats } from './seats.ts';
+import { colorsOf, Seats, type Sitting } from './seats.ts';
 import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
+import { anyTail, nextTail, Tails, whoIs } from './tails.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
-import { draw, type Looks, type Margin } from './view/draw.ts';
+import { draw, type Looks, type Margin, type Shown } from './view/draw.ts';
+import { TAIL_NAMES } from './view/figure.ts';
+import { COLORS } from './view/look.ts';
 import { Scene } from './view/scene.ts';
 
 /** Seconds: held for so long it begins, tapped is less than that. Clicks count this long after a page has come. */
-const HELD = 0.6, TAPPED = 0.3, OPEN = 0.5;
+const HELD = 0.6, TAPPED = 0.45, OPEN = 0.5;
 /** After a pause everything stands still for a moment, and once no person is left in the sky they see that for so long */
 const AGAIN = 0.8, LEFT = 1.6;
 
@@ -53,6 +56,11 @@ export class Game {
   private pressed = 0;
   private result = '';
   private looks: Looks[] = [];
+  /** Where the comets of the places are on the first page, says src/ui/pages.ts */
+  shown: Shown[] = [];
+  private readonly tails = new Tails();
+  /** Those of computer players */
+  private chance = COLORS.map(anyTail);
 
   constructor(canvas: HTMLCanvasElement, t: Texts, sound: Sound, lobby: Lobby | null) {
     this.canvas = canvas; this.t = t; this.sound = sound; this.lobby = lobby;
@@ -61,6 +69,7 @@ export class Game {
     sound.loud(this.options.volume);
     if (lobby) {
       this.seats.group(lobby.group.people);
+      this.seats.people.forEach((s) => this.dress(s));
       lobby.on('group', () => this.group(lobby));
     }
     this.named();
@@ -72,8 +81,20 @@ export class Game {
   who(place: number): Looks { return this.looks[place]!; }
   private named(): void {
     const people = this.seats.all.map((s) => this.lobby?.group.people.find((p) => p.id === s?.person) ?? null), colors = colorsOf(people.map((p) => p?.color ?? null));
-    this.looks = people.map((p, i) => ({ color: colors[i]!, sign: i, name: p?.name ?? this.t.stars[i]! }));
+    this.looks = people.map((p, i) => ({ color: colors[i]!, sign: i, name: p?.name ?? this.t.stars[i]!, tail: this.seats.all[i]?.tail ?? this.chance[i]! }));
   }
+  private dress(s: Sitting): void { s.tail = this.tails.of(whoIs(s)); }
+  /** A tap of their own button: the next tail. After the last one the place is free again, in a lobby nobody leaves here. */
+  private another(s: Sitting): void {
+    const next = nextTail(s.tail);
+    // Whoever comes again begins with the first one
+    s.tail = next ?? TAIL_NAMES[0]!;
+    this.tails.keep(whoIs(s), s.tail);
+    this.sound.menu(false);
+    if (!next && !this.lobby) { this.leave(s.place); return; }
+    this.named(); this.show();
+  }
+  leave(place: number): void { this.seats.leave(place); this.holding = null; this.named(); this.show(); }
   /** Everybody who would play, people and computer players */
   get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.fill, this.options.grade); }
   get ready(): boolean { return this.seats.people.length > 0 && this.lineup.length > 1; }
@@ -140,13 +161,14 @@ export class Game {
     this.sound.menu(true);
     this.open('match');
   }
-  home(): void { this.match = null; this.open('home'); }
+  home(): void { this.match = null; this.chance = COLORS.map(anyTail); this.named(); this.open('home'); }
   pause(): void { if (this.above) return; this.open(this.page, 'menu'); }
   goOn(): void { this.still = AGAIN; this.open(this.page); }
 
   /** Somebody has come or left in the lobby */
   private group(lobby: Lobby): void {
     const { came, left } = this.seats.group(lobby.group.people), { match } = this;
+    came.forEach((place) => this.dress(this.seats.all[place]!));
     this.named();
     if (match && this.page === 'match') {
       const events = left.flatMap((place) => leaveMatch(match, place));
@@ -172,10 +194,11 @@ export class Game {
       if (own !== undefined || this.lobby) this.input.tap(own ?? 0, kind);
       return;
     }
-    if (place !== null && !this.lobby && this.page === 'home') {
+    if (place !== null && this.page === 'home') {
       const there = this.seats.all[place];
-      // Somebody with a key or a controller can be taken out like that as well
-      if (there && !there.source.startsWith('tap:')) { this.seats.leave(place); this.show(); return; }
+      if (this.lobby) { if (there && there.person === this.input.atKeys()) this.input.tap(place, kind); return; }
+      // Somebody with a key or a controller gets another tail like that as well
+      if (there && !there.source.startsWith('tap:')) { this.another(there); return; }
       this.input.tap(place, kind);
     }
   }
@@ -203,10 +226,11 @@ export class Game {
     const own = this.seats.of(d.source);
     if (own) this.pressed = this.now;
     if (this.page === 'match') { if (own) this.pending.push(own.place); return; }
+    if (d.leaves && !this.lobby && this.page === 'home') { const last = this.lastOf(d.source); if (last) this.leave(last.place); return; }
     if (own) { own.label = d.label; if (!(this.lobby && d.back)) this.holding = { raw: d.raw, source: d.source, since: this.now, at: d.at }; return; }
     if (this.page !== 'home' || this.lobby) return;
     const place = d.source.startsWith('tap:') ? Number(d.source.slice(4)) : undefined;
-    if (this.seats.join(d.source, d.label, place)) { this.sound.happened([{ type: 'take', star: this.seats.of(d.source)!.place, sphere: 0, x: 0, y: 0, from: NOBODY }], null); this.show(); }
+    if (this.seats.join(d.source, d.label, place)) { this.dress(this.seats.of(d.source)!); this.named(); this.sound.happened([{ type: 'take', star: this.seats.of(d.source)!.place, sphere: 0, x: 0, y: 0, from: NOBODY }], null); this.show(); }
   }
   private up({ raw, at }: { raw: string; at: number }): void {
     const { holding } = this;
@@ -217,9 +241,11 @@ export class Game {
     const own = this.seats.of(holding.source), long = (at - holding.at) / 1000;
     // A picture can take longer than somebody holds, then pressing and letting go come at once
     if (raw !== 'all' && long >= HELD) { this.begins(); return; }
-    // Tapped again: out again. Held for a while and let go nevertheless: nothing.
-    if (own && raw !== 'all' && !this.lobby && this.page === 'home' && long < TAPPED) { this.seats.leave(own.place); this.show(); }
+    // Held for a while and let go nevertheless: nothing
+    if (own && raw !== 'all' && this.page === 'home' && long < TAPPED) this.another(own);
   }
+  /** Whoever plays with this controller, and of more than one the last who has come */
+  private lastOf(source: string): Sitting | undefined { const pad = source.slice(0, source.lastIndexOf(':') + 1); return this.seats.people.filter((s) => s.source.startsWith(pad)).sort((a, b) => b.since - a.since)[0]; }
 
   /** passed: seconds since the last picture. What is held counts all of them, also where pictures are slow. Of the game not everything comes at once. */
   frame(passed: number): void {
@@ -264,7 +290,7 @@ export class Game {
     const { match } = this;
     if (match) this.play(match, played);
     this.sound.frame(this.page === 'match' && !this.above ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;

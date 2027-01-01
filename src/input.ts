@@ -19,6 +19,8 @@ export interface Down {
   label: Label;
   /** In menus it goes back, so holding it begins nothing */
   back: boolean;
+  /** The left button of a controller: on the first page whoever plays with it leaves */
+  leaves: boolean;
   /** The browser does not know this controller (Firefox, with some): its numbers say nothing about the places, so every button is for playing. */
   unsure: boolean;
 }
@@ -93,7 +95,7 @@ export class Input {
   }
 
   /** In a lobby the one at the keyboard, with everything that is pressed there. Otherwise every key is somebody else. */
-  private atKeys(): string | null { return this.lobby?.seats.find((s) => s.input === 'keyboard')?.person ?? null; }
+  atKeys(): string | null { return this.lobby?.seats.find((s) => s.input === 'keyboard')?.person ?? null; }
 
   private key(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -107,7 +109,7 @@ export class Input {
     if (!canPlay(e.code)) { this.said.refused ||= !way; return; }
     const raw = `key:${e.code}`, person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ at: e.timeStamp, source: person ? `person:${person}` : raw, raw, back: false, unsure: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
+    this.said.downs.push({ at: e.timeStamp, source: person ? `person:${person}` : raw, raw, back: false, leaves: false, unsure: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
   }
 
   /** A finger or the mouse: at its own place, or in a lobby for whoever sits at the keyboard with it */
@@ -115,7 +117,7 @@ export class Input {
     this.device = { kind: kind === 'mouse' ? 'keys' : 'finger' };
     const person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ at: performance.now(), source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, unsure: false, label: { kind: 'finger' } });
+    this.said.downs.push({ at: performance.now(), source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, leaves: false, unsure: false, label: { kind: 'finger' } });
   }
 
   private controllers(): { pad: Pad; who: string; source: string | null; index: number; unsure: boolean }[] {
@@ -139,7 +141,7 @@ export class Input {
         this.device = id ? { kind: 'pad', id, unsure } : { kind: 'phone' };
         const does = meaning(b, id), raw = `${who}:${b}`;
         if (does) this.said.whats.push(does);
-        if (unsure || canPlayPad(b, id)) this.said.downs.push({ at: performance.now(), source: source ?? raw, raw, back: does === 'back' && !unsure, unsure, label: id ? { kind: 'button', button: b, id, pad: index + 1, unsure } : { kind: 'phone' } });
+        if (unsure || canPlayPad(b, id)) this.said.downs.push({ at: performance.now(), source: source ?? raw, raw, back: does === 'back' && !unsure, leaves: b === LEFT && !!id && !unsure, unsure, label: id ? { kind: 'button', button: b, id, pad: index + 1, unsure } : { kind: 'phone' } });
       }
       for (const b of before) if (!on.has(b)) this.said.ups.push({ raw: `${who}:${b}`, at: performance.now() });
       this.held.set(who, on);

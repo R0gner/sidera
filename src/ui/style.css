@@ -25,13 +25,20 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .sides .strip { top: var(--corner); bottom: 0; width: var(--strip); flex-direction: column; }
 .sides .first { left: 0; }
 .sides .second { right: 0; }
+/* Each place, and beside it what closes it: never on it, a finger would hit the wrong one */
+.slot { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; position: relative; }
+.leave { flex: none; align-self: center; width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center; color: var(--quiet); }
+.leave[hidden] { display: none; }
+.leave .icon { width: .9em; height: .9em; }
+/* Their comet is painted there: draw() in src/view/draw.ts */
+.comet { width: 4.6em; height: 1.5em; flex: none; }
 .place { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: .2em .5em; color: var(--ink); position: relative; overflow: hidden; }
 .place > * { pointer-events: none; position: relative; }
 .place .sign { color: var(--own); width: 1.5em; height: 1.5em; }
 .place kbd { color: var(--quiet); }
 .who { display: flex; align-items: center; gap: .4em; }
 .place .name { font-weight: 600; font-size: 1.12em; }
-.home .place { flex-wrap: wrap; align-content: center; }
+.home .place { flex-wrap: wrap; align-content: center; gap: 0 .5em; }
 .home .place.free { color: var(--quiet); }
 .place::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--own); opacity: .45; transform: scaleX(var(--held, 0)); transform-origin: left; }
 .place.away .sign { opacity: .4; }
@@ -39,6 +46,9 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .match .strip, .done .strip { visibility: hidden; }
 .match:not(.above) .corner .icon, .done:not(.above) .corner .icon { opacity: 0; }
 .corner { position: fixed; right: 2px; top: 2px; width: calc(var(--corner) - 4px); height: calc(var(--corner) - 4px); display: flex; align-items: center; justify-content: center; }
+
+/* Otherwise what just fits into one line would touch the edge */
+@media (min-width: 900px) { .ends.home .place { padding: 0 6px; } }
 
 /* What is in the middle */
 #page { position: fixed; display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -125,6 +135,8 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .turn { height: calc(var(--tap) - 2px); min-height: 44px; margin: -1px 0; }
   /* The sign and the key above, the name below */
   .ends .place { gap: 0 .4em; line-height: 1.1; }
+  .comet { width: 3.6em; height: 1.2em; margin: 0 10%; }
+  .slot { flex-direction: column; align-items: stretch; }
   .who { display: contents; }
   .home .place .name { order: 1; flex: 0 0 100%; text-align: center; }
   .home .place .icon { width: 1.1em; height: 1.1em; }
@@ -133,6 +145,9 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
 }
 /* Lying phones: everything close together */
 @media (max-height: 480px) {
+  .sides .place { gap: 0 .3em; line-height: 1.15; }
+  .sides .place .sign { width: 1.25em; height: 1.25em; }
+  .sides .comet { width: 3.6em; height: 1.2em; margin: 0 10%; }
   .home h1, .done h1 { font-size: 1.9em; }
   .start, .prompt { font-size: 1.3em; }
   .start { outline-offset: -5px; }
@@ -153,6 +168,17 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .start, .prompt { min-height: var(--tap); }
   .home h1 { font-size: 1.25em; }
   .home .strip .place { gap: .3em; }
+}
+/* Small windows: the comet beside the key, the sign and the name below. No room for what closes a place, there one taps past the last tail. */
+@media (max-height: 400px), (max-width: 620px) and (max-height: 699px) {
+  .leave { display: none; }
+  .ends .place { gap: 0 .3em; line-height: 1.05; }
+  .ends .comet { width: 2.5em; height: 1em; margin: 0; }
+  .ends .who { display: flex; order: 1; flex: 0 0 100%; justify-content: center; gap: .3em; }
+  .ends.home .place .name { flex: none; }
+  .ends .place .icon, .ends .place .sign { width: 1em; height: 1em; }
+  .ends .place .name { font-size: 1em; line-height: 1; }
+  .ends .place kbd { padding-top: 0; padding-bottom: 0; line-height: 1; }
 }
 /* Lying and small: no room for the bars */
 @media (max-height: 480px) and (max-width: 700px) {
