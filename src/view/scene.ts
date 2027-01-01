@@ -1,6 +1,6 @@
 /**
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
- * tests/unit/steady.test.ts can look at the same things without a browser.
+ * tests/unit/steady.ts can look at the same things without a browser.
  */
 import { DASH, fieldAt, HEIR, HUNTER, hypot, laidIn, MOUTH, NOBODY, planOf, RATE, RING, SPHERE, STAR, VOYAGE, type Happening, type Match, type PlanetPlan, type Sphere, type Star, type Wall, type World } from '../sim/index.ts';
 import { DENT, SIZES, TIMES, WALL } from './look.ts';
