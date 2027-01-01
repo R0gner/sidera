@@ -4,6 +4,7 @@
  */
 import { isDeadly } from './billiards.ts';
 import { atan2, cos, hypot, sin } from './math.ts';
+import { ahead, planIn } from './maps.ts';
 import { DASH, GRADES, RATE, RING, SPHERE, STAR, type Grade, type Skill } from './numbers.ts';
 import { createRng, random, type Rng } from './rng.ts';
 import { NOBODY, type Mind, type Star, type World } from './types.ts';
@@ -46,24 +47,25 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
   const off = spheres.map(() => (random(rng) < skill.blind ? NaN : (random(rng) - 0.5) * 2 * skill.wrong)), taken = new Set<number>();
   // In billiards it reckons with what it bounces off first, and no further: where all of it flies then nobody knows
   const balls = world.mode === 'billiards', isIn = (place: number): boolean => !left.has(place);
+  const plans = planIn(world.map, world.sky);
   let turns = 0;
   for (let t = STRIDE; t <= skill.ahead; t += STRIDE) {
-    const time = t / RATE, weight = 1 - (0.6 * t) / skill.ahead;
+    const time = t / RATE, weight = 1 - (0.6 * t) / skill.ahead, then = ahead(plans, planets, world.tick + t);
     if (hold !== NOBODY) {
-      const p = planets[hold]!;
+      const p = planets[hold]!, at = then[hold]!;
       radius -= (p.pull * STRIDE) / RATE;
       if (p.pull && radius < p.size + STAR.size + 2) return value - 9 * weight;
       angle += (spin * STAR.speed * STRIDE) / RATE / radius;
-      x = p.x + p.vx * time + cos(angle) * radius;
-      y = p.y + p.vy * time + sin(angle) * radius;
+      x = at.x + cos(angle) * radius;
+      y = at.y + sin(angle) * radius;
     } else {
       const way = (STAR.speed * (dash > 0 ? DASH.speed : 1) * STRIDE) / RATE;
       x += dx * way;
       y += dy * way;
       if (x < STAR.size || x > world.sky.width - STAR.size) { dx = -dx; x += 2 * dx * way; }
       if (y < STAR.size || y > world.sky.height - STAR.size) { dy = -dy; y += 2 * dy * way; }
-      for (const p of planets) {
-        const px = x - p.x - p.vx * time, py = y - p.y - p.vy * time, far = hypot(px, py);
+      for (let i = 0; i < planets.length; i++) {
+        const p = planets[i]!, px = x - then[i]!.x, py = y - then[i]!.y, far = hypot(px, py);
         if (far >= p.size + STAR.size) continue;
         if (p.pull) return value - 9 * weight;
         const into = (dx * px + dy * py) / far;
@@ -77,9 +79,9 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       if (wrong !== wrong || (!balls && (s.owner === star.id || left.has(s.owner)))) continue;
       let sx: number, sy: number;
       if (s.around !== NOBODY) {
-        const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
-        sx = p.x + p.vx * time + cos(a) * s.radius;
-        sy = p.y + p.vy * time + sin(a) * s.radius;
+        const p = then[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
+        sx = p.x + cos(a) * s.radius;
+        sy = p.y + sin(a) * s.radius;
       } else {
         sx = s.x + s.vx * time;
         sy = s.y + s.vy * time;

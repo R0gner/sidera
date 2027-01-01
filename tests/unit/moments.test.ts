@@ -53,7 +53,7 @@ test('a ring draws itself, and goes when somebody flies through or nobody comes'
   expect(left.at(-1)).toBe(0);
 });
 test('a planet is pressed in where somebody hits it, swings out and is round again', () => {
-  const seen = setUp('twins', (m) => { const p = m.world.planets[0]!; place(m, 0, p.x - p.size - 6, p.y, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = []; }).go(90).map((p) => p.planets[0]!.dents), at = seen.findIndex((d) => d.length);
+  const seen = setUp('rings', (m) => { const p = m.world.planets[0]!; place(m, 0, p.x - p.size - 6, p.y, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = []; }).go(90).map((p) => p.planets[0]!.dents), at = seen.findIndex((d) => d.length);
   expect(at).toBeGreaterThan(0);
   const deep = seen.slice(at).map((d) => d[0]?.deep ?? 0);
   expect(Math.abs(seen[at]![0]!.angle)).toBeCloseTo(Math.PI, 1);
