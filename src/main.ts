@@ -19,8 +19,7 @@ async function begin(): Promise<void> {
 
   let last = performance.now();
   const frame = (now: number): void => {
-    // After a pause of the browser not everything at once
-    const seconds = Math.min(0.05, Math.max(0, now - last) / 1000);
+    const seconds = Math.max(0, now - last) / 1000;
     last = now;
     game.frame(seconds);
     pages.frame();

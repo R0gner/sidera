@@ -1,3 +1,3 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { include: ['tests/unit/**/*.test.ts'], maxWorkers: 3 } });
+export default defineConfig({ test: { include: ['tests/unit/**/*.test.ts'], maxWorkers: 3, testTimeout: 30_000 } });

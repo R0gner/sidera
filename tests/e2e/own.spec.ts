@@ -38,6 +38,16 @@ test('the letters are its own, and there before the first page', async ({ page }
   expect(await page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`))).toEqual(['Atkinson loaded']);
 });
 
+test('held counts in seconds, however slow the pictures are', async ({ page }) => {
+  await page.addInitScript(() => { const next = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => window.setTimeout(() => next(f), 180); });
+  await page.goto('/');
+  await page.locator('h1').waitFor();
+  await page.keyboard.press('a');
+  await expect(people(page)).toHaveCount(1);
+  await hold(page, 'a');
+  await expect(page.getByText(/^Round 1/)).toBeVisible();
+});
+
 test('eight at one keyboard, by keys alone from the first page to another match', async ({ page }) => {
   await page.goto('/');
   for (const key of LETTERS) await page.keyboard.press(key);

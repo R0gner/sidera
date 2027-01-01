@@ -200,9 +200,10 @@ export class Game {
     if (own && raw !== 'all' && !this.lobby && this.page === 'home' && this.now - holding.since < TAPPED) { this.seats.leave(own.place); this.show(); }
   }
 
-  /** seconds: since the last picture */
-  frame(seconds: number): void {
-    this.now += seconds;
+  /** passed: seconds since the last picture. What is held counts all of them, also where pictures are slow. Of the game not everything comes at once. */
+  frame(passed: number): void {
+    const seconds = Math.min(0.05, passed);
+    this.now += passed;
     const { downs, ups, whats, refused } = this.input.ask(this.now * 1000), before = this.input.device;
     if (this.lobby?.paused) { this.paint(seconds, 0); return; }
     if (refused && this.page === 'home' && !this.above) { this.refused = this.now; this.show(); setTimeout(() => this.show(), 2100); }
