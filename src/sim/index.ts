@@ -1,7 +1,9 @@
 /** The rules. No DOM, no clock, no Math.random(): in go the presses, out come the state and what has happened. */
+export { laidIn, levelOf, LEVELS, type Laid, type Level, type Wall } from './levels.ts';
+export { createVoyage, stepVoyage } from './voyage.ts';
 export { MAPS, planOf, type MapPlan, type PlanetPlan } from './maps.ts';
 export { createMatch, checkedStanding, joinMatch, resumeMatch, standingOf, type Standing, leaderOf, leaveMatch, stepMatch, type Seat } from './match.ts';
 export { atan2, cos, hypot, sin } from './math.ts';
-export { BILLIARDS, DASH, GLORY, GRADES, HEIR, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, RATE, RING, SHAPES, SKY, skyOf, SPHERE, STAR, SUPPLY, TALLY, goalOf, paceOf, type Grade, type Length, type Mode, type Sky } from './numbers.ts';
-export { NOBODY, type Happening, type Match, type Mind, type Planet, type Player, type Ring, type Settings, type Sphere, type Star, type Wave, type World } from './types.ts';
+export { BILLIARDS, DASH, GLORY, GRADES, HEIR, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, RATE, RING, SHAPES, SKY, skyOf, SPHERE, STAR, SUPPLY, TALLY, VOYAGE, goalOf, paceOf, type Grade, type Length, type Mode, type Sky, type Versus } from './numbers.ts';
+export { FOE, NOBODY, type Happening, type Match, type Mind, type Planet, type Player, type Ring, type Settings, type Sphere, type Star, type Wave, type World } from './types.ts';
 export { createWorld, fieldAt, spinOf, stepWorld, wayOut } from './world.ts';

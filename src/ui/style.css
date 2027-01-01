@@ -94,11 +94,22 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 .item.row.on { box-shadow: 0 1.5px 0 var(--lit); border-color: var(--lit); }
 .row.on .label { font-weight: 700; }
 .row .label { flex: 1 1 auto; text-align: left; }
+/* The level: its row stays as high as the one of the mode, so that the switch above does not move */
+.row:has(+ .room .mark) .note { white-space: nowrap; }
 .note { display: block; font-size: max(.95em, 16px); font-weight: 500; line-height: 1.05; color: var(--quiet); }
 /* Where the difficulty stands while there are computer players */
-.room { min-height: calc(var(--tap) + 4px); }
+.room { min-height: calc(var(--tap) + 4px); display: flex; align-items: center; justify-content: center; gap: .5em; }
+/* In the voyage a mark for each level */
+.mark { width: .8em; height: .8em; border: 1.5px solid var(--line); border-radius: 50%; }
+.mark.done { background: var(--lit); border-color: var(--lit); }
+.mark.at { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 .row .value { flex: 0 0 auto; width: 7.6em; font-weight: 700; text-align: center; }
-/* The ways to other pages, smaller than what belongs to the match. Above the rows, in the area way, is the place of a switch between ways to play (#40). */
+/* Against each other or together, above the rows: both are always to be seen */
+.home .switch { grid-area: way; display: flex; width: 100%; min-height: var(--tap); border: 0; padding: 0; font-weight: 500; box-shadow: inset 0 0 0 1.5px var(--line); }
+.home .switch.on { box-shadow: 0 0 0 1.5px var(--lit), inset 0 0 0 1.5px var(--line); }
+.half { flex: 1 1 auto; font-weight: 700; min-height: var(--tap); }
+.half.at { background: var(--lit); color: var(--night); }
+/* The ways to other pages, smaller than what belongs to the match */
 .more { grid-area: more; display: flex; gap: 0 1.2em; min-width: 0; }
 .more .item { flex: 1 1 0; min-width: 0; min-height: var(--tap); font-weight: 500; color: var(--quiet); border-color: transparent; }
 .more .item.on { color: var(--ink); }
@@ -152,7 +163,7 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 .line b { width: 1.5em; text-align: right; }
 
 /* The sun stands above the title, and both columns below it: emblemOf() in src/view/brush.ts */
-@media (min-height: 600px) and (min-width: 900px) {
+@media (min-height: 680px) and (min-width: 900px) {
   .ends .right { gap: 4px; }
   .ends .right .item, .ends .room { min-height: calc(var(--tap) + 2px); }
   .ends div.home { padding-top: 35vh; column-gap: calc(var(--u) * 2.6); }
@@ -238,7 +249,7 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 /* Small windows: the comet beside the key, the name below. No room for what closes a place, there one taps past the last tail. */
 /* Five rows, what to do and the button need all of a small upright window. The name of the game is in its tab. */
 @media (max-width: 620px) and (max-height: 699px) { .ends.home h1 { display: none; } .ends div.home { gap: 2px 10px; padding: 0 8px; } .ends .left, .ends .right { gap: 2px; } .how .icon { width: 1.1em; height: 1.1em; } .sample { height: 5em; } }
-@media (max-width: 620px) and (max-height: 599px) { .home .hint { display: none; } .home .comets .hint { display: flex; } }
+@media (max-width: 620px) and (max-height: 599px) { .home .hint { display: none; } .how { gap: 0; line-height: 1.05; } .ends .right { gap: 1px; } .home .comets .hint { display: flex; } }
 @media (max-height: 400px), (max-width: 620px) and (max-height: 699px) {
   .leave, .sheet.done .hint { display: none; }
   .ends .place { gap: 0 .3em; line-height: 1.05; }
@@ -248,6 +259,8 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
   .ends .place .name { font-size: 1em; line-height: 1; }
   .ends .place kbd { padding-top: 0; padding-bottom: 0; line-height: 1; }
 }
+/* What a tap does one sees at once, and the smallest upright window needs the line */
+@media (max-width: 620px) and (max-height: 599px) { .home .hint { display: none; } .how { gap: 0; line-height: 1.05; } .ends .right { gap: 1px; } }
 /* Lying and small: no room for the bars */
 @media (max-height: 480px) and (max-width: 700px) {
   .standing { gap: .15em 1em; }

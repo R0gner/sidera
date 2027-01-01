@@ -1,0 +1,92 @@
+/**
+ * Looks for a way through a level with the real rules, for one person, whose only choice is to press now or not. Many states go on side by
+ * side, those that are nearly the same count once, and of the rest those that are nearest to the goal stay.
+ */
+import { createVoyage, fieldAt, hypot, laidIn, NOBODY, STAR, stepVoyage, VOYAGE, type Happening, type Sky, type Star, type World } from '../../src/sim/index.ts';
+import { nearestOn } from '../../src/sim/voyage.ts';
+
+/** How far it is to the goal from everywhere, around walls and planets */
+export class Ways {
+  private readonly size = 2;
+  private readonly wide: number;
+  private readonly high: number;
+  private readonly far: Float64Array;
+  constructor(id: string, sky: Sky) {
+    const { goal, walls } = laidIn(id, sky), { size } = this, planets = createVoyage(id, [0], 1, sky).planets;
+    this.wide = Math.ceil(sky.width / size); this.high = Math.ceil(sky.height / size); this.far = new Float64Array(this.wide * this.high).fill(Infinity);
+    const free = Array.from(this.far, (_, i) => { const x = ((i % this.wide) + 0.5) * size, y = (Math.floor(i / this.wide) + 0.5) * size; return walls.every((w) => { const at = nearestOn(w, x, y); return hypot(at.x - x, at.y - y) > VOYAGE.wall + STAR.size * 0.7; }) && planets.every((p) => hypot(p.x - x, p.y - y) > p.size); });
+    // Every way from the goal outwards, the shortest first
+    const open: number[] = [this.cell(goal.x, goal.y)];
+    this.far[open[0]!] = 0;
+    while (open.length) {
+      let best = 0;
+      for (let i = 1; i < open.length; i++) if (this.far[open[i]!]! < this.far[open[best]!]!) best = i;
+      const at = open[best]!, cx = at % this.wide, cy = Math.floor(at / this.wide);
+      open[best] = open.at(-1)!; open.pop();
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const nx = cx + dx, ny = cy + dy, next = ny * this.wide + nx, far = this.far[at]! + size * hypot(dx, dy);
+        if (nx < 0 || ny < 0 || nx >= this.wide || ny >= this.high || !free[next] || far >= this.far[next]! - 1e-9) continue;
+        if (this.far[next] === Infinity) open.push(next);
+        this.far[next] = far;
+      }
+    }
+  }
+  private cell(x: number, y: number): number { return Math.min(this.high - 1, Math.max(0, Math.floor(y / this.size))) * this.wide + Math.min(this.wide - 1, Math.max(0, Math.floor(x / this.size))); }
+  from(x: number, y: number): number { return Math.min(400, this.far[this.cell(x, y)]!); }
+}
+
+/** presses: in which steps. dashes: how many of them were one. holds: how often it held on. */
+export interface Way { world: World; presses: number[]; dashes: number; holds: number }
+export const copyOf = (w: World): World => ({ ...w, planets: w.planets.map((p) => ({ ...p })), stars: w.stars.map((s) => ({ ...s })), spheres: w.spheres });
+export const firstWay = (id: string, sky: Sky): Way => ({ world: createVoyage(id, [0], 1, sky), presses: [], dashes: 0, holds: 0 });
+
+export const pressesOf = (way: Way): number => way.presses.length;
+
+/** What may be tried. hold: also later, not only at the beginning. dash: at all. */
+export interface May { hold: boolean; dash: boolean }
+const EVERY = 4;
+const star = (w: World): Star => w.stars[0]!;
+function after(way: Way, press: boolean, steps: number): Way | null {
+  const next: Way = { ...way, world: copyOf(way.world) }, events: Happening[] = [];
+  for (let i = 0; i < steps && !next.world.over; i++) stepVoyage(next.world, press && !i ? [0] : [], events);
+  if (next.world.over && next.world.reached === NOBODY) return null;
+  if (press) { next.presses = [...way.presses, way.world.tick + 1]; next.dashes += Number(events.some((e) => e.type === 'dash')); next.holds += Number(events.some((e) => e.type === 'hold')); }
+  return next;
+}
+/** What a press would be right now. null: nothing that helps. */
+const wouldBe = (w: World): 'release' | 'hold' | 'dash' | null => { const s = star(w); return s.hold !== NOBODY ? 'release' : fieldAt(w.planets, s.x, s.y) !== NOBODY ? 'hold' : s.dash || s.rest ? null : 'dash'; };
+function keyOf(w: World): string {
+  const s = star(w);
+  if (s.hold !== NOBODY) return `${s.hold} ${s.spin} ${Math.round(s.angle * 7) % 44} ${Math.round(s.radius / 1.5)} ${Math.ceil(s.rest / 20)}`;
+  return `${Math.round(s.x / 1.5)} ${Math.round(s.y / 1.5)} ${Math.round(Math.atan2(s.dy, s.dx) * 5)} ${Math.ceil(s.dash / 5)} ${Math.ceil(s.rest / 20)}`;
+}
+/** All that is worth going on with after so many steps, or the first that has got there */
+export function search(from: Way, ways: Ways, { steps, keep, may }: { steps: number; keep: number; may: May }): { found: Way | null; left: Way[] } {
+  let all = [from];
+  const end = from.world.tick + steps;
+  while (all.length && all[0]!.world.tick < end) {
+    const seen = new Map<string, Way>();
+    for (const way of all) {
+      const kind = wouldBe(way.world), press = kind === 'release' || (kind === 'hold' && may.hold) || (kind === 'dash' && may.dash);
+      for (const p of press ? [false, true] : [false]) {
+        const next = after(way, p, EVERY);
+        if (!next) continue;
+        if (next.world.reached !== NOBODY) return { found: next, left: [] };
+        const key = keyOf(next.world), old = seen.get(key);
+        if (!old || next.presses.length < old.presses.length) seen.set(key, next);
+      }
+    }
+    all = [...seen.values()];
+    if (all.length > keep) all = all.map((w) => ({ w, far: worth(w, ways) })).sort((a, b) => a.far - b.far).slice(0, keep).map(({ w }) => w);
+  }
+  return { found: null, left: all };
+}
+/** The less the better: how far it is. On a circle one is safe for the moment, and can go on to every side. */
+export function worth({ world }: Way, ways: Ways): number { const s = star(world), p = s.hold === NOBODY ? null : world.planets[s.hold]!; return p ? ways.from(p.x, p.y) - s.radius * 0.5 : ways.from(s.x, s.y); }
+
+/** With exactly these presses: after how many steps it is through, or NOBODY */
+export function replay(id: string, sky: Sky, presses: readonly number[]): number {
+  const world = createVoyage(id, [0], 1, sky), events: Happening[] = [], last = (presses.at(-1) ?? 0) + 1200;
+  while (!world.over && world.tick < last) stepVoyage(world, presses.includes(world.tick + 1) ? [0] : [], events);
+  return world.reached === NOBODY ? NOBODY : world.tick;
+}

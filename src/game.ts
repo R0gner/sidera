@@ -5,9 +5,9 @@ import type { Texts } from './i18n/index.ts';
 import { keep, takeKept, type Kept } from './kept.ts';
 import { Input, type Down, type What } from './input.ts';
 import { MUSIC_IDS } from './music/musics.ts';
-import { FILLS, load, save, type Options } from './options.ts';
+import { FILLS, load, openLevels, save, type Options } from './options.ts';
 import { colorsOf, Seats, type Sitting } from './seats.ts';
-import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
+import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, LEVELS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import { another, type Said } from './said.ts';
 import type { Sound } from './sound.ts';
 import { anyTail, nextSign, nextTail, signHabits, tailHabits, whoIs } from './tails.ts';
@@ -31,7 +31,7 @@ const QUIET = 1.5, NEWS = 5;
 export type Page = 'home' | 'match' | 'done';
 export type Above = 'menu' | 'lab' | 'comets' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
-export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void; /** A way to another page, on a page where presses belong to whoever plays: right leads there as well */ into?: true }
+export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; /** Two things that are both always to be seen, left and right, and which one it is */ halves?: { texts: readonly string[]; at: 0 | 1 }; press?: () => void; turn?: (by: 1 | -1) => void; /** A way to another page, on a page where presses belong to whoever plays: right leads there as well */ into?: true }
 
 export class Game {
   page: Page = 'home';
@@ -136,8 +136,8 @@ export class Game {
   }
   leave(place: number): void { this.seats.leave(place); this.holding = null; this.named(); this.show(); }
   /** Everybody who would play, people and computer players */
-  get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.fill, this.options.grade); }
-  get ready(): boolean { return this.seats.people.length > 0 && this.lineup.length > 1; }
+  get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.together ? 0 : this.options.fill, this.options.grade); }
+  get ready(): boolean { return this.seats.people.length > 0 && (this.options.together || this.lineup.length > 1); }
   get running(): boolean { return this.page === 'match'; }
   /** Seconds since the page is there, for what moves on the pages */
   get clock(): number { return this.now; }
@@ -199,15 +199,18 @@ export class Game {
     if (this.page === 'done') return [{ id: 'again', text: t.again, press: () => { if (!this.renew(true)) this.start(); } }, { id: 'change', text: t.other, press: () => { if (!this.renew()) this.home(); } }];
     if (this.page === 'match') return [];
     const maps: (string | null)[] = [null, ...MAPS.map((m) => m.id)];
+    const sides: Item = { id: 'sides', text: t.sides.join(', '), halves: { texts: t.sides, at: o.together ? 1 : 0 }, turn: (by) => { this.set({ together: by === 1 }); this.named(); } };
+    const ways: Item[] = [{ id: 'comets', text: t.comets, press: () => { this.from = this.above; this.open(this.page, 'comets'); }, into: true }, { id: 'lab', text: t.lab, press: () => this.intoLab(), into: true }];
+    if (o.together) return [sides, { id: 'level', text: t.rows.level, value: t.atLevel(LEVELS.findIndex((l) => l.id === o.level) + 1, t.levels[o.level]!), note: t.about.voyage, turn: (by) => this.set({ level: round(openLevels(o.done), o.level, by) }) }, ...ways];
     return [
+      sides,
       // How one plays comes first. The difficulty is the last row, and only there while a computer player is, so nothing moves when it comes or goes.
       { id: 'mode', text: t.rows.mode, value: t.modes[o.mode], note: t.about[o.mode], turn: (by) => this.set({ mode: round(MODES, o.mode, by) }) },
       { id: 'length', text: t.rows.length, value: t.to(t.lengths[o.length], goalOf(Math.max(2, this.lineup.length), o.length)), turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
       { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
       ...(this.lineup.some((p) => p.bot) ? [{ id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by: 1 | -1) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) }] : []),
-      { id: 'comets', text: t.comets, press: () => { this.from = this.above; this.open(this.page, 'comets'); }, into: true },
-      { id: 'lab', text: t.lab, press: () => this.intoLab(), into: true },
+      ...ways,
     ];
   }
 
@@ -215,7 +218,8 @@ export class Game {
 
   start(): void {
     if (!this.ready) return;
-    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map, mode: this.options.mode }, Math.floor(Math.random() * 2 ** 32), shapeIn(innerWidth, innerHeight));
+    const { length, map, mode, together, level } = this.options;
+    this.match = createMatch(this.lineup, { length, ...(together ? { map: level, mode: 'voyage' } : { map, mode }) }, Math.floor(Math.random() * 2 ** 32), shapeIn(innerWidth, innerHeight));
     this.result = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.behind = this.still = this.alone = 0;
     this.sound.menu(true);
@@ -223,7 +227,7 @@ export class Game {
   }
   /** Loads the page anew if there is a newer version. Whoever plays goes on where they were: with the next round, or with another match. */
   private renew(again = false): boolean {
-    const { match, seats, options, chance, result, said } = this, between = match?.phase === 'over' ? { standing: standingOf(match), result } : null;
+    const { match, seats, options, chance, result, said } = this, between = match?.phase === 'over' && match.settings.mode !== 'voyage' ? { standing: standingOf(match), result } : null;
     if (this.leaving || !this.update.begin() || !keep({ seats: seats.people, options, chance, match: between, again, full: this.screen.on, said })) return false;
     this.leaving = true;
     location.reload();
@@ -267,7 +271,7 @@ export class Game {
         joinMatch(match, { place, bot: null });
       }
       this.happened(events);
-      if (match.players.length < 2 || !this.seats.people.length) { this.home(); return; }
+      if (match.players.length < (match.settings.mode === 'voyage' ? 1 : 2) || !this.seats.people.length) { this.home(); return; }
     }
     this.show();
   }
@@ -410,14 +414,16 @@ export class Game {
     this.alone = match.phase === 'fly' && !isIn ? this.alone + seconds : 0;
     if (this.alone > LEFT) for (let i = 0; i < 300 * RATE && match.phase === 'fly'; i++) this.step(match, true);
   }
+  /** After this round there is another one. In a voyage it is the next level, which is chosen already. */
+  private goes({ settings, world, round, players, goal }: Match): boolean { return settings.mode === 'voyage' ? (world.reached ?? NOBODY) !== NOBODY && round < LEVELS.length : leaderOf({ players, goal }) === NOBODY; }
   private step(match: Match, unseen = false): void {
     // The points have arrived, and the next round would begin: that one comes in the new version
-    if (match.phase === 'over' && match.left <= 1 && leaderOf(match) === NOBODY && this.update.due && this.renew()) return;
+    if (match.phase === 'over' && match.left <= 1 && this.goes(match) && this.update.due && this.renew(match.settings.mode === 'voyage')) return;
     if (this.leaving) return;
     this.scene.before(match);
     const events = stepMatch(match, this.pending);
     this.pending = [];
-    this.happened(unseen ? events.filter((e) => ['over', 'ready', 'go', 'done', 'table'].includes(e.type)) : events);
+    this.happened(unseen ? events.filter((e) => ['over', 'ready', 'go', 'done', 'table', 'reach'].includes(e.type)) : events);
   }
   /** For tests: so many steps at once */
   skip(steps: number): void { for (let i = 0; i < steps && this.match; i++) this.step(this.match, true); }
@@ -427,16 +433,22 @@ export class Game {
     if (!match || !events.length) return;
     this.scene.happened(events, match);
     this.sound.happened(events, match);
+    if (events.some((e) => e.type === 'reach')) this.reached(match);
     if (events.some((e) => e.type === 'over')) this.said.round = another(this.t.wins.length, this.said.round);
     if (events.some((e) => e.type === 'done')) this.said.match = another(this.t.won.length, this.said.match);
     if (events.some((e) => e.type === 'over' || e.type === 'done')) void this.update.look();
     if (events.some((e) => e.type === 'done')) { this.finished(match); this.open('done'); return; }
     if (events.some((e) => ['out', 'over', 'ready', 'go', 'table'].includes(e.type))) this.show();
   }
+  /** A level is done: that is kept, and the next one is chosen. After the last one it begins with the first again. */
+  private reached({ round }: Match): void { const { id } = LEVELS[round - 1]!, done = LEVELS.map((l) => l.id).filter((l) => l === id || this.options.done.includes(l)); this.set({ done, level: (LEVELS[round] ?? LEVELS[0]!).id }); }
   /** The lobby hears of the people, 0 to 100 for every round. Nobody of them has won if a computer player has. */
   private finished(match: Match): void {
     if (!this.lobby) return;
     const people = match.players.filter((p) => this.seats.all[p.place]?.person && !p.bot), winner = people.find((p) => p.place === match.winner);
+    const ids = people.map((p) => this.seats.all[p.place]!.person!);
+    // Together everybody has done it, also whoever was out
+    if (match.settings.mode === 'voyage') { this.lobby.result({ match: this.result, together: true, rounds: match.round, points: Object.fromEntries(ids.map((i) => [i, 100 * match.round])), winners: ids }); return; }
     const most = winner ? Math.round(winner.share) : Infinity, id = (place: number): string => this.seats.all[place]!.person!;
     this.lobby.result({ match: this.result, together: false, rounds: match.round, points: Object.fromEntries(people.map((p) => [id(p.place), Math.min(most, Math.round(p.share))])), winners: winner ? [id(winner.place)] : [] });
   }

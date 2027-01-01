@@ -15,6 +15,7 @@
     "firefox": "node tools/firefox.mjs",
     "music": "node tools/music/render.mjs",
     "balance": "node tools/balance.ts",
+    "levels": "node tools/levels/levels.ts",
     "build:server": "vite build --config vite.server.config.ts --logLevel warn",
     "server": "vite build --logLevel warn && npm run build:server && node dist-server/server.mjs",
     "release": "vite build --assetsInlineLimit 0 --logLevel warn && npm run build:server && node deploy/release.mjs test test && node deploy/try.mjs"

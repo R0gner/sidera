@@ -259,7 +259,7 @@ export class Score {
         }
         // It comes home
         case 'over': this.change(at + 0.35, 'home'); this.next = Math.max(this.next, at + 2.5); break;
-        case 'win': [12, 19, 24, 28].forEach((up, i) => this.play('ring', at + 0.6 + i * 0.24, this.style.key + up, 0.6, e.star, 4, i * 0.25 - 0.375)); break;
+        case 'win': case 'reach': [12, 19, 24, 28].forEach((up, i) => this.play('ring', at + 0.6 + i * 0.24, this.style.key + up, 0.6, e.star, 4, i * 0.25 - 0.375)); break;
         default:
       }
     }

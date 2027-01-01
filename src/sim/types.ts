@@ -2,7 +2,8 @@
 import type { Grade, Length, Mode, Sky } from './numbers.ts';
 import type { Rng } from './rng.ts';
 
-export const NOBODY = -1;
+/** FOE: whose spheres those of a voyage are, hostile for everybody */
+export const NOBODY = -1, FOE = -2;
 
 export interface Planet { x: number; y: number; size: number; field: number; pull: number; /** Lengths in a second */ vx: number; vy: number }
 export interface Star {
@@ -45,6 +46,8 @@ export interface World {
   next: number;
   /** One star is left, or none. Nothing hurts from here on. */
   over: boolean;
+  /** In a voyage: who has got through the goal, or NOBODY */
+  reached?: number;
 }
 
 /** What has happened in a step. x, y: where. */
@@ -55,6 +58,8 @@ export type Happening =
   | { type: 'bounce'; star: number; planet: number; x: number; y: number }
   /** Somebody has bounced off a sphere, and it flies off. Only in the mode billiards. */
   | { type: 'push'; star: number; sphere: number; x: number; y: number }
+  /** In a voyage: somebody is through the goal */
+  | { type: 'reach'; star: number; x: number; y: number }
   | { type: 'bump'; star: number; other: number; x: number; y: number }
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
@@ -77,7 +82,7 @@ export interface Player {
   /** All that was possible until now, for the points of the lobby: 100 for every round */
   share: number;
 }
-export interface Settings { length: Length; /** The id of a map, or null for another one every round */ map: string | null; /** Normal if it is not there */ mode?: Mode }
+export interface Settings { length: Length; /** The id of a map, or null for another one every round. In a voyage that of the level. */ map: string | null; /** Normal if it is not there */ mode?: Mode }
 export interface Match {
   settings: Settings; rng: Rng; goal: number;
   /** Width by height of what it is shown in, for the sky of the next round. Whoever shows the match keeps it up to date. */
@@ -93,6 +98,8 @@ export interface Match {
   world: World;
   /** The place of whoever has won the match, or NOBODY */
   winner: number;
+  /** Only in a voyage: how often this level was tried, with this time */
+  tries?: number;
   /** What computer players have in mind */
   minds: Mind[];
 }

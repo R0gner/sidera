@@ -2,7 +2,7 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
-import { DASH, fieldAt, HEIR, hypot, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type Star, type World } from '../sim/index.ts';
+import { DASH, fieldAt, HEIR, hypot, laidIn, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type Star, type Wall, type World } from '../sim/index.ts';
 import { DENT, SIZES, TIMES, WALL } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
@@ -39,7 +39,9 @@ export interface SeenRing {
 export interface SeenWave { id: number; x: number; y: number; radius: number; owner: number; opacity: number }
 /** Where the edge of the sky gives way, because somebody has bounced off it. side: 0 above, 1 right, 2 below, 3 left. at: how far along it, from the left or from above. deep: outwards, less than 0: it swings back. */
 export interface SeenWall { side: number; at: number; deep: number }
-export interface Picture { walls: SeenWall[]; planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
+/** Only in a voyage. crew: everybody who plays, and whether they are still on their way. reached: seconds since somebody is through the goal, 0: nobody yet. */
+export interface SeenVoyage { goal: { x: number; y: number }; walls: readonly Wall[]; crew: { place: number; in: boolean }[]; reached: number }
+export interface Picture { voyage: SeenVoyage | null; walls: SeenWall[]; planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
 
 interface Spot { x: number; y: number }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -164,7 +166,9 @@ export class Scene {
     });
     const left = new Map(world.stars.filter((s) => s.out !== NOBODY).map((s) => [s.id, Math.min(0.5, Math.max(0, tick - s.out) / RATE)]));
     const waves = world.waves.map((w): SeenWave => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (radius - RING.size) / 4, (RING.reach - radius) / 8) : Math.min(radius / 5, Math.max(0.25, 0.9 - radius / 120)) }; });
+    const laid = world.mode === 'voyage' ? laidIn(world.map, world.sky) : null, isReached = (world.reached ?? NOBODY) !== NOBODY;
     return {
+      voyage: laid && { goal: laid.goal, walls: laid.walls, crew: world.stars.map((s) => ({ place: s.id, in: s.out === NOBODY })), reached: !isReached ? 0 : phase === 'done' ? Infinity : Math.max(0.01, (past - 1 + part) / RATE) },
       walls: fresh ? this.walls.map((w) => ({ side: w.side, at: w.along, deep: w.deep * swing(Math.max(0, tick - w.at) / RATE) })).filter((w) => w.deep) : [],
       planets, stars, ready: phase === 'ready', time: this.time,
       spheres: world.spheres.map((s): SeenSphere => ({
