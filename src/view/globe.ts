@@ -18,7 +18,14 @@ const STEP = 0.3;
 const there = new Map<SurfaceName, { surface: Surface; since: number; picture: HTMLCanvasElement | null }>(), waiting: SurfaceName[] = [];
 let worker: Worker | null = null, broken = false, making: SurfaceName | null = null;
 
-function came(name: SurfaceName, surface: Surface): void { there.set(name, { surface, since: performance.now(), picture: null }); making = null; next(); }
+/** What is no ball is a picture at once, and not only when it is seen for the first time: that would be in the middle of a movement */
+function came(name: SurfaceName, surface: Surface): void { there.set(name, { surface, since: performance.now(), picture: name in PLAIN ? null : pictureOf(surface) }); making = null; next(); }
+function pictureOf({ w, h, rgba }: Surface): HTMLCanvasElement {
+  const picture = document.createElement('canvas');
+  picture.width = w; picture.height = h;
+  picture.getContext('2d')!.putImageData(new ImageData(rgba, w, h), 0, 0);
+  return picture;
+}
 /** Without a worker: a little, and then the page again */
 function pieces(name: SurfaceName): void {
   const way = surfaceOf(name), piece = (): void => {
@@ -65,12 +72,7 @@ export const isThere = (name: SurfaceName): boolean => there.has(name);
 export function put(b: Brush, name: SurfaceName, x: number, y: number, half: number, turn = 0, flat = 1): void {
   const part = partOf(name), it = there.get(name), { ctx } = b;
   if (!it || !part) return;
-  if (!it.picture) {
-    const { w, h, rgba } = it.surface;
-    it.picture = document.createElement('canvas'); it.picture.width = w; it.picture.height = h;
-    it.picture.getContext('2d')!.putImageData(new ImageData(rgba, w, h), 0, 0);
-  }
-  const { picture } = it;
+  const picture = (it.picture ??= pictureOf(it.surface));
   b.faint(part, () => { ctx.save(); ctx.translate(x, y); ctx.scale(1, flat); ctx.rotate(turn); ctx.drawImage(picture, -half, -half, half * 2, half * 2); ctx.restore(); });
 }
 

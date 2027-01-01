@@ -98,15 +98,24 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   // What is in the sky ends at its line, also where that gives way. Swinging back it covers nothing.
   const inside = new Wall(frame, picture.walls.filter((w) => w.deep > 0)), brush = new Brush(ctx, looks, ink);
   inside.trace(ctx, 0); ctx.clip();
-  look.fields(brush, picture);
-  if (picture.voyage) { const { voyage, time } = picture; walls(brush, voyage); barrier(brush, voyage); beacon(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time); }
+  // From level to level both skies are there, each so far beside its place
+  const { slide = null, before = null } = picture.voyage ?? {}, beside = (at: { x: number; y: number; opacity: number }, paint: () => void): void => { ctx.save(); ctx.translate(at.x, at.y); brush.faint(at.opacity, paint); ctx.restore(); };
+  const ground = (p: Picture): void => {
+    look.fields(brush, p);
+    if (!p.voyage) return;
+    const { voyage, time } = p;
+    walls(brush, voyage); barrier(brush, voyage); beacon(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time);
+  };
+  if (before) beside(before, () => ground(before.picture));
+  if (slide) beside(slide, () => ground(picture)); else ground(picture);
   ctx.restore();
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
   if (edge) look.margin(brush, edge);
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   inside.trace(ctx, 0); ctx.clip();
-  look.sky(brush, picture, frame, spheres);
+  if (before) beside(before, () => { look.sky(brush, before.picture, frame, spheres); if (before.picture.voyage) arrival(brush, before.picture.voyage, frame.width); });
+  if (slide) { beside(slide, () => look.sky(brush, { ...picture, stars: [], leaving: [] }, frame, spheres)); beside({ ...slide, opacity: 1 }, () => look.sky(brush, { ...picture, planets: [], spheres: [], mouths: [], rings: [], waves: [] }, frame, spheres)); } else look.sky(brush, picture, frame, spheres);
   if (picture.voyage) arrival(brush, picture.voyage, frame.width);
   ctx.restore();
   look.wall(brush, new Wall(frame, picture.walls));

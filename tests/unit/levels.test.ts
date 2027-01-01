@@ -56,8 +56,10 @@ test('all out: the same level again within a second, and the tries are counted',
   until(match, 'fly');
   for (const s of match.world.stars) s.out = 1;
   let steps = 0;
-  do { stepMatch(match, []); steps++; } while (match.phase !== 'fly');
-  expect(steps).toBeLessThanOrEqual(RATE);
+  const released = (): boolean => { steps++; return stepMatch(match, [0]).some((e) => e.type === 'release'); };
+  while (!released());
+  // Somebody who goes on pressing flies again
+  expect(steps).toBeLessThanOrEqual(RATE * 0.55);
   expect([match.world.map, match.tries]).toEqual(['streams', 2]);
 });
 
@@ -178,4 +180,41 @@ test('whoever the beacon brings back grows there, and is not drawn across the sk
   }
   expect(grown[0]).toBeLessThan(0.2); expect(grown.at(-1)).toBe(1);
   expect(grown).toEqual([...grown].sort((a, b) => a - b));
+});
+
+test('nobody ever stands still: from the first step of a level everybody circles, and a press on the way there counts once they arrive', () => {
+  const match = begin(2, 'streams'), where = (): string => match.world.stars.map((s) => `${s.x} ${s.y}`).join(), goes: number[] = [];
+  let before = where();
+  for (let i = 0; i < 200; i++) {
+    const events = stepMatch(match, i === 3 || i === 5 ? [1] : []);
+    if (events.some((e) => e.type === 'release')) goes.push(i);
+    expect(where()).not.toBe(before);
+    before = where();
+  }
+  // Two presses on the way are one
+  expect(goes).toEqual([VOYAGE.lands - 1]);
+  expect(match.world.tick).toBe(200);
+});
+test('from sky to sky it is one movement: the goal becomes the first planet, and nobody jumps', () => {
+  const match = begin(3, 'orbits'), scene = new Scene(), { goal } = laidIn('orbits', match.world.sky);
+  type Shown = { stars: { x: number; y: number }[]; slide: { x: number; y: number } | null };
+  const seen: Shown[] = [], step = (): Happening[] => {
+    scene.before(match);
+    const events = stepMatch(match, []);
+    scene.happened(events, match);
+    const p = scene.picture(match, 1, 1 / RATE), slide = p.voyage!.slide;
+    seen.push({ slide, stars: p.stars.map((s) => ({ x: s.x + (slide?.x ?? 0), y: s.y + (slide?.y ?? 0) })) });
+    return events;
+  };
+  for (let i = 0; i < 150; i++) step();
+  // One is out somewhere
+  match.world.stars[2]!.out = match.world.tick;
+  for (let i = 0; i < 80; i++) step();
+  Object.assign(match.world.stars[0]!, { x: goal.x - 8, y: goal.y, dx: 1, dy: 0, hold: NOBODY });
+  while (match.round === 1) step();
+  const first = seen.length - 1, home = match.world.planets[0]!;
+  expect([home.x + seen[first]!.slide!.x, home.y + seen[first]!.slide!.y].map(Math.round)).toEqual([goal.x, goal.y].map(Math.round));
+  for (let i = 0; i < 100; i++) step();
+  expect(seen.at(-1)!.slide).toBeNull();
+  for (let i = first - 2; i < seen.length; i++) seen[i]!.stars.forEach((s, k) => expect(hypot(s.x - seen[i - 1]!.stars[k]!.x, s.y - seen[i - 1]!.stars[k]!.y), `${i - first} ${k}`).toBeLessThan(6));
 });
