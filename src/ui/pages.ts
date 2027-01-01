@@ -183,7 +183,10 @@ export class Pages {
     const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), i < 2 ? make('span', {}, text) : make('span.either', {}, ...last))));
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
-    const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
+    const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, own = [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
+    // For a moment something else may stand there. The longest keeps its room, so that nothing moves from row to row.
+    const other = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : null;
+    const under = other && own.length ? [make('div.either', {}, make('div', { className: 'off', ariaHidden: 'true' }, ...own), make('div', {}, ...other))] : other ?? own;
     return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), ...game.items.flatMap((it, i) => (it.halves ? [this.row(it, i)] : [])), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into || it.halves ? [] : [this.row(it, i)])), ...this.rooms()), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into && it.id !== 'levels' ? [this.row(it, i)] : []))));
   }
 

@@ -69,15 +69,17 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .above .strip { visibility: hidden; }
 .match #page, .done #page, .above #page { top: 0; right: 0; bottom: 0; left: 0; }
 
-div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(min-content, 1fr); max-width: 53.4em; align-items: center; align-content: center; justify-content: center; gap: calc(var(--u) * .3) calc(var(--u) * 2); width: 100%; padding: 6px calc(var(--u) * .8); }
+/* The rows have half of it, or as much as the longest words of any language need in any typeface. Never as much as is in them just now, or everything moves when that changes: sides.spec.ts. */
+div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more right' auto / minmax(0, 1fr) max(50% - var(--u), 21.2em); max-width: 53.4em; align-items: center; align-content: center; justify-content: center; gap: calc(var(--u) * .3) calc(var(--u) * 2); width: 100%; padding: 6px calc(var(--u) * .8); }
 .left { grid-area: left; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * .8); }
 .right { grid-area: right; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .how { list-style: none; display: flex; flex-direction: column; gap: .6em; }
 .how li { display: flex; align-items: center; gap: .6em; }
 .how .icon { color: var(--lit); }
-.how .either { display: grid; }
-.how .either span { grid-area: 1 / 1; }
-.how .off { visibility: hidden; }
+.either { display: grid; }
+.either > * { grid-area: 1 / 1; }
+.off { visibility: hidden; }
+.hint .either > div { display: flex; gap: 1.2em; justify-content: center; align-items: flex-start; }
 .hint { color: var(--quiet); min-height: 1.5em; text-align: center; display: flex; gap: 1.2em; justify-content: center; }
 .hint span { display: flex; align-items: center; gap: .4em; }
 .hint:empty { display: none; }
@@ -251,7 +253,9 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 }
 @media (max-height: 400px) {
   /* Five rows are as high as the window: what is above them elsewhere is beside them here */
-  div.home { grid-template: 'way right' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(min-content, 1fr); }
+  div.home { grid-template: 'way right' auto 'left right' auto 'more right' auto / minmax(0, 1fr) max(50% - 5px, 20em); }
+  /* With everybody at the sides there is room above them, and beside them too little for both words */
+  .sides div.home { grid-template: '. way' auto 'left right' auto 'more right' auto / minmax(0, 1fr) max(50% - 5px, 20em); }
   .sample { height: 3.4em; }
   .more .turn { display: none; }
   .home .comets .hint { display: flex; }
