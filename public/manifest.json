@@ -1,0 +1,17 @@
+{
+  "name": "Sidera",
+  "short_name": "Sidera",
+  "description": "Small stars, one button, and the last one in the sky wins. For 1 to 8 people.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b2a4d",
+  "theme_color": "#1b2a4d",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

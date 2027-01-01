@@ -1,5 +1,6 @@
 /** What is on: the first page, a match, its end, and the menu above all of them. Presses come from src/input.ts, the pages are in src/ui/pages.ts. */
 import type { Lobby } from 'couchgames-sdk';
+import { FullScreen } from './fullscreen.ts';
 import type { Texts } from './i18n/index.ts';
 import { Input, type Down, type What } from './input.ts';
 import { FILLS, load, save, type Options } from './options.ts';
@@ -38,6 +39,7 @@ export class Game {
   readonly lobby: Lobby | null;
   /** Is called whenever something of the pages is another */
   changed: () => void = () => undefined;
+  private readonly screen = new FullScreen(() => this.show());
   private readonly sound: Sound;
   private readonly canvas: HTMLCanvasElement;
   private holding: { raw: string; source: string; since: number } | null = null;
@@ -47,6 +49,7 @@ export class Game {
   private opened = 0;
   private alone = 0;
   private now = 0;
+  private pressed = 0;
   private result = '';
   private looks: Looks[] = [];
 
@@ -74,6 +77,8 @@ export class Game {
   get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.fill, this.options.grade); }
   get ready(): boolean { return this.seats.people.length > 0 && this.lineup.length > 1; }
   get running(): boolean { return this.page === 'match'; }
+  /** Seconds since somebody who plays has pressed something */
+  get idle(): number { return this.now - this.pressed; }
 
   private show(): void { this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home'); this.changed(); }
   private open(page: Page, above: Above = null): void {
@@ -91,11 +96,11 @@ export class Game {
     const { t, options: o } = this, round = <T>(list: readonly T[], at: T, by: number): T => list[(list.indexOf(at) + by + list.length) % list.length]!;
     if (this.above === 'ask') return [{ id: 'on', text: t.goOn, press: () => this.goOn() }, { id: 'stop', text: t.yes, press: () => this.home() }];
     if (this.above === 'menu') {
-      const full = document.fullscreenEnabled && !this.lobby && this.input.device.kind !== 'pad';
+      const full = this.screen.can && !this.lobby && this.input.device.kind !== 'pad';
       return [
         { id: 'on', text: this.running ? t.goOn : t.close, press: () => this.goOn() },
         { id: 'volume', text: t.rows.volume, value: `${o.volume}`, turn: (by) => this.set({ volume: Math.min(5, Math.max(0, o.volume + by)) }) },
-        ...(full ? [{ id: 'full', text: document.fullscreenElement ? t.window : t.full, press: () => this.full() }] : []),
+        ...(full ? [{ id: 'full', text: this.screen.on ? t.window : t.full, press: () => this.screen.toggle() }] : []),
         ...(this.running ? [{ id: 'stop', text: t.stop, press: () => this.open('match', 'ask') }] : []),
         ...(this.lobby ? [{ id: 'games', text: t.games, press: () => this.lobby!.leave() }] : []),
       ];
@@ -109,9 +114,6 @@ export class Game {
       { id: 'length', text: t.rows.length, value: t.lengths[o.length], turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
     ];
-  }
-  private full(): void {
-    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined).then(() => this.show());
   }
 
   // From page to page
@@ -166,7 +168,7 @@ export class Game {
   /** A click or a tap on something of a page */
   click(id: string, by?: 1 | -1): void {
     if (this.now - this.opened < OPEN && !by) return;
-    if (id === 'start') { this.start(); return; }
+    if (id === 'start') { if (!this.lobby) this.screen.begin(); this.pressed = this.now; this.start(); return; }
     const i = this.items.findIndex((it) => it.id === id);
     if (i < 0) return;
     this.chosen = i;
@@ -185,6 +187,7 @@ export class Game {
 
   private down(d: Down): void {
     const own = this.seats.of(d.source);
+    if (own) this.pressed = this.now;
     if (this.page === 'match') { if (own) this.pending.push(own.place); return; }
     if (own) { own.label = d.label; if (!(this.lobby && d.back)) this.holding = { raw: d.raw, source: d.source, since: this.now }; return; }
     if (this.page !== 'home' || this.lobby) return;

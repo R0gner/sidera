@@ -19,6 +19,11 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 - On the first page and after a match a press belongs to whoever plays: it joins, and held it begins. So only arrows, stick, mouse, finger and Escape or Start choose something there. In the menu the usual buttons count.
 - Everything works with one controller alone, with keys alone and with fingers alone, and a hint is only there while its button works.
 
+## Online
+- How it gets there, what the page may do and what the machine that hosts it provides: `deploy/README.md`. The address is only in `deploy/address.mjs`.
+- No inline scripts, no `style="..."` in HTML that is put together as text, no other servers: the headers forbid it. `npm run release` builds everything as it will be online and plays on it.
+- What a page tells the server by itself does not count as playing, only a match in which somebody has pressed something: `src/playing.ts`.
+
 ## Trying and testing
 - `npm run dev`: http://localhost:5207. `npm run lobby`: the same in a test lobby, http://localhost:5208. Stop what you have started.
 - **Before every commit:** `npm run check`, types and unit tests.
