@@ -9,6 +9,7 @@ export const en = {
   none: 'none', upTo: (n: number) => `up to ${n}`,
   grades: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
+  to: (length: string, points: number) => `${length}, to ${points}`,
   mixed: 'Always another',
   maps: {
     crown: 'Crown', twins: 'Twins', moons: 'Three moons', stones: 'Stepping stones', rings: 'Three rings', hole: 'Black hole', gate: 'The gate', wanderers: 'Wanderers', belt: 'The belt', unequal: 'Dwarf and giant',
@@ -16,7 +17,7 @@ export const en = {
   } as Record<string, string>,
   stars: ['Vega', 'Rigel', 'Mira', 'Deneb', 'Altair', 'Sirius', 'Spica', 'Atria'],
   round: (n: number, map: string) => `Round ${n}: ${map}`,
-  wins: (name: string) => `${name} wins the round`, nobody: 'Nobody is left', won: (name: string) => `${name} has won!`, goal: (n: number) => `Goal: ${n}`,
+  wins: (name: string) => `${name} wins the round`, nobody: 'Nobody is left', won: (name: string) => `${name} has won!`, goal: (n: number) => `Goal: ${n}`, near: 'Can win in the next round',
   plus: (n: number) => `+${n}`,
   menu: 'Menu', pause: 'Pause', goOn: 'Keep playing', close: 'Back', full: 'Full screen', window: 'Leave full screen', stop: 'Stop this match', games: 'Other games', ask: 'Stop this match?', yes: 'Yes, stop',
   choose: 'Choose', back: 'Back', less: 'Less', more: 'More', notThis: 'This key is not for playing',

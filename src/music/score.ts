@@ -245,6 +245,17 @@ export class Score {
           break;
         }
         case 'go': this.play('ring', at, this.near(this.style.key + 24), 0.45, NOBODY, 3, -0.2); this.play('ring', at + 0.16, this.near(this.style.key + 31), 0.45, NOBODY, 3, 0.2); break;
+        // Points arrive, each a little higher than the one before
+        case 'count': this.play('touch', at, this.style.key + 24 + [0, 2, 4, 7, 9, 12, 14, 16][e.n % 8]!, 0.5, NOBODY, 1.2, 0); break;
+        // The match is won: a full chord from the lowest up, and a small melody that climbs to the top
+        case 'done': {
+          this.change(at, 'home'); this.next = at + 5.5;
+          this.play('low', at, this.style.key, 0.8, NOBODY, 5, 0);
+          [0, 7, 12, 16, 19, 24, 28].forEach((up, i) => this.play('ring', at + i * 0.07, this.style.key + up + (up ? 0 : 12), 0.5, NOBODY, 5, i * 0.16 - 0.48));
+          ([[24, 0.9], [28, 1.2], [31, 1.5], [33, 2.1], [31, 2.4], [28, 2.7], [31, 3], [36, 3.6]] as const).forEach(([up, after]) => this.play('ring', at + after, this.style.key + up, 0.6, match?.winner ?? NOBODY, 3, 0));
+          [12, 19, 28].forEach((up, i) => this.play('ring', at + 3.6 + i * 0.05, this.style.key + up, 0.45, NOBODY, 5, i * 0.4 - 0.4));
+          break;
+        }
         // It comes home
         case 'over': this.change(at + 0.35, 'home'); this.next = Math.max(this.next, at + 2.5); break;
         case 'win': [12, 19, 24, 28].forEach((up, i) => this.play('ring', at + 0.6 + i * 0.24, this.style.key + up, 0.6, e.star, 4, i * 0.25 - 0.375)); break;

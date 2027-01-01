@@ -5,7 +5,7 @@ import type { Texts } from './i18n/index.ts';
 import { Input, type Down, type What } from './input.ts';
 import { FILLS, load, save, type Options } from './options.ts';
 import { colorsOf, Seats } from './seats.ts';
-import { createMatch, GRADES, joinMatch, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
+import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
 import { draw, type Looks, type Margin } from './view/draw.ts';
@@ -45,7 +45,8 @@ export class Game {
   private holding: { raw: string; source: string; since: number; /** In milliseconds of the page */ at: number } | null = null;
   private pending: number[] = [];
   private behind = 0;
-  private still = 0;
+  /** Seconds in which nothing goes on, after a pause and in tests */
+  still = 0;
   private opened = 0;
   private alone = 0;
   private now = 0;
@@ -116,13 +117,15 @@ export class Game {
         ...(this.lobby ? [{ id: 'games', text: t.games, press: () => this.lobby!.leave() }] : []),
       ];
     }
+    // First it is celebrated, and nobody presses that away by accident
+    if (this.page === 'done' && this.match!.past < GLORY.table) return [];
     if (this.page === 'done') return [{ id: 'again', text: t.again, press: () => this.start() }, { id: 'change', text: t.change, press: () => this.home() }];
     if (this.page === 'match') return [];
     const maps: (string | null)[] = [null, ...MAPS.map((m) => m.id)];
     return [
       { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
       { id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) },
-      { id: 'length', text: t.rows.length, value: t.lengths[o.length], turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
+      { id: 'length', text: t.rows.length, value: t.to(t.lengths[o.length], goalOf(Math.max(2, this.lineup.length), o.length)), turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
     ];
   }
@@ -208,6 +211,8 @@ export class Game {
   private up({ raw, at }: { raw: string; at: number }): void {
     const { holding } = this;
     if (!holding || (raw !== holding.raw && raw !== 'all')) return;
+    // Let go and pressed again between two pictures: that was the end of the press before
+    if (raw !== 'all' && at < holding.at) return;
     this.holding = null;
     const own = this.seats.of(holding.source), long = (at - holding.at) / 1000;
     // A picture can take longer than somebody holds, then pressing and letting go come at once
@@ -236,8 +241,10 @@ export class Game {
     for (const up of ups) this.up(up);
     this.hold();
     if (this.input.device !== before) this.show();
-    this.paint(seconds, this.page === 'match' && !this.above ? seconds : 0);
+    this.paint(seconds, this.page !== 'home' && !this.above ? seconds : 0);
   }
+  /** Steps since the round was over or the match was won, with the part until the next one */
+  get past(): number { return (this.match?.past ?? 0) + Math.min(1, this.behind); }
   private hold(): void {
     const { holding } = this, held = holding ? Math.min(1, (this.now - holding.since - 0.1) / (HELD - 0.1)) : 0;
     this.held = Math.max(0, held);
@@ -257,13 +264,13 @@ export class Game {
     const { match } = this;
     if (match) this.play(match, played);
     this.sound.frame(this.page === 'match' && !this.above ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;
     if (!seconds || this.still > 0) return;
     this.behind += seconds * RATE;
-    while (this.behind >= 1 && this.page === 'match') {
+    while (this.behind >= 1 && this.match === match) {
       this.behind--;
       this.step(match);
     }
@@ -276,10 +283,10 @@ export class Game {
     this.scene.before(match);
     const events = stepMatch(match, this.pending);
     this.pending = [];
-    this.happened(unseen ? events.filter((e) => ['over', 'ready', 'go', 'done'].includes(e.type)) : events);
+    this.happened(unseen ? events.filter((e) => ['over', 'ready', 'go', 'done', 'table'].includes(e.type)) : events);
   }
   /** For tests: so many steps at once */
-  skip(steps: number): void { for (let i = 0; i < steps && this.match && this.page === 'match'; i++) this.step(this.match, true); }
+  skip(steps: number): void { for (let i = 0; i < steps && this.match; i++) this.step(this.match, true); }
 
   private happened(events: readonly Happening[]): void {
     const { match } = this;
@@ -287,7 +294,7 @@ export class Game {
     this.scene.happened(events, match);
     this.sound.happened(events, match);
     if (events.some((e) => e.type === 'done')) { this.finished(match); this.open('done'); return; }
-    if (events.some((e) => ['out', 'over', 'ready', 'go'].includes(e.type))) this.show();
+    if (events.some((e) => ['out', 'over', 'ready', 'go', 'table'].includes(e.type))) this.show();
   }
   /** The lobby hears of the people, 0 to 100 for every round. Nobody of them has won if a computer player has. */
   private finished(match: Match): void {

@@ -2,7 +2,7 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
-import { DASH, fieldAt, HEIR, hypot, NOBODY, PAUSE, RATE, RING, SPHERE, STAR, SUPPLY, type Happening, type Match, type World } from '../sim/index.ts';
+import { DASH, fieldAt, HEIR, hypot, NOBODY, RATE, RING, SPHERE, STAR, SUPPLY, type Happening, type Match, type World } from '../sim/index.ts';
 import { SIZES, TIMES } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** Places of those whom its field would hold, or holds */ near: number[] }
@@ -94,12 +94,12 @@ export class Scene {
   }
 
   /** part: how far it is from the last step but one to the last, 0 to 1. seconds: since the last picture. */
-  picture({ world, phase, left: still }: Match, part: number, seconds: number): Picture {
+  picture({ world, phase, past }: Match, part: number, seconds: number): Picture {
     this.time += seconds;
     const fresh = this.world === world, at = (old: Spot | undefined, now: Spot): Spot => (fresh && old ? { x: mix(old.x, now.x, part), y: mix(old.y, now.y, part) } : { x: now.x, y: now.y });
     const planets = world.planets.map((p, i): SeenPlanet => ({ ...at(this.old.planets[i], p), size: p.size, field: p.field, hole: p.pull > 0, near: [] }));
     const tick = fresh ? world.tick - 1 + part : world.tick;
-    const over = phase === 'over' || phase === 'done', won = over ? Math.min(1, (PAUSE.over - still - 1 + part) / RATE / TIMES.won) : 0;
+    const won = phase === 'done' ? 1 : phase === 'over' ? Math.min(1, (past - 1 + part) / RATE / TIMES.won) : 0;
     const stars = world.stars.map((s, i): SeenStar => {
       const spot = at(this.old.stars[i], s), hole = s.out === NOBODY ? undefined : planets.find((p) => p.hole && hypot(p.x - s.x, p.y - s.y) < p.size + STAR.size + 1), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [];
       const seen: SeenStar = {

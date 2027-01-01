@@ -88,10 +88,17 @@ export const START = {
 } as const;
 
 /** Between rounds */
-export const PAUSE = { first: seconds(3), ready: seconds(1.9), over: seconds(3.6) } as const;
+export const PAUSE = { first: seconds(3), ready: seconds(1.9), over: seconds(4.8), /** Of the last round, until the celebration */ last: seconds(3.4) } as const;
+
+/** After a round the points arrive one by one, in steps since it was over: the first ones fly off, how long each flies, how long it takes at most until the last one has gone, and when the rows change places */
+export const TALLY = { begins: seconds(0.95), fly: seconds(0.3), gap: seconds(0.17), within: seconds(1.2), glide: [seconds(2.6), seconds(3.2)] } as const;
+/** When the point with this number arrives, 0 is the first, if somebody gets so many */
+export const landing = (i: number, most: number): number => TALLY.begins + TALLY.fly + i * (most > 1 ? Math.min(TALLY.gap, Math.floor(TALLY.within / (most - 1))) : 0);
+/** Somebody has won the match: when the table and what can be chosen come, and when it gets calmer */
+export const GLORY = { table: seconds(4), calm: seconds(8) } as const;
 
 /** Rounds that somebody of average luck would need for the goal */
-export const LENGTHS = { short: 4, normal: 8, long: 13 } as const;
+export const LENGTHS = { short: 6, normal: 12, long: 20 } as const;
 export type Length = keyof typeof LENGTHS;
 /** Of a match with so many: what an average player gets in a round, times the rounds */
 export const goalOf = (players: number, length: Length): number => Math.round(((players - 1) / 2 + 1 / players) * LENGTHS[length]);

@@ -2,6 +2,7 @@
 import { fields, ground, margin, sky } from './atlas.ts';
 import { Brush } from './brush.ts';
 import type { Picture } from './scene.ts';
+import { triumph, type Triumph } from './triumph.ts';
 
 /** Where the sky is in the window, in pixels of the page */
 export interface Frame { left: number; top: number; scale: number; /** Of the sky, in its own lengths */ width: number; height: number }
@@ -16,7 +17,7 @@ const MOST = 3_800_000;
 /** What does not move is painted once for a window */
 let back: { key: string; paper: HTMLCanvasElement } | null = null;
 
-export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null): void {
+export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null, glory: Triumph | null = null): void {
   const ctx = canvas.getContext('2d', { alpha: false })!, dense = Math.min(3, devicePixelRatio, Math.max(1, Math.sqrt(MOST / (innerWidth * innerHeight)))), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const key = [w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale, frame.width] : [])].join(' ');
@@ -43,4 +44,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
   sky(brush, picture, frame);
   ctx.restore();
+  if (!glory) return;
+  ctx.setTransform(dense, 0, 0, dense, 0, 0);
+  triumph(brush, glory);
 }

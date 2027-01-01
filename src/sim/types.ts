@@ -61,7 +61,10 @@ export type Happening =
   | { type: 'whole'; ring: number }
   /** coming: it is announced at the edge. more: there it is. */
   | { type: 'coming' | 'more'; sphere: number }
-  | { type: 'ready' | 'go' | 'over' | 'done' };
+  /** After a round points arrive, the first, the second ... of everybody at once */
+  | { type: 'count'; n: number }
+  /** table: after the celebration there is something to choose */
+  | { type: 'ready' | 'go' | 'over' | 'done' | 'table' };
 
 export interface Player {
   place: number;
@@ -84,6 +87,8 @@ export interface Match {
   round: number; phase: 'ready' | 'fly' | 'over' | 'done';
   /** Steps until the next phase */
   left: number;
+  /** Steps since the round was over, or in the last phase since the match was won */
+  past: number;
   world: World;
   /** The place of whoever has won the match, or NOBODY */
   winner: number;

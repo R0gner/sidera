@@ -58,6 +58,22 @@ test('held counts also if a picture takes longer than that', async ({ page }) =>
   await expect(page.getByText(/^Round 1/)).toBeVisible();
 });
 
+test('let go and pressed again between two pictures: nobody is thrown out', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.down('a');
+  await expect(people(page)).toHaveCount(1);
+  // All within one picture, in the order in which it happened
+  await page.evaluate(async () => {
+    const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyA', key: 'a', bubbles: true }));
+    key('keyup');
+    for (const begun = performance.now(); performance.now() - begun < 20;);
+    key('keydown');
+    await new Promise((done) => { setTimeout(done, 1000); });
+    key('keyup');
+  });
+  await expect(page.getByText(/^Round 1/)).toBeVisible();
+});
+
 test('eight at one keyboard, by keys alone from the first page to another match', async ({ page }) => {
   await page.goto('/');
   for (const key of LETTERS) await page.keyboard.press(key);
@@ -66,7 +82,7 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.row.on .value')).toHaveText('Short');
+  await expect(page.locator('.row.on .value')).toHaveText(/^Short, to \d+$/);
   await hold(page, 'd');
   await expect(page.getByText(/^Round 1/)).toBeVisible();
   await until(page, 'fly');
@@ -77,6 +93,10 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   await expect.poll(() => page.evaluate(() => { const s = (window as unknown as Inside).sidera.match!.world.stars.find((q) => q.id === 7)!; return s.hold >= 0 || s.dash > 0 || s.rest > 0 || s.out >= 0; })).toBe(true);
   await until(page, 'done');
   await expect(page.getByText(/has won!/)).toBeVisible();
+  // Nobody presses the celebration away
+  await hold(page, 'a');
+  await expect(page.getByText(/has won!/)).toBeVisible();
+  await expect(page.getByText('Again', { exact: true })).toBeVisible();
   await hold(page, 'a');
   await expect(page.getByText(/^Round 1/)).toBeVisible();
   // Escape stops it, but not with one press
@@ -115,6 +135,7 @@ test('with one controller alone, also two people at it', async ({ page }) => {
   await pad(page, 2);
   await expect(page.getByText('Pause')).toHaveCount(0);
   await until(page, 'done');
+  await expect(page.getByText('Again', { exact: true })).toBeVisible();
   await pad(page, 15);
   await pad(page, 13);
   await pad(page, 0, 900);
@@ -190,12 +211,14 @@ for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['p
     await look('before a round');
     await until(page, 'over');
     // It stands still while it is looked at
-    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.match!.players.forEach((p) => { p.points = 88; }); game.match!.left = 1e6; game.resized(); });
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.match!.players.forEach((p) => { p.points = 88; }); game.match!.left = 1e6; game.skip(220); game.still = 1e6; game.resized(); });
     await look('after a round');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.pause(); game.above = 'ask'; game.resized(); });
     await look('the question');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.goOn(); game.match!.players[0]!.points = 99; game.match!.left = 1; });
     await expect(page.locator('.done h1')).toBeVisible();
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.skip(330); game.still = 1e6; });
+    await expect(page.locator('.done .item').first()).toBeVisible();
     await look('the end');
     expect(all.filter(Boolean).join('\n')).toBe('');
     await context.close();

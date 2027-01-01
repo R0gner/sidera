@@ -2,7 +2,9 @@
 import { kindOfPad } from 'couchgames-sdk';
 import type { Game, Item } from '../game.ts';
 import type { Device, Label } from '../input.ts';
-import type { Match } from '../sim/index.ts';
+import { GLORY, leaderOf, RATE, type Match } from '../sim/index.ts';
+import { rowsOf } from '../view/tally.ts';
+import { gloryAt } from '../view/triumph.ts';
 import { button, icon, sign, type PadPlace } from './icons.ts';
 import { make } from './dom.ts';
 import { titleAt } from './layout.ts';
@@ -18,6 +20,8 @@ export class Pages {
   private readonly page: HTMLElement;
   private readonly cards: HTMLButtonElement[];
   private readonly corner: HTMLButtonElement;
+  /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
+  private lines: { line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
 
   constructor(game: Game, places: HTMLElement, page: HTMLElement) {
     this.game = game;
@@ -64,6 +68,18 @@ export class Pages {
     const { held, holder } = this.game;
     this.page.style.setProperty('--held', held.toFixed(3));
     this.cards.forEach((c, i) => c.style.setProperty('--held', i === holder ? held.toFixed(3) : '0'));
+    this.moving();
+  }
+  /** What comes after a round and after a match, in steps of the match */
+  private moving(): void {
+    const { game } = this, { match, page, past } = game;
+    if (!match || game.above || match.phase === 'fly' || match.phase === 'ready') return;
+    const sheet = this.page.querySelector<HTMLElement>('.sheet'), since = match.phase === 'over' ? past - 0.45 * RATE : past - GLORY.table;
+    if (sheet) sheet.style.opacity = Math.min(1, Math.max(0, since / (0.35 * RATE))).toFixed(2);
+    this.count(match);
+    if (page !== 'done') return;
+    const name = this.page.querySelector<HTMLElement>('.glory'), { name: y, size } = gloryAt(innerWidth, innerHeight, past / RATE);
+    if (name) Object.assign(name.style, { top: `${y}px`, fontSize: `${size}px`, opacity: Math.min(1, Math.max(0, past / RATE - 0.4) / 0.5).toFixed(2) });
   }
 
   show(): void {
@@ -72,7 +88,10 @@ export class Pages {
     body.style.setProperty('--strip', `${layout.strip}px`);
     body.style.setProperty('--corner', `${layout.corner}px`);
     this.places();
+    this.lines = [];
     this.page.replaceChildren(...this.content(match));
+    this.measure();
+    this.moving();
   }
 
   private places(): void {
@@ -107,7 +126,7 @@ export class Pages {
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
-      case 'done': return [make('div.sheet.done', {}, make('h1', {}, t.won(game.who(match!.winner).name)), this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))];
+      case 'done': return [make('h1.glory', {}, t.won(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
       case 'match': {
         if (match!.phase === 'ready') return [this.title(match!)];
         if (match!.phase !== 'over') return [];
@@ -130,15 +149,49 @@ export class Pages {
     return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i))));
   }
 
-  /** Who has how many points, and how far it is */
-  private standing({ players, goal, phase }: Match): HTMLElement {
+  /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */
+  private standing(match: Match): HTMLElement {
     const { game } = this, { t } = game;
-    return make('div.standing', {}, make('p.goal', {}, t.goal(goal)), ...players.slice().sort((a, b) => b.points - a.points || a.place - b.place).map((p) => {
-      const look = game.who(p.place), line = make('div.line', {}, sign(look.sign), make('span.name', {}, look.name), make('span.bar', {}, make('i')), make('span.won', {}, phase === 'over' && p.won ? t.plus(p.won) : ''), make('b', {}, `${p.points}`));
+    this.lines = rowsOf(match, this.past(match), match.phase === 'done' ? match.winner : leaderOf(match)).map(({ place }) => {
+      const look = game.who(place), { won } = match.players.find((p) => p.place === place)!, dots = match.phase === 'over' ? Array.from({ length: won }, () => make('i.dot')) : [], sparks = match.phase === 'over' && place === leaderOf(match) ? Array.from({ length: 10 }, () => make('span.spark', {}, icon('near'))) : [];
+      const bar = make('i'), mark = make('span.near', { ariaLabel: t.near }, icon('near')), coming = make('span.won'), points = make('b'), line = make('div.line', {}, sign(look.sign), make('span.name', {}, look.name), make('span.bar', {}, bar), mark, coming, points, ...dots, ...sparks);
       line.style.setProperty('--own', look.color);
-      line.style.setProperty('--part', `${Math.min(1, p.points / goal)}`);
-      return line;
-    }));
+      return { line, bar, mark, coming, points, dots, sparks, left: 0, top: 0, from: 0, wide: 0, off: 0 };
+    });
+    const table = make('div.standing', {}, make('p.goal', {}, t.goal(match.goal)), ...this.lines.map((l) => l.line));
+    table.style.setProperty('--rows', `${Math.ceil(this.lines.length / 2)}`);
+    return table;
+  }
+  private past(match: Match): number { return match.phase === 'over' ? this.game.past : Infinity; }
+  /** Where everything is that flies and glides, once it stands in the page */
+  private measure(): void {
+    for (const l of this.lines) {
+      const bar = l.bar.parentElement!;
+      Object.assign(l, { left: l.line.offsetLeft, top: l.line.offsetTop, from: bar.offsetWidth ? bar.offsetLeft : l.points.offsetLeft, wide: bar.offsetWidth, off: l.coming.offsetLeft + l.coming.offsetWidth / 2 });
+    }
+  }
+  /** Every picture after a round */
+  private count(match: Match): void {
+    const { t } = this.game, rows = rowsOf(match, this.past(match), match.phase === 'done' ? match.winner : leaderOf(match));
+    rows.forEach((row, i) => {
+      const l = this.lines[i], old = this.lines[row.from];
+      if (!l || !old) return;
+      const set = (e: HTMLElement, text: string): void => { if (e.textContent !== text) e.textContent = text; }, back = 1 - row.glide, end = l.from + l.wide * row.part;
+      set(l.points, `${row.shown}`); set(l.coming, row.coming && match.phase === 'over' ? t.plus(row.coming) : '');
+      l.bar.style.transform = `scaleX(${row.part.toFixed(4)})`;
+      // Whoever climbs passes above the others, and whoever falls beneath them. From one column to the other nobody flies across the rest: gone there, and here again.
+      const glides = back > 0 && back < 1, falls = glides && row.from < i, across = old.left !== l.left, far = across ? (back > 0.5 ? 1 : 0) : back;
+      l.line.style.transform = far ? `translate(${((old.left - l.left) * far).toFixed(1)}px, ${((old.top - l.top) * far).toFixed(1)}px)` : '';
+      l.line.style.zIndex = row.burst > 0 && row.burst < 1 ? '3' : !glides ? '' : falls || across ? '0' : row.from > i ? '2' : '1';
+      l.line.style.background = glides ? 'var(--night)' : '';
+      l.line.style.opacity = !glides ? '' : across ? Math.abs(1 - 2 * back).toFixed(2) : falls ? (1 - 0.8 * Math.sin(back * Math.PI)).toFixed(2) : '';
+      l.mark.style.opacity = row.near.toFixed(2);
+      l.mark.ariaHidden = row.near ? 'false' : 'true';
+      l.dots.forEach((dot, k) => { const way = row.flying[k]; dot.style.opacity = way === undefined ? '0' : '1'; if (way !== undefined) dot.style.transform = `translate(${(l.off + (end - l.off) * way).toFixed(1)}px, ${(-Math.sin(way * Math.PI) * 9).toFixed(1)}px)`; });
+      const out = row.burst * (2 - row.burst);
+      l.bar.classList.toggle('full', row.burst > 0);
+      l.sparks.forEach((spark, k) => { const a = (k / l.sparks.length) * Math.PI * 2, far = 8 + 46 * out; spark.style.opacity = row.burst > 0 && row.burst < 1 ? (1 - row.burst ** 3).toFixed(2) : '0'; spark.style.transform = `translate(${(end + Math.cos(a) * far).toFixed(1)}px, ${(Math.sin(a) * far).toFixed(1)}px)`; });
+    });
   }
 
   private menu(): HTMLElement {

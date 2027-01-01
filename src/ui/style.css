@@ -75,25 +75,36 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
 
 .sheet { background: var(--night); border: 1.5px solid var(--print); outline: 1.5px solid var(--print); outline-offset: -8px; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); display: flex; flex-direction: column; gap: calc(var(--u) * .6); text-align: center; max-width: calc(100% - 12px);  animation: come .35s ease-out; }
 @keyframes come { from { opacity: 0; } }
-/* First the one who is left, then the points */
-.sheet.over { animation: come .5s .8s ease-out backwards; }
+/* After a round and after a match they come in steps of the match: moving() in pages.ts */
+.sheet.over, .sheet.done { animation: none; opacity: 0; }
+.sheet.done { position: fixed; bottom: 2.5vh; }
+.glory { position: fixed; left: 50%; transform: translate(-50%, -50%); padding: .12em .7em .2em; white-space: nowrap; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; background: var(--night); border: 1.5px solid var(--lit); outline: 1.5px solid var(--lit); outline-offset: 3px; opacity: 0; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .menu .choices { width: min(22em, 86vw); }
 .sheet.done .choices { flex-direction: row; }
+/* Beside each other, so that there is room for whoever has won above it */
+@media (min-width: 621px) { .sheet.done .standing { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(var(--rows), auto); grid-auto-flow: column; width: min(44em, 86vw); } .sheet.done .goal { grid-column: 1 / -1; } .sheet.done .line .name { width: 6.2em; } }
 .sheet.done .choices .item { position: relative; overflow: hidden; flex: 1 1 0; z-index: 0; }
 .sheet.done .item.on::before { z-index: -1; }
 /* Where the fewest stars are: titleAt() in layout.ts */
 .title { position: fixed; transform: translate(-50%, -50%); font-family: var(--head); font-size: 1.35em; line-height: 1.15; white-space: nowrap; }
 
-.standing { display: grid; grid-template-columns: 1fr; gap: .15em 2em; width: min(28em, 84vw); }
+.standing { position: relative; display: grid; grid-template-columns: 1fr; gap: .15em 2em; width: min(28em, 84vw); }
 .goal { color: var(--quiet); }
-.line { display: flex; align-items: center; gap: .5em; text-align: left; }
+.line { position: relative; display: flex; align-items: center; gap: .5em; text-align: left; }
 .line .sign { color: var(--own); }
-.line .name { width: 9.5em; overflow-wrap: anywhere; font-weight: 700; }
+.line .name { width: 8em; overflow-wrap: anywhere; font-weight: 700; }
 .line .bar { flex: 1; height: .5em; border: 1px solid var(--line); overflow: hidden; }
-.line i { display: block; height: 100%; width: 100%; background: var(--own); transform: scaleX(var(--part)); transform-origin: left; }
-.line .won { width: 1.8em; text-align: right; color: var(--quiet); }
-.line b { width: 1.8em; text-align: right; }
+.line .bar i { display: block; height: 100%; width: 100%; background: var(--own); transform-origin: left; }
+.line .bar i.full { background: var(--lit); }
+.line .near { color: var(--lit); flex: none; margin-left: -.2em; }
+.line .near .icon { width: .9em; height: .9em; }
+/* Points on their way, and the sparks of whoever has reached the goal */
+.line .dot, .line .spark { position: absolute; left: -.3em; top: calc(50% - .3em); width: .6em; height: .6em; border-radius: 50%; background: var(--own); opacity: 0; pointer-events: none; }
+.line .spark { background: none; color: var(--lit); z-index: 1; }
+.line .spark .icon { display: block; width: 100%; height: 100%; }
+.line .won { width: 1.5em; text-align: right; color: var(--quiet); }
+.line b { width: 1.5em; text-align: right; }
 
 /* The sun stands above the title, and both columns below it: emblemOf() in src/view/brush.ts */
 @media (min-height: 600px) and (min-width: 900px) {
@@ -130,9 +141,9 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .how { gap: .2em; line-height: 1.15; }
   .item { min-height: var(--tap); border-width: 1px; }
   .turn { margin: -1px 0; }
-  .standing { grid-template-columns: 1fr 1fr; width: min(36em, 88vw); }
+  .standing { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(var(--rows), auto); grid-auto-flow: column; width: min(46em, 88vw); }
   .standing .goal { grid-column: 1 / -1; }
-  .standing .name { width: 8em; }
+  .standing .name { width: 6.2em; }
   .sheet { padding: 13px 20px; gap: 6px; outline-offset: -6px; }
 }
 @media (max-height: 400px) {

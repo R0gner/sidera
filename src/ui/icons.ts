@@ -10,6 +10,7 @@ const ICONS = {
   hold: '<circle cx="12" cy="12" r="3.500" fill="currentColor"/><path d="M12 3a9 9 0 1 1-8.500 6"/>',
   dash: '<path d="M3 8h7M3 16h7M6 12h6"/><path d="M14 6l7 6-7 6z" fill="currentColor"/>',
   sphere: '<circle cx="7" cy="12" r="4.500"/><circle cx="18" cy="12" r="4.500" fill="currentColor"/>',
+  near: '<path d="M12 2l2.500 5.700 6.200-.700-3.700 5 3.700 5-6.200-.700L12 22l-2.500-5.700-6.200.700 3.700-5-3.700-5 6.200.700z" fill="currentColor" stroke="none"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
 
