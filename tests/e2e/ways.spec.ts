@@ -67,11 +67,19 @@ test('the difficulty is only there with computer players, and nothing else moves
     await expect(page.getByText('Difficulty')).toBeVisible();
     const before = await where();
     // It was chosen: then the one above it is
-    await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.chosen = g.items.length - 1; });
+    await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.chosen = g.items.findIndex((it) => it.id === 'grade'); });
     await fill(0);
     await expect(page.getByText('Difficulty')).toHaveCount(0);
     await expect(page.locator('.item.on')).toContainText('Computer players');
     expect(await where()).toEqual(before);
+    // The one below it was chosen: it still is, whether the difficulty comes or goes
+    await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.chosen = g.items.findIndex((it) => it.id === 'lab'); });
+    for (const n of [4, 0]) {
+      await fill(n);
+      await expect(page.getByText('Difficulty')).toHaveCount(n ? 1 : 0);
+      await expect(page.locator('.item.on')).toHaveText('Design lab');
+      expect(await where()).toEqual(before);
+    }
     // Two places for computer players, and both are taken by people
     await fill(2);
     await expect(page.getByText('Difficulty')).toHaveCount(0);

@@ -5,7 +5,8 @@ import { ADDRESS } from '../../deploy/address.mjs';
 import { de } from '../../src/i18n/de.ts';
 import { en } from '../../src/i18n/en.ts';
 import { MAPS, MOST_PLAYERS } from '../../src/sim/index.ts';
-import { COLORS, INK } from '../../src/view/look.ts';
+import { COLORS, INKS } from '../../src/view/look.ts';
+import { DEFAULT } from '../../src/options.ts';
 
 const filesIn = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
 const ours = ['src', 'tests', 'tools', 'public'].flatMap(filesIn).concat('index.html', 'README.md', 'AGENTS.md').filter((f) => !/\.(woff2|png)$/.test(f)), read = (file: string): string => readFileSync(file, 'utf8');
@@ -22,9 +23,9 @@ test('the rules know no page, no clock and no chance of their own', () => {
 const PAINTED = /\/(look|ship|poster|glow)\.ts$/;
 test('colours of the pages, and of what more than one design has, are only in look.ts', () => expect(found(filesIn('src').filter((f) => !PAINTED.test(f)), /#[0-9a-f]{3,8}\b(?! )|rgba?\(/i)).toEqual([]));
 test('the app on the home screen has the colour of the page', () => {
-  const { background_color, theme_color } = JSON.parse(read('public/manifest.json')) as Record<string, string>;
-  expect([background_color, theme_color]).toEqual([INK.night, INK.night]);
-  expect(read('index.html')).toContain(`content="${INK.night}"`);
+  const { night } = INKS[DEFAULT.design], { background_color, theme_color } = JSON.parse(read('public/manifest.json')) as Record<string, string>;
+  expect([background_color, theme_color]).toEqual([night, night]);
+  expect(read('index.html')).toContain(`content="${night}"`);
 });
 test('the address is in one place', () => expect(found([...ours.filter((f) => !f.endsWith('words.test.ts')), ...filesIn('deploy'), ...filesIn('server'), ...filesIn('.github')], new RegExp(new URL(ADDRESS).host.replaceAll('.', '\\.')))).toEqual(['deploy/address.mjs']));
 test('every map, place and colour is there in both languages', () => {

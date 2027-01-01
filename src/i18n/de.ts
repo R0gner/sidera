@@ -5,7 +5,7 @@ export const de: Texts = {
   title: 'Sidera',
   how: ['Im Feld: festhalten, loslassen.', 'Draußen: Schub. Dann trifft dich nichts.', 'Freie Kugeln werden deine. Fremde: raus.'],
   press: 'Jede Taste macht mit', tap: 'Platz antippen und mitmachen', one: 'Es fehlt noch jemand',
-  start: 'Los', hold: 'oder deine Taste halten', tapHold: 'Deine Taste tippen: anderer Schweif. Halten: los.', pressTail: 'Deine Taste tippen: anderer Schweif', tapTail: 'Deinen Platz antippen: anderer Schweif', leave: 'Raus', leaves: (name) => `${name} geht raus`, again: 'Noch einmal', change: 'Ändern',
+  start: 'Los', hold: 'oder deine Taste halten', tapHold: 'Deine Taste tippen: anderer Schweif. Halten: los.', pressTail: 'Deine Taste tippen: anderer Schweif', tapTail: 'Deinen Platz antippen: anderer Schweif', leave: 'Raus', leaves: (name) => `${name} geht raus`, again: 'Noch einmal', change: 'Ändern', open: 'Öffnen',
   free: 'Frei', computer: 'Computer',
   rows: { fill: 'Computergegner', grade: 'Schwierigkeit', mode: 'Modus', length: 'Länge', map: 'Karte', volume: 'Lautstärke', design: 'Design', spheres: 'Kugeln', music: 'Musik' },
   none: 'keine', upTo: (n) => `bis ${n}`,
