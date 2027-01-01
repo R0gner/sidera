@@ -11,6 +11,7 @@ const about = (e: Happening): string[] => {
   if ('star' in e) ids.push(`star ${e.star}`);
   if ('other' in e) ids.push(`star ${e.other}`);
   if ('sphere' in e) ids.push(`sphere ${e.sphere}`);
+  if ('ring' in e) ids.push(`ring ${e.ring}`);
   return ids;
 };
 
@@ -33,9 +34,9 @@ const subject: Subject = {
         happened = [];
         const things: Thing[] = [
           ...seen.planets.map((p, i) => ({ id: `planet ${i}`, kind: 'planet', at: [p.x, p.y], size: p.size * 2 })),
-          ...seen.rings.map((r, i) => ({ id: `ring ${i}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2 })),
-          ...seen.spheres.map((s) => ({ id: `sphere ${s.id}`, kind: 'sphere', at: [s.x, s.y], size: 3.4, opacity: s.coming, screen: inPicture(s.x, s.y) })),
-          ...seen.stars.filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place}`, kind: 'star', at: [s.x, s.y], size: 7, opacity: s.grown, screen: inPicture(s.x, s.y) })),
+          ...seen.rings.map((r) => ({ id: `ring ${r.id}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2, opacity: Math.min(r.drawn, r.opacity, 1 - r.used) })),
+          ...seen.spheres.map((s) => ({ id: `sphere ${s.id}`, kind: 'sphere', at: [s.x, s.y], size: 2.8, opacity: s.coming, screen: inPicture(s.x, s.y) })),
+          ...seen.stars.filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place}`, kind: 'star', at: [s.x, s.y], size: 3.5, opacity: s.grown, screen: inPicture(s.x, s.y) })),
           ...seen.waves.map((w) => ({ id: `wave ${w.id}`, kind: 'wave', at: [w.x, w.y], size: Math.max(0.1, w.radius * 2), opacity: w.opacity })),
         ];
         return { things, events, cut, counts: { spheres: seen.spheres.length } };

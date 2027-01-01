@@ -41,6 +41,7 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       value -= 0.9;
   }
   // Where it believes the spheres to be, the same for the whole way
+  const ringed = world.rings.map((r) => Math.min(4, 0.6 * spheres.filter((s) => s.owner !== star.id && hypot(s.x - r.x, s.y - r.y) < RING.reach).length)), nearest = world.rings.map(() => Infinity);
   const off = spheres.map(() => (random(rng) < skill.blind ? NaN : (random(rng) - 0.5) * 2 * skill.wrong)), taken = new Set<number>();
   for (let t = STRIDE; t <= skill.ahead; t += STRIDE) {
     const time = t / RATE, weight = 1 - (0.6 * t) / skill.ahead;
@@ -89,11 +90,14 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       if (far < (BOTH + 0.6) ** 2) return value - 9 * weight;
       value -= far < (BOTH + 1.8) ** 2 ? 0.25 : 0;
     }
-    if (!ring) for (const r of world.rings) if (r.rest < t && hypot(r.x - x, r.y - y) < RING.size) {
-      ring = true;
-      value += Math.min(4, 0.6 * spheres.filter((s) => s.owner !== star.id && hypot(s.x - r.x, s.y - r.y) < RING.reach).length) * weight;
+    if (!ring) for (let i = 0; i < world.rings.length; i++) {
+      const r = world.rings[i]!, far = hypot(r.x - x, r.y - y);
+      nearest[i] = Math.min(nearest[i]!, far);
+      if (r.draw < t && far < RING.size) { ring = true; value += ringed[i]! * weight; }
     }
   }
+  // Not there yet, but nearer: a way towards a ring is worth something as well
+  if (!ring) value += nearest.reduce((most, far, i) => Math.max(most, skill.keen * ringed[i]! * Math.max(0, 1 - far / RING.reach)), 0);
   return value;
 }
 

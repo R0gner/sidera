@@ -11,7 +11,7 @@ export const en = {
   lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
   mixed: 'Always another',
   maps: {
-    crown: 'Crown', twins: 'Twins', moons: 'Three moons', stones: 'Stepping stones', rings: 'Five rings', hole: 'Black hole', gate: 'The gate', wanderers: 'Wanderers', belt: 'The belt', unequal: 'Dwarf and giant',
+    crown: 'Crown', twins: 'Twins', moons: 'Three moons', stones: 'Stepping stones', rings: 'Three rings', hole: 'Black hole', gate: 'The gate', wanderers: 'Wanderers', belt: 'The belt', unequal: 'Dwarf and giant',
     chain: 'The chain', carousel: 'Carousel',
   } as Record<string, string>,
   stars: ['Vega', 'Rigel', 'Mira', 'Deneb', 'Altair', 'Sirius', 'Spica', 'Atria'],

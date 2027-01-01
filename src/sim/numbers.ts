@@ -9,7 +9,7 @@ export const SKY = { width: 160, height: 90 } as const;
 export const MOST_PLAYERS = 8;
 
 export const STAR = {
-  size: 2,
+  size: 1,
   speed: 31,
   /** How strongly two stars that meet are pushed apart, compared with their flight */
   push: 0.45,
@@ -24,8 +24,8 @@ export const DASH = {
 } as const;
 
 export const SPHERE = {
-  /** The smallest thing that kills: 13 pixels across on a phone with 360 lines */
-  size: 1.7,
+  /** The smallest thing that kills: 11 pixels across on a phone with 360 lines */
+  size: 1.36,
   slow: 5, quick: 10,
   /** How near is enough, as a part of both sizes. To take one is easy, and what kills has to be seen to touch. */
   take: 1.1, kill: 0.85,
@@ -41,14 +41,21 @@ export const RING = {
   size: 4.5,
   /** How far its wave gets, and how quick */
   reach: 28, speed: 60,
-  rest: seconds(8),
+  /** It draws itself for so long, and only when it is whole it can be used. Then it stays so long at most. */
+  draw: seconds(1), stay: seconds(15),
+  /** Until the first one, from the one before to the next, and until it looks again if there was no good place */
+  first: [seconds(3), seconds(6)], again: [seconds(4), seconds(8)], later: seconds(0.5),
+  /** From the edge of the sky, and from a field */
+  edge: 9, beside: 1.5,
+  /** From the last one and from others. The nearest star is at least so far away, and best as far as the way of about a second. */
+  apart: 30, room: 20, way: 31,
 } as const;
 
 /** Spheres at the beginning of a round, and a new one every so often from then on. So the sky fills up, and the round comes to an end by itself. */
 export const SUPPLY = {
-  base: 9, each: 0,
+  base: 15, each: 0,
   /** Seconds between two: so many with one star, and with more of them so much less */
-  every: 3, less: 0.2,
+  every: 1.8, less: 0.11,
   /** It is announced at the edge for so long */
   warning: seconds(1.2),
   /** It comes in this quick and slows down until it drifts like the others: so much of what is too quick is left after a second */
@@ -67,8 +74,8 @@ export const HEIR = { speed: 75 } as const;
 export const START = {
   /** From the edge */
   edge: 8,
-  /** So far from a ring, and spheres so far from a start */
-  ring: 12, sphere: 13,
+  /** So far are spheres from a start */
+  sphere: 13,
   /** A field is at least so far away and at most so far */
   near: 2, reach: 34,
 } as const;
@@ -91,10 +98,12 @@ export interface Skill {
   wrong: number; blind: number;
   /** How much more has to be won before it presses */
   lazy: number;
+  /** How much it wants to get nearer to a ring: a part of what the ring is worth */
+  keen: number;
 }
 export const GRADES = {
-  easy: { every: 12, delay: 13, ahead: 42, wrong: 2.6, blind: 0.2, lazy: 1.1 },
-  medium: { every: 9, delay: 7, ahead: 66, wrong: 1.4, blind: 0.06, lazy: 0.7 },
-  hard: { every: 6, delay: 3, ahead: 90, wrong: 0.4, blind: 0.01, lazy: 0.4 },
+  easy: { every: 12, delay: 13, ahead: 42, wrong: 2.6, blind: 0.2, lazy: 1.1, keen: 0.2 },
+  medium: { every: 9, delay: 7, ahead: 66, wrong: 1.4, blind: 0.06, lazy: 0.7, keen: 0.4 },
+  hard: { every: 6, delay: 3, ahead: 90, wrong: 0.4, blind: 0.01, lazy: 0.4, keen: 0.6 },
 } as const satisfies Record<string, Skill>;
 export type Grade = keyof typeof GRADES;

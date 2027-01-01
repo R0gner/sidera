@@ -23,13 +23,11 @@ export const COLORS: readonly string[] = ['#e5644a', '#7cc3ea', '#f5d256', '#35b
 /** Parts of the sky, which is 160 wide */
 export const SIZES = {
   /** The points of a star and the corners between them. What touches is smaller, see STAR in the rules. */
-  star: 4.6, inner: 2.7, sign: 3.5,
+  star: 2.3, inner: 1.35,
   /** A sphere is drawn so much larger than it is */
-  more: 0.15, sphereSign: 2.35,
-  /** How long the line ahead is, and how far it begins from the star */
-  aim: 13, gap: 5,
+  more: 0.12, sphereSign: 1.9,
   trail: 20, name: 4,
 } as const;
 
 /** Seconds. Calm: everything fades and grows, nothing flashes or shakes. */
-export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, won: 1.4, heard: 0.5 } as const;
+export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, fades: 2, ebbs: 0.4, won: 1.4, heard: 0.5 } as const;
