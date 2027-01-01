@@ -48,11 +48,14 @@ try {
   const sound = await run(`const s = sidera.sound, made = s.band && Array.from(s.band.made).map(([k, v]) => k + ' ' + v.size).join(', '); return [s.context?.state, s.context?.currentTime.toFixed(1), made].join(' | ')`);
   say(/^running/.test(sound) && / \d/.test(sound), `music: ${sound}`);
 
-  const speed = await run(`sidera.start(); while (sidera.match.phase !== 'fly') sidera.skip(1); sidera.skip(200); const g = sidera, paint = g.paint.bind(g), took = [], gaps = []; let last = 0;
-    g.paint = (...a) => { const t = performance.now(); paint(...a); document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1); took.push(performance.now() - t); gaps.push(t - last); last = t; };
-    await new Promise((r) => setTimeout(r, 5000)); const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]?.toFixed(1); const n = gaps.length; delete g.paint; return [n / 5, mid(took), mid(gaps), g.match.players.length].join(' ')`);
-  const [rate, took, gap, stars] = speed.split(' ');
-  say(Number(rate) > 30, `${stars} stars: ${rate} pictures a second, one takes ${took} ms, ${gap} ms from one to the next, all by the processor`);
+  const speed = async (what, begin) => {
+    const [rate, took, gap, stars] = (await run(`${begin} const g = sidera, paint = g.paint.bind(g), took = [], gaps = []; let last = performance.now();
+      g.paint = (...a) => { const t = performance.now(); paint(...a); document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1); took.push(performance.now() - t); gaps.push(t - last); last = t; };
+      await new Promise((r) => setTimeout(r, 5000)); const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]?.toFixed(1); const n = gaps.length; delete g.paint; return [n / 5, mid(took), mid(gaps), g.match.players.length].join(' ')`)).split(' ');
+    say(Number(rate) > 30, `${what}, ${stars} stars: ${rate} pictures a second, one takes ${took} ms, ${gap} ms from one to the next, all by the processor`);
+  };
+  await speed('a round', `sidera.start(); while (sidera.match.phase !== 'fly') sidera.skip(1); sidera.skip(200);`);
+  await speed('the celebration', `sidera.match.goal = 1; while (sidera.match.phase !== 'done') sidera.skip(1);`);
   if (process.argv[2]) writeFileSync(process.argv[2], Buffer.from(await ask('GET', `${session}/screenshot`), 'base64'));
   const wrong = await run('return wrong.join(" / ")');
   say(!wrong, `errors: ${wrong || 'none'}`);

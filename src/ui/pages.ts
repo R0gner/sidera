@@ -153,12 +153,14 @@ export class Pages {
   private standing(match: Match): HTMLElement {
     const { game } = this, { t } = game;
     this.lines = rowsOf(match, this.past(match), match.phase === 'done' ? match.winner : leaderOf(match)).map(({ place }) => {
-      const look = game.who(place), { won } = match.players.find((p) => p.place === place)!, dots = match.phase === 'over' ? Array.from({ length: won }, () => make('i.dot')) : [], sparks = match.phase === 'over' && place === leaderOf(match) ? Array.from({ length: 10 }, () => make('i.spark')) : [];
+      const look = game.who(place), { won } = match.players.find((p) => p.place === place)!, dots = match.phase === 'over' ? Array.from({ length: won }, () => make('i.dot')) : [], sparks = match.phase === 'over' && place === leaderOf(match) ? Array.from({ length: 10 }, () => make('span.spark', {}, icon('near'))) : [];
       const bar = make('i'), mark = make('span.near', { ariaLabel: t.near }, icon('near')), coming = make('span.won'), points = make('b'), line = make('div.line', {}, sign(look.sign), make('span.name', {}, look.name), make('span.bar', {}, bar), mark, coming, points, ...dots, ...sparks);
       line.style.setProperty('--own', look.color);
       return { line, bar, mark, coming, points, dots, sparks, left: 0, top: 0, from: 0, wide: 0, off: 0 };
     });
-    return make('div.standing', {}, make('p.goal', {}, t.goal(match.goal)), ...this.lines.map((l) => l.line));
+    const table = make('div.standing', {}, make('p.goal', {}, t.goal(match.goal)), ...this.lines.map((l) => l.line));
+    table.style.setProperty('--rows', `${Math.ceil(this.lines.length / 2)}`);
+    return table;
   }
   private past(match: Match): number { return match.phase === 'over' ? this.game.past : Infinity; }
   /** Where everything is that flies and glides, once it stands in the page */
@@ -177,16 +179,18 @@ export class Pages {
       const set = (e: HTMLElement, text: string): void => { if (e.textContent !== text) e.textContent = text; }, back = 1 - row.glide, end = l.from + l.wide * row.part;
       set(l.points, `${row.shown}`); set(l.coming, row.coming && match.phase === 'over' ? t.plus(row.coming) : '');
       l.bar.style.transform = `scaleX(${row.part.toFixed(4)})`;
-      l.line.style.transform = back ? `translate(${((old.left - l.left) * back).toFixed(1)}px, ${((old.top - l.top) * back).toFixed(1)}px)` : '';
-      // Whoever climbs passes above the others
-      const climbs = row.from > i && back > 0 && back < 1;
-      l.line.style.zIndex = climbs ? '1' : ''; l.line.style.background = climbs ? 'var(--night)' : '';
+      // Whoever climbs passes above the others, and whoever falls beneath them. From one column to the other nobody flies across the rest: gone there, and here again.
+      const glides = back > 0 && back < 1, falls = glides && row.from < i, across = old.left !== l.left, far = across ? (back > 0.5 ? 1 : 0) : back;
+      l.line.style.transform = far ? `translate(${((old.left - l.left) * far).toFixed(1)}px, ${((old.top - l.top) * far).toFixed(1)}px)` : '';
+      l.line.style.zIndex = row.burst > 0 && row.burst < 1 ? '3' : !glides ? '' : falls || across ? '0' : row.from > i ? '2' : '1';
+      l.line.style.background = glides ? 'var(--night)' : '';
+      l.line.style.opacity = !glides ? '' : across ? Math.abs(1 - 2 * back).toFixed(2) : falls ? (1 - 0.8 * Math.sin(back * Math.PI)).toFixed(2) : '';
       l.mark.style.opacity = row.near.toFixed(2);
       l.mark.ariaHidden = row.near ? 'false' : 'true';
       l.dots.forEach((dot, k) => { const way = row.flying[k]; dot.style.opacity = way === undefined ? '0' : '1'; if (way !== undefined) dot.style.transform = `translate(${(l.off + (end - l.off) * way).toFixed(1)}px, ${(-Math.sin(way * Math.PI) * 9).toFixed(1)}px)`; });
       const out = row.burst * (2 - row.burst);
       l.bar.classList.toggle('full', row.burst > 0);
-      l.sparks.forEach((spark, k) => { const a = (k / l.sparks.length) * Math.PI * 2, far = 8 + 46 * out; spark.style.opacity = row.burst > 0 && row.burst < 1 ? (1 - row.burst).toFixed(2) : '0'; spark.style.transform = `translate(${(end + Math.cos(a) * far).toFixed(1)}px, ${(Math.sin(a) * far).toFixed(1)}px)`; });
+      l.sparks.forEach((spark, k) => { const a = (k / l.sparks.length) * Math.PI * 2, far = 8 + 46 * out; spark.style.opacity = row.burst > 0 && row.burst < 1 ? (1 - row.burst ** 3).toFixed(2) : '0'; spark.style.transform = `translate(${(end + Math.cos(a) * far).toFixed(1)}px, ${(Math.sin(a) * far).toFixed(1)}px)`; });
     });
   }
 

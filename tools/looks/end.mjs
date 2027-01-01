@@ -11,7 +11,7 @@ await Promise.all(Object.entries(SIZES).filter(([n]) => !only || n === only).map
   const shot = async (what) => { await page.evaluate(() => { const g = window.sidera; g.still = 1e9; }); await page.waitForTimeout(120); await page.screenshot({ path: `${folder}/${name}-${what}.png` }); };
   await page.evaluate((n) => { const g = window.sidera; for (const k of 'asdfjklp'.slice(0, n)) g.seats.join(`key:${k}`, { kind: 'key', code: `Key${k.toUpperCase()}`, text: k }); g.options.fill = 0; g.start(); [3, 12, 6, 15, 7, 14, 10, 5].forEach((p, i) => { if (g.match.players[i]) g.match.players[i].points = p; }); g.match.goal = 24; while (g.match.phase !== 'fly') g.skip(1); g.match.world.stars.forEach((s, i) => { s.out = i === 5 % n ? -1 : 10 + ((i * 3) % 8); }); while (g.match.phase !== 'over') g.skip(1); }, Number(many));
   let at = 0;
-  for (const to of [75, 110, 170, 200]) { await page.evaluate((n) => window.sidera.skip(n), to - at); at = to; await shot(`tally-${to}`); }
+  for (const to of [75, 110, 165, 180, 200]) { await page.evaluate((n) => window.sidera.skip(n), to - at); at = to; await shot(`tally-${to}`); }
   // The last round of the match
   await page.evaluate((n) => { const g = window.sidera; while (g.match.phase !== 'fly') g.skip(1); const w = g.match.players[3 % n]; w.points = 23; g.match.world.stars.forEach((s, i) => { s.out = s.id === w.place ? -1 : 10 + i; }); while (g.match.phase !== 'over') g.skip(1); }, Number(many));
   await page.evaluate(() => window.sidera.skip(170)); await shot('burst');
