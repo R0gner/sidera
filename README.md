@@ -21,4 +21,4 @@ npm run levels         # proves that every level of the voyage can be done alone
 npm run balance        # computer players say how long rounds take and whether the maps are fair
 ```
 
-Press any key, any button of a controller, or tap a place: that is your button. Hold it to start. It also runs in the lobby of [Couchgames](https://github.com/R0gner/couchgames), with phones as controllers.
+Press any key, any button of a controller, or tap a place: that is your button. Hold it to start. It also runs in the lobby of [Couchgames](https://github.com/couchgames-gg/couchgames), with phones as controllers.

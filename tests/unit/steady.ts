@@ -1,4 +1,4 @@
-/** Nothing that is drawn shakes, jumps or flickers, at any picture rate: https://github.com/R0gner/couchgames/blob/main/docs/check.md */
+/** Nothing that is drawn shakes, jumps or flickers, at any picture rate: https://github.com/couchgames-gg/couchgames/blob/main/docs/check.md */
 import { check, textOf, type Happened, type Subject, type Thing } from 'couchgames-sdk/check';
 import { expect } from 'vitest';
 import { createMatch, RATE, RING, SKY, stepMatch, type Happening, type Mode } from '../../src/sim/index.ts';

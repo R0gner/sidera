@@ -29,6 +29,8 @@ export async function hold(page: Page, key: string): Promise<void> {
  * dropped, and that is meant. This is for a click or a tap, which a page does not take in its first moment either.
  */
 export async function opened(what: Locator): Promise<void> { await expect(what).toBeVisible(); await what.page().waitForTimeout(600); }
+/** A key only counts with the next picture, and a match that is started before that has nobody in it and does not begin: so first everybody has to be there */
+export const joined = async (page: Page, many: number): Promise<void> => { await page.waitForFunction((n) => (window as unknown as Inside).sidera?.seats.people.length === n, many); };
 /** Goes on until the match is somewhere, without waiting for it. The match itself may still have to begin. */
 export const until = async (page: Page, phase: string): Promise<void> => {
   await page.waitForFunction(() => !!(window as unknown as Inside).sidera?.match);

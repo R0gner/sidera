@@ -85,6 +85,8 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
     back = { key, paper };
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Every picture begins with the same pen: round ends and corners that the last one has left behind would change the lines of this one
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   ctx.drawImage(back.paper, 0, 0);
   if (!picture) {
     const brush = new Brush(ctx, looks, ink);

@@ -6,7 +6,7 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 - Everything on GitHub is in English, whatever language people write to their agents in: code, comments, docs, commit messages, issues, pull requests.
 - Changes come as pull requests from a short branch. Look that the tests are green before a merge, `main` has to work at all times.
 - No personal details, no addresses of machines at home, no secrets. No requests to other servers, no tracking. Whatever is not ours is named with its licence.
-- What every game for the lobby keeps to: https://github.com/R0gner/couchgames/blob/main/docs/game-standard.md, its buttons: https://github.com/R0gner/couchgames/blob/main/docs/controls.md
+- What every game for the lobby keeps to: https://github.com/couchgames-gg/couchgames/blob/main/docs/game-standard.md, its buttons: https://github.com/couchgames-gg/couchgames/blob/main/docs/controls.md
 
 ## Code
 - `src/sim/` are the rules: no DOM, no clock, no `Math.random()`, no packages. In go the places of those who have pressed, out come the state and events. Sine, arc tangent and lengths come from `src/sim/math.ts`, browsers differ in the last digit of their own. From outside it is imported through `src/sim/index.ts`, only tests look further in.
