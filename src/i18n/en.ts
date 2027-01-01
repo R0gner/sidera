@@ -14,7 +14,7 @@ export const en = {
   mixed: 'Always another',
   maps: {
     crown: 'Crown', twins: 'Twins', moons: 'Three moons', stones: 'Stepping stones', rings: 'Three rings', hole: 'Black hole', gate: 'The gate', wanderers: 'Wanderers', belt: 'The belt', unequal: 'Dwarf and giant',
-    chain: 'The chain', carousel: 'Carousel',
+    chain: 'The chain', carousel: 'Carousel', earth: 'Earth and moon',
   } as Record<string, string>,
   tails: { light: 'Tail of light', flames: 'Flames', sparks: 'Sparks', engraving: 'Engraving', fire: 'Fire', ribbon: 'Ribbon', stars: 'Constellation', hoops: 'Hoops' },
   lab: 'Design lab', spheres: { plain: 'Plain', moons: 'Moons', globes: 'Globes', satellites: 'Satellites' },

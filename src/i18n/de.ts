@@ -16,7 +16,7 @@ export const de: Texts = {
   mixed: 'Immer eine andere',
   maps: {
     crown: 'Krone', twins: 'Zwillinge', moons: 'Drei Monde', stones: 'Trittsteine', rings: 'Drei Ringe', hole: 'Schwarzes Loch', gate: 'Das Tor', wanderers: 'Wanderer', belt: 'Der Gürtel', unequal: 'Zwerg und Riese',
-    chain: 'Die Kette', carousel: 'Karussell',
+    chain: 'Die Kette', carousel: 'Karussell', earth: 'Erde und Mond',
   },
   tails: { light: 'Lichtschweif', flames: 'Flammen', sparks: 'Funken', engraving: 'Kupferstich', fire: 'Feuer', ribbon: 'Band', stars: 'Sternbild', hoops: 'Reifen' },
   lab: 'Designlabor', spheres: { plain: 'Schlicht', moons: 'Monde', globes: 'Globen', satellites: 'Trabanten' },

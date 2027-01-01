@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import { createMatch, createWorld, hypot, MAPS, NOBODY, RATE, SHAPES, SKY, skyOf, SPHERE, STAR, stepMatch } from '../../src/sim/index.ts';
 import { placeOf, planIn } from '../../src/sim/maps.ts';
+import { fieldAt, stepWorld } from '../../src/sim/world.ts';
 import { START } from '../../src/sim/numbers.ts';
 
 const SHAPE = { '4:3': 4 / 3, '16:10': 1.6, '16:9': 16 / 9, '2.2:1': 2.2, '21:9': 21 / 9 } as const;
@@ -17,7 +18,7 @@ const overlaps = (id: string, sky: { width: number; height: number }): Map<strin
   return out;
 };
 
-test('there are twelve', () => expect(new Set(MAPS.map((m) => m.id)).size).toBe(12));
+test('there are thirteen, and about half of them move', () => { expect(new Set(MAPS.map((m) => m.id)).size).toBe(13); expect(MAPS.filter((m) => m.planets.some((p) => p.path)).length).toBe(7); });
 test('the sky is always as large, and as wide as the window within limits', () => {
   expect(skyOf(16 / 9)).toEqual(SKY);
   for (const shape of [0.5, 1, 4 / 3, 1.5, 2, 3, 9]) { const { width, height } = skyOf(shape); expect(width * height).toBeCloseTo(14_400); expect(width / height).toBeCloseTo(Math.min(SHAPES.most, Math.max(SHAPES.least, shape))); }
@@ -27,11 +28,50 @@ test.each(ALL)('%s, %s: fields are in the sky, overlap only where they always do
   const usual = overlaps(id, SKY);
   for (const pair of overlaps(id, sky).keys()) expect(usual.has(pair), `fields ${pair}`).toBe(true);
   for (const p of planIn(id, sky)) {
-    const x = p.path?.x ?? 0, y = p.path?.y ?? 0;
-    if (!map.beyond) expect(Math.min(p.x - x, sky.width - p.x - x, p.y - y, sky.height - p.y - y)).toBeGreaterThanOrEqual(p.field - 1e-9);
+    if (!map.beyond) {
+      let least = Infinity;
+      for (let tick = 0; tick < (p.path ? 60 * RATE : 1); tick += 10) { const at = placeOf(p, tick); least = Math.min(least, at.x, sky.width - at.x, at.y, sky.height - at.y); }
+      expect(least).toBeGreaterThanOrEqual(p.field - 1e-6);
+    }
     expect(p.field - p.size).toBeGreaterThan(2 * STAR.size);
   }
   for (const c of map.circling ?? []) expect(c.radius - map.planets[c.planet]!.size).toBeGreaterThan(SPHERE.size);
+});
+test.each(ALL)('%s, %s: what moves is slow, leaves room for a star to everything else, and hardly ever gets among those who hold on to another', (id, _, __, sky) => {
+  const plans = planIn(id, sky);
+  // The wanderers and a giant may get that far into a field
+  if (!plans.some((p) => p.path)) return;
+  let quick = 0, wrong = 0, near = Infinity;
+  for (let tick = 0; tick < 180 * RATE; tick += 10) {
+    const at = plans.map((p) => placeOf(p, tick));
+    plans.forEach((p, i) => {
+      const a = at[i]!, next = placeOf(p, tick + 1);
+      quick = Math.max(quick, hypot(a.vx, a.vy));
+      wrong = Math.max(wrong, hypot((next.x - a.x) * RATE - a.vx, (next.y - a.y) * RATE - a.vy));
+      plans.forEach((q, k) => { if (k !== i) near = Math.min(near, hypot(a.x - at[k]!.x, a.y - at[k]!.y) - p.size - STAR.size - q.field); });
+    });
+  }
+  // Less than half as quick as a star, and what it says of its speed is true: whoever lets go gets that along
+  expect(quick).toBeLessThan(STAR.speed * 0.41);
+  expect(wrong).toBeLessThan(0.2);
+  expect(near).toBeGreaterThan(-3);
+});
+test('a moon stays as far from what it circles around, in every sky', () => {
+  for (const shape of Object.values(SHAPE)) {
+    const [, earth, moon] = planIn('earth', skyOf(shape));
+    for (let tick = 0; tick < 60 * RATE; tick += 30) { const a = placeOf(earth!, tick), b = placeOf(moon!, tick); expect(hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(moon!.path!.moon!.radius); }
+  }
+});
+test.each(ALL)('%s, %s: whoever does nothing at the beginning flies into a field', (id, _, __, sky) => {
+  for (let seed = 0; seed < 12; seed++) for (let place = 0; place < 4; place++) {
+    // Each alone: two may meet on their way
+    const world = createWorld(id, [0, 1, 2, 3], seed, sky);
+    world.spheres = []; world.stars = [world.stars[place]!]; world.over = true;
+    const star = world.stars[0]!, from = { ...star };
+    let been = false;
+    for (let i = 0; i < 1.4 * RATE && !been; i++) { stepWorld(world, [], []); been = fieldAt(world.planets, star.x, star.y) !== NOBODY; }
+    expect(been, `seed ${seed}, ${JSON.stringify(from)}`).toBe(true);
+  }
 });
 test.each(ALL)('%s, %s: fair starts for 2, 4 and 8', (id, _, __, sky) => {
   for (const n of [2, 4, 8]) for (let seed = 0; seed < 25; seed++) {

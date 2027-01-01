@@ -9,7 +9,11 @@ import { RATE, SKY, type Sky } from './numbers.ts';
 export interface PlanetPlan {
   x: number; y: number; size: number; field: number;
   /** Goes around x, y as far as this, once in so many seconds. Less than 0: the other way. at: where it begins, in turns. */
-  path?: { x: number; y: number; seconds: number; at: number };
+  path?: {
+    x: number; y: number; seconds: number; at: number;
+    /** A moon: it circles around what goes this way, as far from it as radius, and so many times while that goes around once */
+    moon?: { radius: number; times: number; at: number };
+  };
   /** A black hole: whoever holds on gets so much nearer every second, and whoever touches it is out */
   pull?: number;
 }
@@ -27,18 +31,20 @@ export interface MapPlan {
 
 const circle = (x: number, y: number, radius: number, seconds: number, at: number) => ({ x, y, path: { x: radius, y: radius, seconds, at } });
 
+const EARTH = { x: 45, y: 24.3, seconds: 48, at: 0 };
+
 export const MAPS: readonly MapPlan[] = [
-  // One large planet in the middle, four small ones around it
+  // One large planet in the middle, and four small ones that go around it on a wide ring
   {
     id: 'crown',
-    planets: [{ x: 80, y: 45, size: 4.5, field: 22 }, { x: 31, y: 21, size: 2, field: 14 }, { x: 129, y: 21, size: 2, field: 14 }, { x: 31, y: 69, size: 2, field: 14 }, { x: 129, y: 69, size: 2, field: 14 }],
+    planets: [{ x: 80, y: 45, size: 4.5, field: 19 }, ...[1, 3, 5, 7].map((at) => ({ x: 80, y: 45, size: 2, field: 10, path: { x: 58, y: 34, seconds: 40, at: at / 8 } }))],
     rings: 1,
     circling: [{ planet: 0, count: 3, radius: 16 }],
   },
-  // Two equal ones close together, whose fields overlap: one can change over
+  // Two equal ones that circle around the middle between them. Their fields always overlap: one can change over.
   {
     id: 'twins',
-    planets: [{ x: 61, y: 45, size: 3, field: 25 }, { x: 99, y: 45, size: 3, field: 25 }, { x: 18, y: 18, size: 1.5, field: 11 }, { x: 142, y: 72, size: 1.5, field: 11 }],
+    planets: [{ ...circle(80, 45, 18, 32, 0), size: 3, field: 24 }, { ...circle(80, 45, 18, 32, 0.5), size: 3, field: 24 }, { x: 18, y: 18, size: 1.5, field: 11 }, { x: 142, y: 72, size: 1.5, field: 11 }],
     rings: 1,
   },
   // A planet with moons that have fields of their own
@@ -88,12 +94,12 @@ export const MAPS: readonly MapPlan[] = [
     rings: 1,
     belt: 5,
   },
-  // A tiny planet with a large field next to a giant with a small one
+  // A tiny planet with a large field goes around a giant with a small one
   {
     id: 'unequal',
-    planets: [{ x: 41, y: 45, size: 1.25, field: 29 }, { x: 112, y: 45, size: 10.5, field: 29 }],
+    planets: [{ x: 80, y: 45, size: 1.25, field: 16, path: { x: 46, y: 27, seconds: 36, at: 0.5 } }, { x: 80, y: 45, size: 7.5, field: 15.5 }],
     rings: 1,
-    circling: [{ planet: 1, count: 2, radius: 25.5 }],
+    circling: [{ planet: 1, count: 1, radius: 12 }],
   },
   // A chain from one side to the other: whoever changes over in time never has to be outside
   {
@@ -108,6 +114,12 @@ export const MAPS: readonly MapPlan[] = [
     rings: 1,
     circling: [{ planet: 0, count: 1, radius: 9 }, { planet: 2, count: 1, radius: 9 }],
   },
+  // A large one, a medium one around it, and a small one around that: three turns of the small one are one of the medium one, so it never gets between the two where the sky is low
+  {
+    id: 'earth',
+    planets: [{ x: 80, y: 45, size: 5, field: 17 }, { x: 80, y: 45, size: 2.25, field: 10.5, path: EARTH }, { x: 80, y: 45, size: 1.25, field: 7, path: { ...EARTH, moon: { radius: 13.5, times: 3, at: 0.25 } } }],
+    rings: 1,
+  },
 ];
 
 export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
@@ -120,6 +132,8 @@ export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[
   const planets = plan.planets.map((p): PlanetPlan => {
     if (!p.path) return { ...p, x: inside(p.x * wide, p.field, width), y: inside(p.y * high, p.field, height) };
     const x = p.x * wide, y = p.y * high;
+    // A moon has to have the way of what it circles around, so its map leaves room for it in every sky
+    if (p.path.moon) return { ...p, x, y, path: { ...p.path, x: p.path.x * wide, y: p.path.y * high } };
     return { ...p, x, y, path: { ...p.path, x: Math.min(p.path.x * wide, x - p.field, width - x - p.field), y: Math.min(p.path.y * high, y - p.field, height - y - p.field) } };
   });
   last = { id, width, height, planets };
@@ -128,6 +142,10 @@ export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[
 /** Where a planet is after so many steps, and how it moves: lengths in a second */
 export function placeOf({ x, y, path }: PlanetPlan, tick: number): { x: number; y: number; vx: number; vy: number } {
   if (!path) return { x, y, vx: 0, vy: 0 };
-  const speed = (Math.PI * 2) / path.seconds, angle = path.at * Math.PI * 2 + (tick / RATE) * speed;
-  return { x: x + path.x * cos(angle), y: y + path.y * sin(angle), vx: -path.x * sin(angle) * speed, vy: path.y * cos(angle) * speed };
+  const speed = (Math.PI * 2) / path.seconds, angle = path.at * Math.PI * 2 + (tick / RATE) * speed, at = { x: x + path.x * cos(angle), y: y + path.y * sin(angle), vx: -path.x * sin(angle) * speed, vy: path.y * cos(angle) * speed };
+  if (!path.moon) return at;
+  const { radius, times } = path.moon, turned = (path.moon.at + times * path.at) * Math.PI * 2 + (tick / RATE) * speed * times, quick = radius * speed * times;
+  return { x: at.x + radius * cos(turned), y: at.y + radius * sin(turned), vx: at.vx - quick * sin(turned), vy: at.vy + quick * cos(turned) };
 }
+/** Where all planets are so many steps from now. Whatever looks ahead reckons with the way they go, not only with how they move now. */
+export const ahead = <P extends { x: number; y: number }>(plans: readonly PlanetPlan[], planets: readonly P[], tick: number): readonly { x: number; y: number }[] => (plans.some((p) => p.path) ? planets.map((p, i) => (plans[i]!.path ? placeOf(plans[i]!, tick) : p)) : planets);

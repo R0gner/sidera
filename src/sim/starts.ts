@@ -7,10 +7,16 @@ import { NOBODY, type Planet, type Star, type World } from './types.ts';
 export interface Spot { x: number; y: number; dx: number; dy: number }
 
 /** Aims past a planet, in the middle between its surface and the edge of its field. null: from here it cannot be reached. */
-function aim(x: number, y: number, p: Planet, way: 1 | -1, planets: readonly Planet[], sky: Sky): Spot | null {
-  const far = hypot(p.x - x, p.y - y), past = (p.size + STAR.size + p.field) / 2, to = far - p.field;
-  if (to < START.near || to > START.reach) return null;
-  const nx = (p.x - x) / far, ny = (p.y - y) / far, gx = p.x - ny * past * way - x, gy = p.y + nx * past * way - y, length = hypot(gx, gy), dx = gx / length, dy = gy / length;
+function aim(x: number, y: number, goal: Planet, way: 1 | -1, now: readonly Planet[], sky: Sky): Spot | null {
+  const fits = (to: number): boolean => to >= START.near && to <= START.reach;
+  let to = hypot(goal.x - x, goal.y - y) - goal.field;
+  if (!fits(to)) return null;
+  // Planets that move are somewhere else when one gets there, nearer or farther away
+  const then = (q: Planet): Planet => ({ ...q, x: q.x + (q.vx * to) / STAR.speed, y: q.y + (q.vy * to) / STAR.speed });
+  for (let i = 0; i < 2; i++) { const q = then(goal); to = hypot(q.x - x, q.y - y) - q.field; }
+  if (!fits(to)) return null;
+  const planets = now.map(then), p = planets[now.indexOf(goal)]!;
+  const far = hypot(p.x - x, p.y - y), past = (p.size + STAR.size + p.field) / 2, nx = (p.x - x) / far, ny = (p.y - y) / far, gx = p.x - ny * past * way - x, gy = p.y + nx * past * way - y, length = hypot(gx, gy), dx = gx / length, dy = gy / length;
   // In the way: another planet, or the edge of the sky before the field begins
   const along = (q: Planet): number => Math.max(0, Math.min(length, (q.x - x) * dx + (q.y - y) * dy));
   const free = planets.every((q) => hypot(x + dx * along(q) - q.x, y + dy * along(q) - q.y) > q.size + STAR.size + 1);
