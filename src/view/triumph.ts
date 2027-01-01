@@ -5,7 +5,7 @@
 import { GLORY, RATE } from '../sim/index.ts';
 import { row, TURN, type Brush } from './brush.ts';
 import { figure, wake } from './figure.ts';
-import { INK, SIZES } from './look.ts';
+import { COMET, INK, SIZES } from './look.ts';
 import { soft, type SeenStar } from './scene.ts';
 
 /** seconds: since the match was won. In pixels of the page. */
@@ -19,7 +19,7 @@ export function gloryAt(width: number, height: number, seconds: number): { x: nu
   const y = height * to(0.38, 0.2), r = Math.min(height * to(0.12, 0.07), width * 0.13), size = Math.max(22, Math.min(height * 0.075, width * 0.07));
   return { x: width / 2, y, r, name: y + r * 1.75 + size * 0.6, size };
 }
-const seen = (place: number, seconds: number, trail: SeenStar['trail']): SeenStar => ({ place, x: 0, y: 0, grown: 1, turn: seconds * 1.5, dash: false, in: true, ready: 1, trail, won: 0, sunk: false, heard: 0 });
+const seen = (place: number, seconds: number, trail: SeenStar['trail']): SeenStar => ({ place, x: 0, y: 0, grown: 1, time: seconds, dash: false, in: true, ready: 1, trail, won: 0, sunk: false, heard: 0, dashed: 0, told: 1 });
 
 export function triumph(b: Brush, { width, height, seconds, winner, others }: Triumph): void {
   const { ctx } = b, { x, y, r } = gloryAt(width, height, seconds), open = soft(Math.min(1, seconds / 1.4)), far = Math.hypot(width, height) * open, color = b.color(winner);
@@ -52,16 +52,16 @@ export function triumph(b: Brush, { width, height, seconds, winner, others }: Tr
   b.ring(x, y, big * 1.62, INK.gold, Math.max(1.5, r * 0.04)); b.ring(x, y, big * 1.5, INK.gold, Math.max(1, r * 0.015));
   b.ticks(x, y, big * 1.62, 72, (i) => big * (i % 6 ? 0.12 : 0.22), INK.gold, Math.max(1, r * 0.015), seconds * 0.05);
   others.forEach((place, i) => {
-    const small = (r * 0.3) / SIZES.star, round = (r * 2.5) / small, angle = (i * TURN) / others.length + seconds * 0.6;
-    const spot = (a: number) => ({ x: Math.cos(a) * round, y: Math.sin(a) * round }), here = spot(angle), trail = Array.from({ length: SIZES.trail }, (_, k) => ({ ...spot(angle - (1 - k / (SIZES.trail - 1)) * 0.45), lit: 0 }));
+    const small = (r * 0.23) / COMET.head, round = (r * 2.5) / small, angle = (i * TURN) / others.length + seconds * 0.6;
+    const spot = (a: number) => ({ x: Math.cos(a) * round, y: Math.sin(a) * round }), here = spot(angle), trail = Array.from({ length: SIZES.trail }, (_, k) => ({ ...spot(angle - (1 - k / (SIZES.trail - 1)) * 0.45) }));
     ctx.save(); ctx.translate(x, y); ctx.scale(small * open, small * open);
     const star = { ...seen(place, seconds, trail), ...here };
     wake(b, star); figure(b, star);
     ctx.restore();
   });
-  const large = big / SIZES.star, trail = Array.from({ length: SIZES.trail }, (_, k) => { const back = 1 - k / (SIZES.trail - 1); return { x: -8 * back, y: 5 * back + Math.sin(seconds * 2 - back * 3) * 0.7 * back, lit: 0 }; });
+  const large = (big * 0.62) / COMET.head, trail = Array.from({ length: SIZES.trail }, (_, k) => { const back = 1 - k / (SIZES.trail - 1); return { x: -8 * back, y: 5 * back + Math.sin(seconds * 2 - back * 3) * 0.7 * back }; });
   ctx.save(); ctx.translate(x, y); ctx.scale(large, large);
-  const star = seen(winner, seconds * 0.4, trail);
+  const star = seen(winner, seconds, trail);
   wake(b, star); figure(b, star);
   ctx.restore();
 }

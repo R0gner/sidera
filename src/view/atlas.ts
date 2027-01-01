@@ -1,12 +1,11 @@
 /** A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand */
-import { NOBODY, RATE, RING, SPHERE } from '../sim/index.ts';
+import { NOBODY, SPHERE } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
-import { INK, SIZES, TIMES } from './look.ts';
-import { soft, type Picture, type SeenEdge, type SeenPlanet, type SeenRing, type SeenSphere, type SeenStar } from './scene.ts';
+import { INK, SIZES } from './look.ts';
+import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
 
-const OUTLINE = SIZES.outline;
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
 
 function chart(b: Brush, x: number, y: number, unit: number, far: number): void {
@@ -65,12 +64,12 @@ export function ground(b: Brush, width: number, height: number, sky: Frame | nul
   ctx.save(); ctx.translate(sky.left, sky.top); ctx.scale(sky.scale, sky.scale);
   ctx.beginPath(); ctx.rect(0, 0, sky.width, sky.height); ctx.clip();
   const wide = sky.width / 160, high = sky.height / 90;
-  b.faint(0.04, () => chart(b, sky.width / 2, -62, 24, 280));
-  // Small fixed stars, a few of them joined into open figures. All of it is paper: so faint that nobody takes it for something to fly to.
+  b.faint(0.1, () => chart(b, sky.width / 2, -62, 24, 280));
+  // Small fixed stars, a few of them joined into figures
   const next = row(11);
-  b.faint(0.13, () => {
+  b.faint(0.34, () => {
     for (let i = 0; i < 46; i++) { const r = 0.16 + 0.2 * next() ** 2; b.disc(3 + next() * (sky.width - 6), 3 + next() * (sky.height - 6), r, PRINT); }
-    for (const figure of [[[57, 8], [63, 13.5], [70, 12], [75, 17], [70, 22]], [[96, 76], [103, 80], [109, 76.500], [117, 82]], [[7, 41], [12, 46], [10, 52], [16, 55]], [[146, 39], [151, 44], [145, 49], [152, 53]]] as [number, number][][]) { for (const spot of figure) { spot[0] *= wide; spot[1] *= high; } b.line(figure, PRINT, 0.13); for (const [x, y] of figure) b.disc(x, y, 0.36, PRINT); }
+    for (const figure of [[[57, 8], [63, 13.5], [70, 12], [75, 17], [70, 22], [63, 13.500]], [[96, 76], [103, 80], [109, 76.500], [117, 82]], [[7, 41], [12, 46], [10, 52], [16, 55]], [[146, 39], [151, 44], [145, 49], [152, 53]]] as [number, number][][]) { for (const spot of figure) { spot[0] *= wide; spot[1] *= high; } b.line(figure, PRINT, 0.13); for (const [x, y] of figure) b.star(x, y, -Math.PI / 2, 6, 0.28, 0.75, PRINT, 0.05); }
   });
   ctx.restore();
 }
@@ -89,7 +88,7 @@ function hole(b: Brush, { x, y, size, field }: SeenPlanet, time: number): void {
 function gone(b: Brush, star: SeenStar): void {
   if (star.in || star.sunk) return;
   const { x, y, place } = star, away = 1 - star.grown, color = b.color(place);
-  b.faint(0.4 * soft(away), () => { b.star(x, y, -TURN / 4, 6, 0.22, 1, color, 0.05); b.sign(place, x, y + 2.1, 1.5, color); });
+  b.faint(0.7 * soft(away), () => b.star(x, y, -TURN / 4, 6, 0.22, 1, color, 0.05));
   if (away < 1) b.faint(0.8 * star.grown, () => { for (let i = 0; i < 6; i++) { const a = (i * TURN) / 6 + TURN / 12, r = 1.6 + 3 * soft(away); b.star(x + Math.cos(a) * r, y + Math.sin(a) * r, a, 4, 0.12, 0.55 * (1 - away * 0.5), color, 0.05); } });
 }
 /** The last one gets the rays of the sun, straight and waving by turns */
@@ -110,49 +109,30 @@ function crown(b: Brush, { x, y, won }: SeenStar, time: number): void {
 function pressed(b: Brush, { x, y, size, dents }: SeenPlanet, paint: () => void): void {
   const { ctx } = b;
   ctx.save();
-  for (const { angle, deep } of dents) { ctx.translate(x, y); ctx.rotate(angle); ctx.translate((-deep * size) / 2, 0); ctx.scale(1 - deep / 2, 1 + deep / 3); ctx.rotate(-angle); ctx.translate(-x, -y); }
+  for (const { angle, deep } of dents) { ctx.translate(x, y); ctx.rotate(angle); ctx.translate(-deep / 2, 0); ctx.scale(1 - deep / size / 2, 1 + deep / size / 3); ctx.rotate(-angle); ctx.translate(-x, -y); }
   paint();
   ctx.restore();
 }
-/** The ring to fly through is what everybody wants: a small compass of gold on a dark disc. It draws itself, breathes, calls every two seconds, and goes with its wave. */
-function compass(b: Brush, { x, y, drawn, used, opacity, age }: SeenRing, time: number): void {
-  const whole = drawn >= 1, color = whole ? GOLD : INK.asleep, from = -TURN / 4, to = from + TURN * drawn, size = 1 + 0.035 * Math.sin((age * TURN) / 2), there = opacity * (1 - used);
-  b.faint(there, () => {
-    b.disc(x, y, 5.5 * size * soft(Math.min(1, drawn * 3)), INK.hole);
-    b.ring(x, y, 4.5 * size, color, 0.75, from, to);
-    b.ring(x, y, 3.5 * size, color, 0.16, from, to);
+/** The ring to fly through: a small compass. It draws itself, is gold when it can be used, and goes with its wave. */
+function compass(b: Brush, { x, y, drawn, used, opacity }: SeenRing, time: number): void {
+  const color = drawn < 1 ? INK.asleep : GOLD, from = -TURN / 4, to = from + TURN * drawn;
+  b.faint(opacity * (1 - used), () => {
+    b.ring(x, y, 4, color, 0.3, from, to);
+    b.ring(x, y, 3.2, color, 0.15, from, to);
     // Its needle swings half round when somebody flies through
-    b.star(x, y, time * 0.2 + (TURN / 2) * soft(used), 4, 0.6 * drawn, 3 * drawn, color, 0.05);
-  });
-  // Once, when it turns up: a circle that closes around it
-  if (age < RING.draw / RATE) { const way = (age * RATE) / RING.draw; b.faint(there * 0.75 * Math.min(1, way * 4), () => b.ring(x, y, 5 + 13 * (1 - soft(way)), GOLD, 0.35)); return; }
-  if (used) return;
-  const call = ((age - RING.draw / RATE) % TIMES.pulse) / TIMES.pulse;
-  b.faint(there * 0.7 * Math.min(1, call * 8) * (1 - call), () => b.ring(x, y, 5 + 5 * soft(call), GOLD, 0.4));
-}
-/** Nobody's: a light ball with a strong edge, but never the full colour of one that is dangerous */
-function loose(b: Brush, { x, y }: SeenSphere, r: number): void { b.disc(x, y, r, PRINT); b.disc(x, y, r - 0.42, INK.loose); }
-/** A sphere is about to come in from the edge: where, and which way */
-function announced(b: Brush, s: SeenSphere, r: number): void {
-  const { x, y, dx, dy, coming } = s, there = Math.min(1, coming * 4);
-  b.faint(there, () => {
-    const wide = r * (3 - 2 * coming);
-    b.ring(x, y, wide, DEEP, 1.1); b.ring(x, y, wide, PRINT, 0.45);
-    b.disc(x, y, r * coming + OUTLINE, DEEP); loose(b, s, r * coming);
-  });
-  b.faint(there * Math.min(1, (1 - coming) * 5), () => {
-    b.ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
-      const at = 4.6 + i * 1.7 + 1.5 * coming, tip: [number, number] = [x + dx * at, y + dy * at], wing = (side: number): [number, number] => [tip[0] - dx * 0.95 - dy * side, tip[1] - dy * 0.95 + dx * side], points = [wing(1.15), tip, wing(-1.15)];
-      b.line(points, DEEP, 1.2); b.line(points, PRINT, 0.5);
-    }
-    b.ctx.lineCap = 'butt';
+    b.star(x, y, time * 0.2 + (TURN / 2) * soft(used), 4, 0.5 * drawn, 2.7 * drawn, color, 0.05);
+    b.ticks(x, y, 5, 8, (i) => (((i + 2) % 8) / 8 < drawn ? 0.9 : 0), color, 0.25);
   });
 }
-/** The edge of the window is not drawn, so it says itself that somebody has hit it: a light line gives way there, and runs out along it */
-function answer(b: Brush, { x, y, nx, ny, far }: SeenEdge): void {
-  const { ctx } = b, half = 4 + 6 * soft(far), deep = 1.9 * (1 - far) ** 2, side = (thick: number): [number, number][] => Array.from({ length: 25 }, (_, i) => { const s = i / 12 - 1, off = (deep + thick) * (1 - s * s) ** 2; return [x + nx * off - ny * s * half, y + ny * off + nx * s * half]; });
-  b.faint(0.85 * Math.min(1, far * 12) * (1 - far), () => { ctx.fillStyle = PRINT; ctx.beginPath(); for (const [px, py] of [...side(0.75), ...side(0).reverse()]) ctx.lineTo(px, py); ctx.fill(); });
+/** The frame of the sheet with its degrees, exactly where one bounces off */
+function sheet(b: Brush, width: number, height: number): void {
+  const { ctx } = b, wide = Math.round(width / 10) * 2, high = Math.round(height / 10) * 2, across = width / wide, down = height / high;
+  b.faint(0.75, () => {
+    ctx.strokeStyle = PRINT; ctx.fillStyle = PRINT; ctx.lineWidth = 0.2;
+    ctx.strokeRect(0.1, 0.1, width - 0.2, height - 0.2); ctx.strokeRect(1, 1, width - 2, height - 2);
+    for (let i = 0; i < wide; i += 2) { ctx.fillRect(i * across, 0.1, across, 0.45); ctx.fillRect((i + 1) * across, height - 0.55, across, 0.45); }
+    for (let i = 0; i < high; i += 2) { ctx.fillRect(0.1, i * down, 0.45, down); ctx.fillRect(width - 0.55, (i + 1) * down, 0.45, down); }
+  });
 }
 
 /** Under everything else */
@@ -161,39 +141,38 @@ export function fields(b: Brush, { planets }: Picture): void { for (const p of p
 export function margin(b: Brush, { menu, taps, size }: Margin): void {
   b.faint(0.55, () => {
     if (menu) for (const line of [-1, 0, 1]) b.line([[menu.x - size / 2, menu.y + line * size * 0.32], [menu.x + size / 2, menu.y + line * size * 0.32]], INK.ink, size * 0.1);
-    for (const { x, y, place } of taps) { b.ring(x, y, size * 1.15, b.color(place), size * 0.09); b.sign(place, x, y, size * 1.25, b.color(place)); }
+    for (const { x, y, place } of taps) { b.ring(x, y, size * 1.15, b.color(place), size * 0.09); b.disc(x, y, size * 0.5, b.color(place)); }
   });
 }
 
 /** Everything in the sky */
-export function sky(b: Brush, picture: Picture, { left, top, width, height }: Frame): void {
+export function sky(b: Brush, picture: Picture, { width, height }: Frame): void {
   for (const p of picture.planets) {
-    b.faint(0.55, () => b.ring(p.x, p.y, p.field, PRINT, 0.22));
-    b.faint(0.22, () => b.ticks(p.x, p.y, p.field, p.field > 18 ? 180 : 72, (i) => (i % (p.field > 18 ? 15 : 6) ? 1 : 1.9), PRINT, 0.13));
+    b.faint(0.6, () => {
+      b.ring(p.x, p.y, p.field, PRINT, 0.2);
+      b.ring(p.x, p.y, p.field - 1, PRINT, 0.1);
+      b.ticks(p.x, p.y, p.field, p.field > 18 ? 180 : 72, (i) => (i % (p.field > 18 ? 15 : 6) ? 1 : 1.9), PRINT, 0.13);
+    });
     if (p.near.length) p.near.forEach((place, i) => b.ring(p.x, p.y, p.field + 0.35 - i * 0.75, b.color(place), 0.6));
     if (p.hole) pressed(b, p, () => hole(b, p, picture.time));
   }
-  picture.planets.forEach((p, i) => { if (!p.hole) pressed(b, p, () => { b.disc(p.x, p.y, p.size + OUTLINE, DEEP); engraved(b, p, i); }); });
+  sheet(b, width, height);
+  picture.planets.forEach((p, i) => { if (!p.hole) pressed(b, p, () => engraved(b, p, i)); });
   for (const r of picture.rings) compass(b, r, picture.time);
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
-  for (const e of picture.edges) answer(b, e);
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.stars) wake(b, star);
   for (const s of picture.spheres) {
     const r = SPHERE.size + SIZES.more;
-    if (s.coming < 1) { announced(b, s, r); continue; }
-    b.disc(s.x, s.y, r + OUTLINE, DEEP);
-    if (s.owner === NOBODY) { loose(b, s, r); continue; }
+    b.disc(s.x, s.y, r + SIZES.line, DEEP);
+    // What is white hurts nobody: a free one, and what is left of it in one that somebody has just taken
+    if (s.fill < 1) b.disc(s.x, s.y, r, PRINT);
+    if (s.owner === NOBODY) continue;
     const color = b.color(s.owner);
     // Whoever gets it: a circle goes out from it, as from a drop
     if (s.taken < 1) { const wide = r + 2.1 * soft(s.taken); b.faint(0.8 * (1 - s.taken), () => { b.ring(s.x, s.y, wide, color, 0.3); b.ticks(s.x, s.y, wide + 0.9, 8, () => 0.6, color, 0.25, TURN / 16); }); }
-    b.disc(s.x, s.y, r, s.fill === 1 ? color : PAPER);
-    if (s.fill < 1) { b.disc(s.x, s.y, r * s.fill, color); b.ring(s.x, s.y, r - 0.15, color, 0.35); }
-    // Its sign is dark where the colour has come already
-    const sign = (ink: string): void => b.sign(s.owner, s.x, s.y, SIZES.sphereSign, ink);
-    if (s.fill === 1) { sign(DEEP); continue; }
-    sign(color);
-    b.inside(s.x, s.y, r * s.fill, () => sign(DEEP));
+    b.disc(s.x, s.y, r * s.fill, color);
+    if (s.fill < 1) b.ring(s.x, s.y, r - 0.15, color, 0.3);
   }
   for (const star of picture.stars) {
     if (!star.grown) continue;
@@ -201,6 +180,4 @@ export function sky(b: Brush, picture: Picture, { left, top, width, height }: Fr
     figure(b, star);
   }
   if (picture.ready) for (const star of picture.stars) b.label(star, width, INK.ink, PAPER);
-  // Where the window does not end with the sky a line says where one bounces off
-  if (left > 1 || top > 1) b.faint(0.75, () => b.line([[0.1, 0.1], [width - 0.1, 0.1], [width - 0.1, height - 0.1], [0.1, height - 0.1], [0.1, 0]], PRINT, 0.25));
 }

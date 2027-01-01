@@ -12,8 +12,13 @@ test('a match with a controller, a phone and the keyboard, to the result and bac
     await expect(page.locator('.place.person')).toHaveCount(3);
     await expect(page.getByText('Cem')).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
-    // A tap is no start, and nobody leaves with one
-    await lobby.press('Ben', 'rt');
+    // A tap is no start, and nobody leaves with one: it brings the next tail, and after the last one the first
+    const tail = (): Promise<string> => frame.evaluate((of) => (window as unknown as Inside).sidera.seats.of(of)!.tail, id('Ben'));
+    const first = await tail(), seen = new Set([first]);
+    // A tap of 100 ms can get lost between two late pictures, so it is not counted how many it takes
+    for (let i = 0; i < 24 && !(seen.size > 1 && (await tail()) === first); i++) { await lobby.press('Ben', 'rt'); seen.add(await tail()); }
+    expect(await tail()).toBe(first);
+    expect(seen.size).toBeGreaterThan(5);
     await expect(page.locator('.place.person')).toHaveCount(3);
     await expect(page.getByText(/^Runde 1/)).toHaveCount(0);
     await lobby.press('Cem', 'rt', 900);
@@ -39,8 +44,8 @@ test('a match with a controller, a phone and the keyboard, to the result and bac
     await expect.poll(() => lobby.results.length).toBe(1);
     await expect(page.getByText(/hat gewonnen!/)).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
-    // Going back opens the menu, and from there it is one more press into the lobby
-    await lobby.press('Ben', 'x');
+    // Going back opens the menu, and from there it is one more press into the lobby. Held for a moment: a short tap can get lost between two late pictures of the celebration.
+    await lobby.press('Ben', 'x', 400);
     await expect(page.getByText('Andere Spiele')).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
     lobby.check();

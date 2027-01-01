@@ -2,11 +2,13 @@
 import type { Person } from 'couchgames-sdk';
 import type { Label } from './input.ts';
 import { MOST_PLAYERS, type Grade } from './sim/index.ts';
+import { TAIL_NAMES, type Tail } from './view/figure.ts';
 import { COLORS } from './view/look.ts';
 
-export interface Sitting { place: number; source: string; label: Label; /** From a lobby */ person: string | null }
+export interface Sitting { place: number; source: string; label: Label; /** From a lobby */ person: string | null; tail: Tail; /** Who has come later has more */ since: number }
 
 export class Seats {
+  private come = 0;
   readonly all: (Sitting | null)[] = Array.from({ length: MOST_PLAYERS }, () => null);
   get people(): Sitting[] { return this.all.filter((s) => s !== null); }
   of(source: string): Sitting | undefined { return this.people.find((s) => s.source === source); }
@@ -14,7 +16,7 @@ export class Seats {
   /** At this place, or the first one that is free. false: there is none. */
   join(source: string, label: Label, place = this.all.indexOf(null), person: string | null = null): boolean {
     if (this.of(source) || place < 0 || this.all[place]) return false;
-    this.all[place] = { place, source, label, person };
+    this.all[place] = { place, source, label, person, tail: TAIL_NAMES[0]!, since: ++this.come };
     return true;
   }
   leave(place: number): void { this.all[place] = null; }

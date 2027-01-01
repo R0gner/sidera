@@ -86,7 +86,7 @@ export const MAPS: readonly MapPlan[] = [
     id: 'belt',
     planets: [{ x: 45, y: 45, size: 3, field: 21 }, { x: 80, y: 30, size: 1.5, field: 13 }, { x: 80, y: 60, size: 1.5, field: 13 }, { x: 115, y: 45, size: 3, field: 21 }],
     rings: 1,
-    belt: 10,
+    belt: 5,
   },
   // A tiny planet with a large field next to a giant with a small one
   {

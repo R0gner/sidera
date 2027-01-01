@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 import { canPlay, canPlayPad, Feel, meaning } from '../../src/input.ts';
 import { checked } from '../../src/options.ts';
 import { colorsOf, Seats } from '../../src/seats.ts';
+import { checkedTails, nextTail, whoIs } from '../../src/tails.ts';
+import { TAIL_NAMES } from '../../src/view/figure.ts';
 import { COLORS } from '../../src/view/look.ts';
 
 const key = { kind: 'key', code: 'KeyA', text: 'a' } as const, SWITCH = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
@@ -66,4 +68,24 @@ test('triggers and sticks that rest somewhere else than at 0 never count, and ev
   expect(feel.read(pad(0.5, 0, 1, 0)).way).toBe('right');
   // One that appears in the middle of a press and is let go is as any other afterwards
   const late = new Feel(); late.read(pad(0.7, 0)); late.read(pad(0, 0)); expect([...late.read(pad(0.7, 0)).on]).toEqual([1]);
+});
+
+test('tails: one after the other, and after the last one none', () => {
+  const seen = [TAIL_NAMES[0]!];
+  for (let next = nextTail(seen[0]!); next; next = nextTail(next)) seen.push(next);
+  expect(seen).toEqual(TAIL_NAMES);
+  expect(seen).toHaveLength(8);
+});
+test('a tail is kept for a key, a person, and a controller with all its buttons', () => {
+  const button = (source: string, id: string) => ({ source, label: { kind: 'button', button: 0, id, pad: 1, unsure: false } }) as const;
+  expect(whoIs({ source: 'key:KeyA', label: key })).toBe('key:KeyA');
+  expect(whoIs(button('pad:0:7', XBOX))).toBe(whoIs(button('pad:0:1', XBOX)));
+  expect(whoIs(button('pad:0:7', XBOX))).not.toBe(whoIs(button('pad:1:7', XBOX)));
+  expect(whoIs(button('pad:0:7', XBOX))).not.toBe(whoIs(button('pad:0:7', SWITCH)));
+  expect(whoIs(button('person:ada', XBOX))).toBe('person:ada');
+});
+test('of the tails in the store only those come that there are, and not more and more of them', () => {
+  expect(checkedTails(null)).toEqual([]);
+  expect(checkedTails([['a', 'light'], ['b', 'toString'], 'c', [1, 'light'], ['d']])).toEqual([['a', 'light']]);
+  expect(checkedTails(Array.from({ length: 500 }, (_, i) => [`k${i}`, 'fire']))).toHaveLength(60);
 });

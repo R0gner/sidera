@@ -60,7 +60,7 @@ if (!isMainThread) {
   const row = (rounds: readonly Round[]): Record<string, string | number> => {
     const s = rounds.map((r) => r.seconds), stars = rounds.reduce((a, r) => a + r.players, 0);
     return {
-      rounds: rounds.length, 'middle s': at(s, 0.5).toFixed(0), '10 to 90 %': `${at(s, 0.1).toFixed(0)}-${at(s, 0.9).toFixed(0)}`, '15 to 60 s': part(s.map((x) => x >= 15 && x <= 60)), longest: Math.max(...s).toFixed(0),
+      rounds: rounds.length, 'middle s': at(s, 0.5).toFixed(0), '10 to 90 %': `${at(s, 0.1).toFixed(0)}-${at(s, 0.9).toFixed(0)}`, '30 to 80 s': part(s.map((x) => x >= 30 && x <= 80)), longest: Math.max(...s).toFixed(0),
       'out in 5 s': `${((100 * rounds.reduce((a, r) => a + r.early, 0)) / stars).toFixed(1)} %`, 'in 8 s': `${((100 * rounds.reduce((a, r) => a + r.soon, 0)) / stars).toFixed(1)} %`, 'duel s': at(rounds.map((r) => r.duel), 0.5).toFixed(1), 'near misses each': (rounds.reduce((a, r) => a + r.near, 0) / stars).toFixed(1),
       draws: part(rounds.map((r) => r.draw)), 'rings a round': mean(rounds.map((r) => r.used)).toFixed(1), 'user wins, by chance %': ((uses) => `${Math.round((100 * rounds.reduce((a, r) => a + r.helped, 0)) / uses)}, ${Math.round((100 * rounds.reduce((a, r) => a + r.chance, 0)) / uses)}`)(Math.max(1, rounds.reduce((a, r) => a + r.used, 0))), 'winner had a ring': part(rounds.map((r) => r.ringed)), 'start of winner': mean(rounds.filter((r) => !r.draw).map((r) => r.middle)).toFixed(2), spheres: mean(rounds.map((r) => r.spheres)).toFixed(0), swallowed: rounds.reduce((a, r) => a + r.hole, 0),
     };
