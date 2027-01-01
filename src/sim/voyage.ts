@@ -33,7 +33,7 @@ const ringOf = (planet: Planet, hold: number, places: readonly number[], radius:
 });
 const ball = (id: number, x: number, y: number, vx = 0): Sphere => ({ id, owner: FOE, x, y, vx, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: true });
 /** Where its first row waits, rows one behind the other, so deep that no dash leads through, and how far apart */
-const STORM = { from: 1, rows: 5, apart: 4.6 } as const;
+const STORM = { from: 1, rows: 6, apart: 4.6 } as const;
 /** The id of the sphere that hunts */
 export const HUNTER = 1;
 /** Those of the streams, whoever hunts, and the storm */
@@ -44,8 +44,9 @@ function hostile(id: string, sky: Sky, tick: number, { woken, hunter }: Trip): S
   if (hunter) all.push(ball(HUNTER, hunter.x, hunter.y));
   if (storm) {
     // Everybody sees it before it comes
-    const isOn = woken !== NOBODY, front = STORM.from + (isOn ? (storm.speed * (tick - woken)) / RATE : 0), many = Math.ceil(sky.height / STORM.apart);
-    for (let row = 0; row < STORM.rows; row++) for (let i = 0; i <= many - (row % 2); i++) { const x = front - row * STORM.apart; if (x > -3 && x < sky.width + 3) all.push(ball(10_000 + row * 100 + i, x, ((i + (row % 2) / 2) * sky.height) / many, isOn ? storm.speed : 0)); }
+    const on = woken === NOBODY ? 0 : Math.max(0, (tick - woken) / RATE - storm.waits), grows = storm.speed / storm.quicker, speed = Math.min(on, grows) * storm.quicker;
+    const front = STORM.from + (speed * Math.min(on, grows)) / 2 + storm.speed * Math.max(0, on - grows), many = Math.ceil(sky.height / STORM.apart);
+    for (let row = 0; row < STORM.rows; row++) for (let i = 0; i <= many - (row % 2); i++) { const x = front - row * STORM.apart; if (x > -3 && x < sky.width + 3) all.push(ball(10_000 + row * 100 + i, x, ((i + (row % 2) / 2) * sky.height) / many, speed)); }
   }
   return all;
 }

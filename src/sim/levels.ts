@@ -24,8 +24,8 @@ export interface Level extends MapPlan {
   fragments?: readonly { x: number; y: number }[];
   /** A hostile sphere that follows whoever is nearest, so quick, once somebody has let go */
   hunter?: { x: number; y: number; speed: number };
-  /** It comes from the left, so quick, once somebody has let go */
-  storm?: { speed: number };
+  /** It comes from the left once somebody has let go: after so many seconds, slowly, so much quicker in every second, and at most so quick */
+  storm?: { waits: number; quicker: number; speed: number };
 }
 
 /** Groups of so many close together, and a gap after each. shift: how far all of them are on their way, as a part of a group. */
@@ -101,10 +101,10 @@ export const LEVELS: readonly Level[] = [
   },
   // Nobody can wait any more
   {
-    id: 'storm', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 20 }, storm: { speed: 9.5 },
+    id: 'storm', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 20 }, storm: { waits: 5, quicker: 7, speed: 23 },
     planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 52, y: 28, size: 2.5, field: 13 }, { x: 85, y: 62, size: 2.5, field: 13 }, { x: 118, y: 28, size: 2.5, field: 13 }, { x: 146, y: 62, size: 2.5, field: 12 }],
     walls: [...gate(35, 30, 22), ...gate(68, 60, 22), ...gate(101, 30, 22), ...gate(133, 60, 22)],
-    streams: [down(64, 14, rows(3, 4, 0.1)), up(97, 14, rows(3, 4, 0.1)), down(129, 14, rows(3, 4, 0.1))],
+    streams: [down(64, 14, rows(3, 3, 0.1)), up(97, 14, rows(3, 5, 0.1)), down(129, 14, rows(3, 5, 0.1))],
   },
 ];
 

@@ -122,8 +122,18 @@ test('whoever hunts waits until somebody lets go, and then comes nearer to whoev
   // It is not quicker than somebody who flies
   expect(speed).toBeLessThan(STAR.speed);
 });
+test('whoever lets go later still has time: for 4 seconds nobody is caught on the first circle, in every level and sky', () => {
+  for (const { id } of LEVELS) for (const shape of Object.values(SKIES)) {
+    const world = createVoyage(id, [0, 1, 2, 3, 4, 5, 6, 7], 1, skyOf(shape));
+    stepVoyage(world, [0], []);
+    // Only those who stay count, and nobody bumps into them
+    world.stars = world.stars.slice(1);
+    stepped(world, 4 * RATE);
+    expect(world.stars.filter((s) => s.out !== NOBODY), `${id} ${shape}`).toEqual([]);
+  }
+});
 test('the storm waits as well, then nobody can stay, and no dash leads through it', () => {
-  const world = createVoyage('storm', [0], 1), { speed } = laidIn('storm', world.sky).level.storm!, rows = world.spheres.filter((s) => s.id >= 10_000);
+  const world = createVoyage('storm', [0], 1), rows = world.spheres.filter((s) => s.id >= 10_000);
   expect(rows.length).toBeGreaterThan(10);
   stepped(world, 20 * RATE);
   expect(world.stars[0]!.out).toBe(NOBODY);
@@ -131,13 +141,16 @@ test('the storm waits as well, then nobody can stay, and no dash leads through i
   let steps = 0;
   for (; steps < 20 * RATE && !world.over; steps++) stepped(world);
   expect(world.over).toBe(true);
-  expect(steps / RATE).toBeLessThan((world.planets[0]!.x + 9) / speed + 1);
+  // Time to go, and not to stay
+  expect(steps / RATE).toBeGreaterThan(5); expect(steps / RATE).toBeLessThan(9);
   // In the middle of it, between any two: a dash is over before it is through
-  const again = createVoyage('storm', [0], 1);
-  again.trip!.woken = -6 * RATE;
-  stepped(again);
-  const front = Math.max(...again.spheres.filter((s) => s.id >= 10_000).map((s) => s.x));
-  for (let y = 20; y < 30; y++) { const one: World = structuredClone(again); sent(one, 0, { x: front + 4, y, dx: -1, dash: DASH.steps }); stepped(one, DASH.steps + 30); expect(one.over, `${y}`).toBe(true); }
+  for (const seconds of [7, 8.5, 10]) {
+    const again = createVoyage('storm', [0], 1);
+    again.trip!.woken = -seconds * RATE;
+    stepped(again);
+    const front = Math.max(...again.spheres.filter((s) => s.id >= 10_000).map((s) => s.x));
+    for (let y = 20; y < 30; y++) { const one: World = structuredClone(again); sent(one, 0, { x: front + 4, y, dx: -1, dash: DASH.steps }); stepped(one, DASH.steps + 30); expect(one.over, `${seconds} s, ${y}`).toBe(true); }
+  }
 });
 test('the way is known from planet to planet, for the music', () => {
   const world = createVoyage('walls', [0, 1], 1);

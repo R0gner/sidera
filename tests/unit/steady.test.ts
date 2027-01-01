@@ -43,7 +43,8 @@ const subject: Subject = {
           ...seen.planets.map((p, i) => ({ id: `planet ${i}`, kind: 'planet', at: [p.x, p.y], size: p.size * 2 })),
           ...seen.mouths.map((m) => ({ id: `mouth ${m.end}`, kind: 'mouth', at: [m.x, m.y] as const, size: 8.4 })),
           ...seen.rings.map((r) => ({ id: `ring ${r.id}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2, opacity: Math.min(r.drawn, r.opacity, 1 - r.used) })),
-          ...seen.spheres.map((s) => ({ id: `sphere ${s.id} ${s.trips ?? 0}`, kind: 'sphere', at: [s.x, s.y], size: 2.8, opacity: Math.min(1, (s.grown ?? 1) * 2), screen: inPicture(s.x, s.y) })),
+          // The rows of the storm come slowly through the edge
+          ...seen.spheres.map((s) => ({ id: `sphere ${s.id} ${s.trips ?? 0}`, kind: 'sphere', at: [s.x, s.y], size: 2.8, opacity: Math.min(1, (s.grown ?? 1) * 2), ...(s.id < 10_000 && { screen: inPicture(s.x, s.y) }) })),
           ...[...seen.leaving, ...seen.stars].filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place} ${s.trips ?? 0}`, kind: 'star', at: [s.x, s.y], size: 3.5, opacity: s.grown, screen: inPicture(s.x, s.y) })),
           ...seen.waves.map((w) => ({ id: `wave ${w.id}`, kind: 'wave', at: [w.x, w.y], size: Math.max(0.1, w.radius * 2), opacity: w.opacity })),
         ];
@@ -53,8 +54,8 @@ const subject: Subject = {
   },
   plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }], ['wormhole', { players: 8, map: 'wormhole' }], ['shortcut', { players: 8, map: 'shortcut', mode: 'billiards' }], ['neutron', { players: 8, map: 'neutron' }], ['eight', { players: 8, map: 'eight' }], ['eights', { players: 8, map: 'eights', mode: 'billiards' }], ['voyage', { players: 3, map: 'streams', mode: 'voyage' }], ['ferries', { players: 3, map: 'ferries', mode: 'voyage' }], ['beacon', { players: 3, map: 'beacon', mode: 'voyage' }], ['barrier', { players: 3, map: 'barrier', mode: 'voyage' }], ['hunter', { players: 3, map: 'hunter', mode: 'voyage' }], ['storm', { players: 3, map: 'storm', mode: 'voyage' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
   kinds: { wall: {}, planet: {}, mouth: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
-  // The storm is the most of all: five rows of it
-  counts: { spheres: 150 },
+  // The storm is the most of all: six rows of it
+  counts: { spheres: 170 },
   exceptions: [],
 };
 

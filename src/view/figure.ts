@@ -4,7 +4,7 @@
  */
 import { DASH, RATE } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
-import { COMET, FIRE, lighter } from './look.ts';
+import { burning, COMET, FIRE, lighter } from './look.ts';
 import type { SeenStar } from './scene.ts';
 import { sign } from './signs.ts';
 
@@ -141,11 +141,11 @@ export const TAILS = {
       ctx.stroke();
     });
   },
-  /** Real fire for everybody: balls of it that get smaller, each shade one area */
+  /** Fire in the colour of whoever it is, dark at its edge and nearly white inside: balls of it that get smaller, each shade one area */
   fire(b, way) {
-    const { ctx } = b, { light, time } = way;
-    for (const [shade, part, size, balls, opacity] of [[0, 1, 1.3, 11, 0.38], [1, 0.8, 1.05, 10, 0.36], [2, 0.56 + 0.16 * light, 0.75, 8, 0.4]] as const) b.faint(opacity + 0.03 * light, () => {
-      ctx.fillStyle = FIRE[shade]; ctx.beginPath();
+    const { ctx } = b, { color, light, time } = way;
+    for (const [shade, part, size, balls, opacity] of [[0, 1, 1.3, 11, 0.5], [1, 0.8, 1.05, 10, 0.5], [2, 0.56 + 0.16 * light, 0.75, 8, 0.5]] as const) b.faint(opacity + 0.03 * light, () => {
+      ctx.fillStyle = burning(color, FIRE[shade]); ctx.beginPath();
       for (let i = 0; i < balls; i++) {
         const u = 0.07 + (0.93 * i) / (balls - 1), r = size * within(1 - u) ** 0.75 * (1 + 0.14 * Math.sin(i * 2.3 + shade * 2)) + 0.1;
         const [x, y] = way.at(u * part, (0.08 + 0.5 * u) * wave(time, 1.875 + (i % 3) * 0.25, i * 2.1 + shade * 2 + way.place));
