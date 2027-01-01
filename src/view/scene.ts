@@ -2,12 +2,12 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
-import { atan2, cos, DASH, fieldAt, hypot, NOBODY, RATE, RING, sin, SPHERE, spinOf, STAR, wayOut, type Happening, type Match, type World } from '../sim/index.ts';
+import { atan2, DASH, fieldAt, hypot, NOBODY, RATE, RING, SPHERE, spinOf, STAR, SUPPLY, wayOut, type Happening, type Match, type World } from '../sim/index.ts';
 import { SIZES, TIMES } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** Places of those whom its field would hold, or holds */ near: number[] }
-/** fill: 1 is dangerous for everybody but its owner. Less: it is on the way there, or on the way to be free. */
-export interface SeenSphere { id: number; owner: number; x: number; y: number; grown: number; fill: number }
+/** fill: 1 is dangerous for everybody but its owner, anything less does nothing yet. coming: how far its announcement at the edge is, 1: it is there. */
+export interface SeenSphere { id: number; owner: number; x: number; y: number; coming: number; fill: number }
 export interface SeenStar {
   place: number; x: number; y: number; grown: number; turn: number; dash: boolean;
   /** Where it flies to if nothing is pressed, or if it lets go. null: it is out. */
@@ -17,38 +17,33 @@ export interface SeenStar {
   /** 1: the next dash is ready */
   ready: number;
   trail: { x: number; y: number }[];
-  /** A press that did nothing */
-  shake: number;
+  /** A press that did nothing was heard, 1 to 0 */
+  heard: number;
 }
 export interface SeenRing { x: number; y: number; open: number }
-export interface SeenWave { id: string; x: number; y: number; radius: number; owner: number; opacity: number }
-export interface Puff { id: number; x: number; y: number; dx: number; dy: number; age: number; size: number; place: number }
-export interface Picture { planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; puffs: Puff[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
+export interface SeenWave { id: number; x: number; y: number; radius: number; owner: number; opacity: number }
+export interface Picture { planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
 
 interface Spot { x: number; y: number }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export class Scene {
   private world: World | null = null;
-  private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: [] as number[] };
+  private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: new Map<number, number>() };
   private trails = new Map<number, Spot[]>();
   private young = new Map<number, number>();
-  private born = new Map<number, number>();
-  private shaken = new Map<number, number>();
-  private puffs: Puff[] = [];
-  private puffed = 0;
+  private heard = new Map<number, number>();
   private time = 0;
 
   /** Before every step: where everything was */
   before({ world }: Match): void {
     if (this.world !== world) {
       this.world = world;
-      this.trails.clear(); this.young.clear(); this.born.clear(); this.shaken.clear();
-      this.puffs = [];
+      this.trails.clear(); this.young.clear(); this.heard.clear();
     }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
-      spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: world.waves.map((w) => w.radius),
+      spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(world.waves.map((w) => [w.id, w.radius])),
     };
     for (const { id, x, y, out } of world.stars) {
       const trail = this.trails.get(id) ?? [];
@@ -62,29 +57,16 @@ export class Scene {
   happened(events: readonly Happening[], { world }: Match): void {
     for (const e of events) {
       switch (e.type) {
-        case 'refused': this.shaken.set(e.star, this.time); break;
-        case 'take': this.young.set(e.sphere, world.spheres.find((s) => s.id === e.sphere)?.young ?? SPHERE.young); break;
-        case 'more': this.born.set(e.sphere, this.time); break;
-        case 'out': this.burst(e.x, e.y, e.star, 18, 26); break;
-        case 'bounce': this.burst(e.x, e.y, e.star, 3, 9); break;
-        case 'bump': this.burst(e.x, e.y, e.star, 4, 14); this.burst(e.x, e.y, e.other, 4, 14); break;
+        case 'refused': this.heard.set(e.star, this.time); break;
+        case 'take': this.young.set(e.sphere, world.spheres.find((s) => s.id === e.sphere)?.young || SPHERE.young); break;
         default:
       }
-    }
-  }
-
-  private burst(x: number, y: number, place: number, many: number, speed: number): void {
-    for (let i = 0; i < many; i++) {
-      const angle = ((i + Math.random()) * Math.PI * 2) / many, quick = speed * (0.4 + Math.random() * 0.6);
-      this.puffs.push({ id: this.puffed++, x, y, dx: cos(angle) * quick, dy: sin(angle) * quick, age: 0, size: 0.5 + Math.random() * 0.6, place });
     }
   }
 
   /** part: how far it is from the last step but one to the last, 0 to 1. seconds: since the last picture. */
   picture({ world, phase }: Match, part: number, seconds: number): Picture {
     this.time += seconds;
-    this.puffs = this.puffs.filter((p) => (p.age += seconds) < TIMES.puff);
-    for (const p of this.puffs) { const slow = Math.exp(-3 * seconds); p.x += p.dx * seconds; p.y += p.dy * seconds; p.dx *= slow; p.dy *= slow; }
     const fresh = this.world === world, at = (old: Spot | undefined, now: Spot): Spot => (fresh && old ? { x: mix(old.x, now.x, part), y: mix(old.y, now.y, part) } : { x: now.x, y: now.y });
     const planets = world.planets.map((p, i): SeenPlanet => ({ ...at(this.old.planets[i], p), size: p.size, field: p.field, hole: p.pull > 0, near: [] }));
     const tick = fresh ? world.tick - 1 + part : world.tick;
@@ -92,7 +74,7 @@ export class Scene {
       const spot = at(this.old.stars[i], s), gone = s.out === NOBODY ? 0 : (tick - s.out) / RATE / TIMES.gone, trail = this.trails.get(s.id) ?? [];
       const seen: SeenStar = {
         ...spot, place: s.id, grown: Math.max(0, 1 - Math.max(0, gone)), turn: (tick / RATE) * 1.5, dash: s.dash > 0, aim: null, ghost: null,
-        ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat(spot), shake: Math.max(0, 1 - (this.time - (this.shaken.get(s.id) ?? -9)) / TIMES.shake),
+        ready: s.dash ? 0 : 1 - Math.max(0, s.rest - part) / DASH.rest, trail: trail.concat(spot), heard: Math.max(0, 1 - (this.time - (this.heard.get(s.id) ?? -9)) / TIMES.heard),
       };
       if (s.out !== NOBODY) return seen;
       const held = s.hold, field = held === NOBODY ? fieldAt(world.planets, s.x, s.y) : held;
@@ -109,14 +91,15 @@ export class Scene {
       }
       return seen;
     });
+    const left = new Set(world.stars.filter((s) => s.out !== NOBODY).map((s) => s.id));
     return {
-      planets, stars, puffs: this.puffs, ready: phase === 'ready', time: this.time,
+      planets, stars, ready: phase === 'ready', time: this.time,
       spheres: world.spheres.map((s): SeenSphere => ({
-        id: s.id, owner: s.owner, ...at(this.old.spheres.get(s.id), s), grown: Math.min(1, (this.time - (this.born.get(s.id) ?? -9)) / TIMES.grow),
-        fill: s.owner === NOBODY ? 0 : s.fade ? (0.8 * s.fade) / SPHERE.fade : 1 - s.young / (this.young.get(s.id) ?? SPHERE.young),
+        id: s.id, owner: s.owner, ...at(this.old.spheres.get(s.id), s), coming: s.coming ? 1 - Math.max(0, s.coming - part) / SUPPLY.warning : 1,
+        fill: s.owner === NOBODY ? 0 : left.has(s.owner) ? 0.5 : 1 - Math.max(0, s.young - part) / (this.young.get(s.id) ?? SPHERE.young),
       })),
       rings: world.rings.map((r) => ({ x: r.x, y: r.y, open: 1 - r.rest / RING.rest })),
-      waves: world.waves.map((w, i) => { const radius = fresh ? mix(this.old.waves[i] ?? w.radius, w.radius, part) : w.radius; return { id: `${w.ring}`, x: w.x, y: w.y, radius, owner: w.owner, opacity: Math.min(1, (RING.reach - radius) / 8) }; }),
+      waves: world.waves.map((w) => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (RING.reach - radius) / 8) : Math.max(0.25, 0.9 - radius / 120) }; }),
     };
   }
 }

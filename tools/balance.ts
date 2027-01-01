@@ -8,7 +8,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { createMatch, GRADES, hypot, MAPS, NOBODY, RATE, SPHERE, STAR, stepMatch, type Grade, type Length } from '../src/sim/index.ts';
 
 interface Job { players: number; seed: number; grade: Grade | 'mixed'; length: Length }
-interface Round { players: number; map: string; seconds: number; early: number; soon: number; duel: number; near: number; draw: boolean; /** Of the winner */ place: number; middle: number; ringed: boolean; hole: number; late: boolean; spheres: number }
+interface Round { players: number; map: string; seconds: number; early: number; soon: number; duel: number; near: number; draw: boolean; /** Of the winner */ place: number; middle: number; ringed: boolean; hole: number; spheres: number }
 interface Result { rounds: Round[]; players: number; seconds: number; wins: (Grade | null)[] }
 
 const NEAR = 1.4;
@@ -37,7 +37,7 @@ function play({ players, seed, grade, length }: Job): Result {
     const far = starts.map((s) => hypot(s.x - 80, s.y - 45)).sort((a, b) => a - b);
     rounds.push({
       players, map: world.map, seconds: world.tick / RATE, early: outs.filter((t) => t < 5 * RATE).length, soon: outs.filter((t) => t < 8 * RATE).length, duel: (world.tick - (outs.at(-2) ?? 0)) / RATE, near, draw: !winner,
-      place: winner?.id ?? NOBODY, middle: start ? far.indexOf(hypot(start.x - 80, start.y - 45)) / Math.max(1, players - 1) : 0.5, ringed: !!winner && ringed.has(winner.id), hole, late: world.haste > 1, spheres: world.spheres.length,
+      place: winner?.id ?? NOBODY, middle: start ? far.indexOf(hypot(start.x - 80, start.y - 45)) / Math.max(1, players - 1) : 0.5, ringed: !!winner && ringed.has(winner.id), hole, spheres: world.spheres.length,
     });
   }
   return { rounds, players, seconds: steps / RATE, wins: [seats.find((s) => s.place === match.winner)?.bot ?? null] };
@@ -62,7 +62,7 @@ if (!isMainThread) {
     return {
       rounds: rounds.length, 'middle s': at(s, 0.5).toFixed(0), '10 to 90 %': `${at(s, 0.1).toFixed(0)}-${at(s, 0.9).toFixed(0)}`, '15 to 60 s': part(s.map((x) => x >= 15 && x <= 60)), longest: Math.max(...s).toFixed(0),
       'out in 5 s': `${((100 * rounds.reduce((a, r) => a + r.early, 0)) / stars).toFixed(1)} %`, 'in 8 s': `${((100 * rounds.reduce((a, r) => a + r.soon, 0)) / stars).toFixed(1)} %`, 'duel s': at(rounds.map((r) => r.duel), 0.5).toFixed(1), 'near misses each': (rounds.reduce((a, r) => a + r.near, 0) / stars).toFixed(1),
-      draws: part(rounds.map((r) => r.draw)), 'winner had a ring': part(rounds.map((r) => r.ringed)), 'start of winner': mean(rounds.filter((r) => !r.draw).map((r) => r.middle)).toFixed(2), swallowed: rounds.reduce((a, r) => a + r.hole, 0),
+      draws: part(rounds.map((r) => r.draw)), 'winner had a ring': part(rounds.map((r) => r.ringed)), 'start of winner': mean(rounds.filter((r) => !r.draw).map((r) => r.middle)).toFixed(2), spheres: mean(rounds.map((r) => r.spheres)).toFixed(0), swallowed: rounds.reduce((a, r) => a + r.hole, 0),
     };
   };
   console.table(Object.fromEntries(counts.map((n) => [n, row(results.flatMap((r) => r.rounds).filter((r) => r.players === n))])));

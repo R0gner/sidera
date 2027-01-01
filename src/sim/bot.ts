@@ -16,7 +16,7 @@ const STRIDE = 4, BOTH = STAR.size + SPHERE.size;
 /** What one way is worth: much less than 0 if it ends badly, more for everything one gets on it */
 function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rng, bored: number): number {
   let { x, y, dx, dy, hold, radius, angle, spin, dash } = star, ring = false, value = 0;
-  const { planets, spheres } = world;
+  const { planets, spheres } = world, left = new Set(world.stars.filter((s) => s.out !== NOBODY).map((s) => s.id));
   if (presses) {
     const field = hold === NOBODY ? fieldAt(planets, x, y) : NOBODY;
     if (hold !== NOBODY) {
@@ -66,15 +66,15 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
     dash -= STRIDE;
     for (let i = 0; i < spheres.length; i++) {
       const s = spheres[i]!, wrong = off[i]!;
-      if (s.owner === star.id || s.fade || wrong !== wrong) continue;
+      if (s.owner === star.id || s.coming || left.has(s.owner) || wrong !== wrong) continue;
       let sx: number, sy: number;
       if (s.around !== NOBODY) {
-        const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * world.haste * time) / s.radius;
+        const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
         sx = p.x + p.vx * time + cos(a) * s.radius;
         sy = p.y + p.vy * time + sin(a) * s.radius;
       } else {
-        sx = s.x + s.vx * world.haste * time;
-        sy = s.y + s.vy * world.haste * time;
+        sx = s.x + s.vx * time;
+        sy = s.y + s.vy * time;
       }
       const ex = sx + wrong - x, ey = sy - wrong - y, far = ex * ex + ey * ey;
       if (far > 49) continue;

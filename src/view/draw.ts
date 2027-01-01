@@ -51,15 +51,15 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   for (const wave of picture.waves) { ctx.globalAlpha = wave.opacity; arc(wave.x, wave.y, wave.radius, 0, TURN, wave.owner === NOBODY ? INK.edge : looks(wave.owner).color, 0.9); ctx.globalAlpha = 1; }
   for (const star of picture.stars) ahead(star);
   for (const sphere of picture.spheres) {
-    const size = SPHERE.size * sphere.grown, color = sphere.owner === NOBODY ? INK.ink : looks(sphere.owner).color;
+    const size = SPHERE.size, color = sphere.owner === NOBODY ? INK.ink : looks(sphere.owner).color;
+    // Announced at the edge: a faint disc that closes in on the place
+    if (sphere.coming < 1) { ctx.globalAlpha = 0.35 * sphere.coming; disc(sphere.x, sphere.y, size * (4 - 3 * sphere.coming), INK.ink); ctx.globalAlpha = 1; continue; }
     disc(sphere.x, sphere.y, size, INK.dark);
     if (sphere.fill > 0) disc(sphere.x, sphere.y, size * sphere.fill, color);
     arc(sphere.x, sphere.y, size - SIZES.line / 2, 0, TURN, color, SIZES.line);
-    if (sphere.owner !== NOBODY) sign(sphere.owner, sphere.x, sphere.y, SIZES.sphereSign * sphere.grown, sphere.fill > 0.6 ? INK.dark : color);
+    if (sphere.owner !== NOBODY) sign(sphere.owner, sphere.x, sphere.y, SIZES.sphereSign, sphere.fill > 0.6 ? INK.dark : color);
   }
   for (const star of picture.stars) body(star);
-  for (const p of picture.puffs) { ctx.globalAlpha = 1 - p.age / TIMES.puff; disc(p.x, p.y, p.size, looks(p.place).color); }
-  ctx.globalAlpha = 1;
   if (picture.ready) for (const star of picture.stars) name(star);
   ctx.restore();
 
@@ -111,16 +111,18 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
     }
     ctx.globalAlpha = 1;
     if (!star.grown) return;
-    const wide = star.grown * (star.dash ? 1.15 : 1), x = star.x + Math.sin(star.shake * 18) * star.shake * 0.7, y = star.y;
+    const wide = 0.6 + 0.4 * star.grown, { x, y } = star;
+    ctx.globalAlpha = star.grown;
     ctx.beginPath();
     for (let i = 0; i < 10; i++) { const a = star.turn + (i * Math.PI) / 5, r = (i % 2 ? SIZES.inner : SIZES.star) * wide; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
     ctx.closePath();
     ctx.lineJoin = 'round';
     ctx.strokeStyle = star.dash ? INK.ink : INK.dark; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 0.7; ctx.fill(); ctx.stroke();
-    sign(star.place, x, y, SIZES.sign * star.grown, INK.dark);
+    sign(star.place, x, y, SIZES.sign * wide, INK.dark);
+    ctx.globalAlpha = 1;
     // The next dash: a ring around the star that closes
-    if (star.ready < 1 && star.aim) arc(x, y, 4.3, -TURN / 4, -TURN / 4 + TURN * star.ready, INK.ink, SIZES.line);
+    if (star.ready < 1 && star.aim) arc(x, y, 4.3, -TURN / 4, -TURN / 4 + TURN * star.ready, INK.ink, SIZES.line * (1 + star.heard));
   }
   function name(star: SeenStar): void {
     const look = looks(star.place), below = star.y < 16, pulse = (picture!.time / TIMES.pulse) % 2, wide = pulse < 1 ? pulse : 2 - pulse;

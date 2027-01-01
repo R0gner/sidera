@@ -30,15 +30,9 @@ export const SPHERE = {
   /** How near is enough, as a part of both sizes. To take one is easy, and what kills has to be seen to touch. */
   take: 1.1, kill: 0.85,
   /** Just taken, it does nothing to anybody for so long: whoever flies next to it sees it coming */
-  young: seconds(0.4),
-  /** At the beginning of a round nothing does anything to anybody for so long, however early it was taken */
-  peace: seconds(5),
-  /** Then they wake up one after another, the last one so much later */
-  waking: seconds(4),
-  /** From being out until the spheres one leaves are free. Until then they do nothing either, and only a ring can take them. */
-  fade: seconds(1.4),
-  /** How many there are at the beginning: so many, and so many more for each star */
-  base: 9, each: 1.8,
+  young: seconds(1),
+  /** In the first seconds of a round it takes longer: this part of what is left of them comes on top, so it gets shorter little by little */
+  first: seconds(6), longer: 0.6,
   /** The way of a belt along the edge, seen from it */
   belt: 6,
 } as const;
@@ -50,14 +44,25 @@ export const RING = {
   rest: seconds(8),
 } as const;
 
-/** A round that has not ended by then gets harder until it does */
-export const LATE = {
-  after: seconds(45),
-  /** Another free sphere every so often, up to so many in the sky */
-  every: seconds(1.5), most: 50,
-  /** So much quicker every second, compared with the beginning, and no more than that */
-  faster: 0.06, quickest: 3.5,
+/** Spheres at the beginning of a round, and a new one every so often from then on. So the sky fills up, and the round comes to an end by itself. */
+export const SUPPLY = {
+  base: 9, each: 0,
+  /** Seconds between two: so many with one star, and with more of them so much less */
+  every: 3, less: 0.2,
+  /** It is announced at the edge for so long */
+  warning: seconds(1.2),
+  /** It comes in this quick and slows down until it drifts like the others: so much of what is too quick is left after a second */
+  quick: 24, slows: 0.35,
+  /** No star is so near to the place where it comes in, and none so near to its way */
+  room: 24, way: 9,
+  /** Nobody gets that far. It only keeps the state small. */
+  most: 120,
 } as const;
+/** Steps between two new spheres, by how many stars have begun the round */
+export const paceOf = (stars: number): number => seconds(SUPPLY.every - SUPPLY.less * stars);
+
+/** The wave with which the spheres of whoever is out go over to somebody else, until it has reached them all */
+export const HEIR = { speed: 75 } as const;
 
 export const START = {
   /** From the edge */

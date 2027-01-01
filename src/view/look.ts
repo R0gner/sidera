@@ -19,5 +19,5 @@ export const SIZES = {
   trail: 20, name: 3.6,
 } as const;
 
-/** Seconds */
-export const TIMES = { gone: 0.3, grow: 0.5, puff: 0.6, pulse: 0.45, shake: 0.25 } as const;
+/** Seconds. Calm: everything fades and grows, nothing flashes or shakes. */
+export const TIMES = { gone: 0.9, pulse: 1.1, heard: 0.5 } as const;
