@@ -80,9 +80,10 @@ function hole(b: Brush, { x, y, size, field }: SeenPlanet, time: number): void {
   b.faint(0.3, () => {
     for (let arm = 0; arm < 12; arm++) b.line(Array.from({ length: 15 }, (_, i) => { const r = size + (field - 1 - size) * (1 - i / 14), a = (arm * TURN) / 12 + time * 0.08 + 1.5 * (i / 14) ** 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const; }), PRINT, 0.13);
   });
-  b.disc(x, y, size + 0.5, INK.hole);
-  b.ticks(x, y, size + 0.5, 30, () => 0.4, GOLD, 0.12, time * 0.08);
-  b.ring(x, y, size + 0.5, GOLD, 0.25); b.ring(x, y, size - 0.1, GOLD, 0.12);
+  // Large and black, with no more than a thin edge of gold: otherwise it looks like a planet
+  b.disc(x, y, size + 0.9, INK.hole);
+  b.ticks(x, y, size + 0.9, 36, () => 0.6, GOLD, 0.16, time * 0.08);
+  b.ring(x, y, size + 0.9, GOLD, 0.3); b.ring(x, y, size, GOLD, 0.16);
 }
 /** Whoever is out fades, and six sparks leave them slowly. A small fixed star of the chart stays where it was, until the next round. */
 function gone(b: Brush, star: SeenStar): void {
@@ -163,7 +164,7 @@ export function sky(b: Brush, picture: Picture, { width, height }: Frame): void 
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.stars) wake(b, star);
   for (const s of picture.spheres) {
-    const r = SPHERE.size + SIZES.more;
+    const r = SPHERE.size;
     b.disc(s.x, s.y, r + SIZES.line, DEEP);
     // What is white hurts nobody: a free one, and what is left of it in one that somebody has just taken
     if (s.fill < 1) b.disc(s.x, s.y, r, PRINT);

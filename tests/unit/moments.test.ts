@@ -94,7 +94,7 @@ test('a dash is counted, and once the next one is ready that is told', () => {
 test('the first picture of a round has nothing left of the one before', () => {
   const match = createMatch([0, 1].map((place) => ({ place, bot: 'hard' })), { length: 'long', map: 'hole' }, 3), scene = new Scene();
   let round = 1, changed = 0;
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 30_000 && changed < 3; i++) {
     scene.before(match); scene.happened(stepMatch(match, []), match);
     const seen = scene.picture(match, 0.5, 1 / RATE);
     if (match.round !== round) { round = match.round; changed++; expect([seen.rings, seen.waves]).toEqual([[], []]); }

@@ -62,7 +62,7 @@ export const MAPS: readonly MapPlan[] = [
   // A black hole in the middle: whoever holds on is drawn inwards and has to let go in time
   {
     id: 'hole',
-    planets: [{ x: 80, y: 45, size: 2.5, field: 37, pull: 5 }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
+    planets: [{ x: 80, y: 45, size: 5, field: 37, pull: 5 }, { x: 20, y: 20, size: 2, field: 13 }, { x: 140, y: 20, size: 2, field: 13 }, { x: 20, y: 70, size: 2, field: 13 }, { x: 140, y: 70, size: 2, field: 13 }],
     rings: 1,
   },
   // Two halves with a gate between them: two giants, whose bodies reach the edge and whose fields nearly meet
