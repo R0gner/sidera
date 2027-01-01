@@ -3,6 +3,7 @@
  * On a screen of another shape their places move apart or together (planIn), sizes and fields stay.
  * Fields stay inside of the sky, unless a map says `beyond`: there whoever circles turns round at the edge.
  */
+import { levelOf } from './levels.ts';
 import { cos, sin } from './math.ts';
 import { RATE, SKY, type Sky } from './numbers.ts';
 
@@ -124,7 +125,7 @@ export const MAPS: readonly MapPlan[] = [
   },
 ];
 
-export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
+export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? levelOf(id) ?? MAPS[0]!;
 let last: { id: string; width: number; height: number; planets: PlanetPlan[] } | null = null;
 /** The planets of a map in a sky of this shape: where they are is stretched, but fields stay inside of the sky */
 export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[] {

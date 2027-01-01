@@ -6,12 +6,15 @@ import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, type 
 import { between, createRng, random, side, type Rng } from './rng.ts';
 import { pauseOf, stepRings } from './rings.ts';
 import { placeStars } from './starts.ts';
+import { wallAt } from './voyage.ts';
 import { NOBODY, type Happening, type Planet, type Sphere, type Star, type World } from './types.ts';
 
 const TURN = Math.PI * 2;
 
 /** Where a planet is after so many steps */
 const put = (planet: Planet, plan: PlanetPlan, tick: number): void => { if (plan.path) Object.assign(planet, placeOf(plan, tick)); };
+
+export const moved = (planets: Planet[], plans: readonly PlanetPlan[], tick: number): void => planets.forEach((p, i) => put(p, plans[i]!, tick));
 
 const beltLength = (sky: Sky): number => 2 * (sky.width + sky.height - 4 * SPHERE.belt);
 /** The belt goes along a rectangle */
@@ -42,7 +45,7 @@ function drifting(rng: Rng, world: Pick<World, 'sky' | 'planets' | 'stars'>, id:
 export function createWorld(map: string, places: readonly number[], seed: number, sky: Sky = SKY, mode: Mode = 'normal'): World {
   const plan = planOf(map), plans = planIn(plan.id, sky), rng = createRng(seed);
   const planets = plans.map((p): Planet => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0 }));
-  planets.forEach((p, i) => put(p, plans[i]!, 0));
+  moved(planets, plans, 0);
   const world: World = {
     map: plan.id, mode, sky: { ...sky }, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
     rings: [], nextRing: pauseOf(rng, true), lastRing: null,
@@ -91,7 +94,7 @@ export function letGo(world: World, star: Star): void {
   star.hold = NOBODY;
 }
 
-function press(world: World, star: Star, events: Happening[]): void {
+export function press(world: World, star: Star, events: Happening[]): void {
   if (star.hold !== NOBODY) {
     letGo(world, star);
     events.push({ type: 'release', star: star.id });
@@ -113,7 +116,7 @@ function press(world: World, star: Star, events: Happening[]): void {
   events.push({ type: 'dash', star: star.id });
 }
 
-function goOut(world: World, star: Star, by: number, events: Happening[]): void {
+export function goOut(world: World, star: Star, by: number, events: Happening[]): void {
   if (star.out !== NOBODY) return;
   star.out = world.tick;
   events.push({ type: 'out', star: star.id, by, x: star.x, y: star.y });
@@ -144,14 +147,14 @@ function handOn(world: World, events: readonly Happening[]): void {
 const inSky = (sky: Sky, x: number, y: number, size: number): boolean => x >= size && y >= size && x <= sky.width - size && y <= sky.height - size;
 
 /** On a circle. At the edge of the sky, or where another planet is in the way, it goes round the other way. In billiards it bounces off and flies away, and has to press anew to hold on. */
-function circle(world: World, star: Star, events: Happening[]): void {
+export function circle(world: World, star: Star, events: Happening[]): void {
   const p = world.planets[star.hold]!, before = star.angle;
   star.radius -= p.pull / RATE;
   star.angle += (star.spin * STAR.speed) / RATE / star.radius;
   const free = (): boolean => {
     star.x = p.x + cos(star.angle) * star.radius;
     star.y = p.y + sin(star.angle) * star.radius;
-    return inSky(world.sky, star.x, star.y, STAR.size) && world.planets.every((q) => q === p || hypot(star.x - q.x, star.y - q.y) >= q.size + STAR.size);
+    return inSky(world.sky, star.x, star.y, STAR.size) && world.planets.every((q) => q === p || hypot(star.x - q.x, star.y - q.y) >= q.size + STAR.size) && !(world.mode === 'voyage' && wallAt(world, star.x, star.y));
   };
   if (!free() && world.mode === 'billiards') { letGo(world, star); collide(world, star, events, true); return; }
   if (!free()) {
@@ -172,7 +175,7 @@ function bounce(star: Star, nx: number, ny: number): boolean {
   return true;
 }
 
-function fly(world: World, star: Star, events: Happening[]): void {
+export function fly(world: World, star: Star, events: Happening[]): void {
   const way = (STAR.speed * (star.dash ? DASH.speed : 1)) / RATE;
   star.x += star.dx * way;
   star.y += star.dy * way;
@@ -191,6 +194,8 @@ function collide(world: World, star: Star, events: Happening[], sure = false): v
     star.y = p.y + ny * least;
     if (bounce(star, nx, ny) || sure) { hit = true; off = i; }
   }
+  const wall = world.mode === 'voyage' ? wallAt(world, star.x, star.y) : null;
+  if (wall) { star.x = wall.x; star.y = wall.y; hit = bounce(star, wall.nx, wall.ny) || hit; }
   if (star.x < size) { star.x = size; hit = bounce(star, 1, 0) || hit; }
   if (star.x > world.sky.width - size) { star.x = world.sky.width - size; hit = bounce(star, -1, 0) || hit; }
   if (star.y < size) { star.y = size; hit = bounce(star, 0, 1) || hit; }
@@ -199,7 +204,7 @@ function collide(world: World, star: Star, events: Happening[], sure = false): v
 }
 
 /** Two stars that meet swap what they have of their flight towards each other, and are pushed apart */
-function bump(world: World, a: Star, b: Star, events: Happening[]): void {
+export function bump(world: World, a: Star, b: Star, events: Happening[]): void {
   const x = b.x - a.x, y = b.y - a.y, far = hypot(x, y), least = 2 * STAR.size;
   if (far >= least) return;
   const nx = far ? x / far : 1, ny = far ? y / far : 0;
@@ -321,16 +326,17 @@ function touch(world: World, alive: readonly Star[], events: Happening[]): void 
   for (const [star, by] of out) goOut(world, star, by, events);
 }
 
+export function rested(star: Star): void { if (star.rest) star.rest--; if (star.dash && --star.dash === 0) star.rest = DASH.rest; }
+
 /** pressed: the places of everybody who has pressed their button since the last step */
 export function stepWorld(world: World, pressed: readonly number[], events: Happening[]): void {
   world.tick++;
   const plans = planIn(world.map, world.sky), alive = world.stars.filter((s) => s.out === NOBODY);
-  world.planets.forEach((p, i) => put(p, plans[i]!, world.tick));
+  moved(world.planets, plans, world.tick);
   for (const star of alive) if (pressed.includes(star.id)) press(world, star, events);
   for (const star of alive) {
     if (star.hold !== NOBODY) circle(world, star, events); else fly(world, star, events);
-    if (star.rest) star.rest--;
-    if (star.dash && --star.dash === 0) star.rest = DASH.rest;
+    rested(star);
   }
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) if (alive[i]!.out === NOBODY && alive[j]!.out === NOBODY) bump(world, alive[i]!, alive[j]!, events);
   for (const s of world.spheres) drift(world, s);

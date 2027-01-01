@@ -1,9 +1,11 @@
 /** Rounds one after another until somebody has enough points. */
 import { newMind, think } from './bot.ts';
 import { MAPS } from './maps.ts';
-import { GLORY, goalOf, GRADES, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade, type Mode } from './numbers.ts';
+import { LEVELS } from './levels.ts';
+import { GLORY, goalOf, GRADES, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, SKY, skyOf, VOYAGE, type Grade, type Versus } from './numbers.ts';
 import { createRng, seedOf, shuffled } from './rng.ts';
 import { NOBODY, type Happening, type Match, type Player, type Settings, type World } from './types.ts';
+import { createVoyage, stepVoyage } from './voyage.ts';
 import { createWorld, removeStar, stepWorld } from './world.ts';
 
 export interface Seat { place: number; bot: Grade | null }
@@ -18,6 +20,7 @@ export function createMatch(seats: readonly Seat[], settings: Settings, seed: nu
     settings, rng, shape, goal: goalOf(seats.length, settings.length), players: seats.map(playerOf), deck: [], round: 0, phase: 'ready', left: 0, past: 0,
     world: null as unknown as World, winner: NOBODY, minds: [],
   };
+  if (settings.mode === 'voyage') { arrive(match, Math.max(0, LEVELS.findIndex((l) => l.id === settings.map))); return match; }
   nextRound(match);
   match.left = PAUSE.first;
   return match;
@@ -39,7 +42,7 @@ export function checkedStanding(from: unknown): Standing | null {
   const players = (Array.isArray(s.players) ? s.players : []) as Partial<Record<'place' | 'bot' | 'points' | 'share', unknown>>[];
   const right = players.length > 1 && players.length <= MOST_PLAYERS && players.every((p, i) => typeof p === 'object' && p && isA(p.place, 0, MOST_PLAYERS - 1) && players.findIndex((q) => q.place === p.place) === i && (p.bot === null || Object.keys(GRADES).includes(p.bot as string)) && isA(p.points, 0, 1e5) && typeof p.share === 'number' && p.share >= 0 && p.share < 1e7);
   if (!right || !Object.keys(LENGTHS).includes(length as string) || (map !== null && !known(map)) || !isA(s.goal, 1, 1e4) || !isA(s.round, 1, 1e5) || !Array.isArray(s.deck)) return null;
-  const standing = { settings: { length, map, mode: MODES.includes(mode as Mode) ? mode : 'normal' } as Settings, goal: s.goal, round: s.round, map: String(s.map), deck: s.deck.filter((id, i, all): id is string => known(id) && all.indexOf(id) === i), players: players.map(({ place, bot, points, share }) => ({ place, bot, points, share })) as Standing['players'] };
+  const standing = { settings: { length, map, mode: MODES.includes(mode as Versus) ? mode : 'normal' } as Settings, goal: s.goal, round: s.round, map: String(s.map), deck: s.deck.filter((id, i, all): id is string => known(id) && all.indexOf(id) === i), players: players.map(({ place, bot, points, share }) => ({ place, bot, points, share })) as Standing['players'] };
   // Somebody has won already
   return leaderOf(standing) === NOBODY ? standing : null;
 }
@@ -63,6 +66,30 @@ function nextRound(match: Match): void {
   match.left = PAUSE.ready;
   match.past = 0;
   for (const p of match.players) p.won = 0;
+}
+
+/** A level, from its beginning. again: the same one once more, and that goes quickly. */
+function arrive(match: Match, level: number, again = false): void {
+  match.round = level + 1;
+  match.tries = again ? match.tries! + 1 : 1;
+  match.world = createVoyage(LEVELS[level]!.id, match.players.map((p) => p.place), 1, skyOf(match.shape));
+  match.phase = 'ready'; match.left = again ? VOYAGE.again : VOYAGE.ready; match.past = 0;
+}
+/** All out: the level begins again. Somebody at the goal: the next one, and after the last one it is celebrated. */
+function stepLevel(match: Match, pressed: readonly number[], events: Happening[]): void {
+  const { world } = match, level = match.round - 1;
+  stepVoyage(world, pressed, events);
+  if (match.phase === 'fly') {
+    if (!world.over) return;
+    match.phase = 'over'; match.left = world.reached === NOBODY ? VOYAGE.lost : VOYAGE.won;
+    events.push({ type: 'over' });
+    return;
+  }
+  match.past++;
+  if (--match.left > 0) return;
+  if (world.reached !== NOBODY && level === LEVELS.length - 1) { match.winner = world.reached!; match.phase = 'done'; match.past = 0; events.push({ type: 'done' }); return; }
+  arrive(match, world.reached === NOBODY ? level : level + 1, world.reached === NOBODY);
+  events.push({ type: 'ready' });
 }
 
 /** One for everybody whom one has outlived, and one more for the last one. Whoever went out in the same step is neither before nor after. */
@@ -97,6 +124,7 @@ export function stepMatch(match: Match, pressed: readonly number[]): Happening[]
       if (--match.left <= 0) { match.phase = 'fly'; events.push({ type: 'go' }); }
       return events;
     case 'fly': {
+      if (match.settings.mode === 'voyage') { stepLevel(match, pressed, events); return events; }
       const { world } = match, all = pressed.slice();
       for (const mind of match.minds) if (think(world, mind, match.players.find((p) => p.place === mind.place)!.bot!)) all.push(mind.place);
       stepWorld(world, all, events);
@@ -108,6 +136,7 @@ export function stepMatch(match: Match, pressed: readonly number[]): Happening[]
       return events;
     }
     case 'over': {
+      if (match.settings.mode === 'voyage') { stepLevel(match, pressed, events); return events; }
       stepWorld(match.world, pressed, events);
       match.past++;
       const most = Math.max(...match.players.map((p) => p.won));
