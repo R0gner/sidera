@@ -59,6 +59,17 @@ export const RING = {
   apart: 30, room: 20, way: 31,
 } as const;
 
+export const MOUTH = {
+  /** As large as it is seen, and how near to its middle one is through */
+  size: 4.2, reach: 2.9,
+  /** Whoever has just come out cannot be put out for so long, and a sphere that has does nothing */
+  safe: seconds(0.5),
+  /** From the edge of the sky, from fields, and so far is a start from it */
+  edge: 7, beside: 2, start: 14,
+} as const;
+/** On the way onto an eight: how quickly one gets nearer to its circle at most, and how evenly that slows down, so that one arrives without a kink. Lengths in a second, and how much less of it a second later. */
+export const EIGHT = { most: 8, slows: 4 } as const;
+
 /** Spheres at the beginning of a round, and a new one every so often from then on. So the sky fills up, and the round comes to an end by itself. */
 export const SUPPLY = {
   base: 5,

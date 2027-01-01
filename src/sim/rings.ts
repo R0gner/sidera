@@ -1,7 +1,7 @@
 /** Rings turn up by chance, where nobody has an advantage, are used once and are gone. */
 import { hypot } from './math.ts';
 import { placeOf, planIn, planOf } from './maps.ts';
-import { RATE, RING } from './numbers.ts';
+import { MOUTH, RATE, RING } from './numbers.ts';
 import { between, whole, type Rng } from './rng.ts';
 import { NOBODY, type Happening, type Ring, type Star, type World } from './types.ts';
 
@@ -11,6 +11,7 @@ export const pauseOf = (rng: Rng, first = false): number => { const [from, to] =
 /** No field is there, and no planet comes by for as long as the ring could stay */
 function isFree(world: World, x: number, y: number): boolean {
   if (world.planets.some((p) => hypot(p.x - x, p.y - y) < p.field + RING.beside)) return false;
+  if (world.mouths?.some((m) => hypot(m.x - x, m.y - y) < MOUTH.size + RING.size + RING.beside)) return false;
   const plans = planIn(world.map, world.sky);
   for (let tick = 0; tick <= RING.draw + RING.stay; tick += RATE / 2) for (const plan of plans) {
     if (!plan.path) continue;

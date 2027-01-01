@@ -50,7 +50,7 @@ function push(world: World, star: Star, s: Sphere): boolean | null {
 }
 
 /** Whether somebody flies into it instead of bouncing off */
-export const isDeadly = (s: Pick<Sphere, 'owner' | 'young'>, star: Pick<Star, 'id' | 'dash'>, isIn: (place: number) => boolean): boolean => s.owner !== NOBODY && s.owner !== star.id && !s.young && !star.dash && isIn(s.owner);
+export const isDeadly = (s: Pick<Sphere, 'owner' | 'young'>, star: Pick<Star, 'id' | 'dash' | 'safe'>, isIn: (place: number) => boolean): boolean => s.owner !== NOBODY && s.owner !== star.id && !s.young && !star.dash && !star.safe && isIn(s.owner);
 
 export function stepBalls(world: World, events: Happening[]): void {
   const { spheres } = world, alive = world.stars.filter((s) => s.out === NOBODY), isIn = (place: number): boolean => alive.some((s) => s.id === place);

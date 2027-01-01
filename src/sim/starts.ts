@@ -1,6 +1,6 @@
 /** Fair starts, drawn anew every round: far from each other, and a field ahead of everybody. */
 import { cos, hypot, sin } from './math.ts';
-import { MOST_PLAYERS, START, STAR, type Sky } from './numbers.ts';
+import { MOST_PLAYERS, MOUTH, START, STAR, type Sky } from './numbers.ts';
 import { between, shuffled, side, whole } from './rng.ts';
 import { NOBODY, type Planet, type Star, type World } from './types.ts';
 
@@ -26,16 +26,17 @@ function aim(x: number, y: number, goal: Planet, way: 1 | -1, now: readonly Plan
 
 const least = (spots: readonly Spot[], s: Spot): number => spots.reduce((m, q) => Math.min(m, hypot(q.x - s.x, q.y - s.y)), Infinity);
 
-export function placeStars(world: Pick<World, 'sky' | 'planets' | 'rng'>, places: readonly number[]): Star[] {
-  const { sky, planets, rng } = world, spots: Spot[] = [], SAMPLES = 260;
+export function placeStars(world: Pick<World, 'sky' | 'planets' | 'rng' | 'mouths'>, places: readonly number[]): Star[] {
+  const { sky, planets, rng, mouths = [] } = world, spots: Spot[] = [], SAMPLES = 260;
   for (let i = 0; i < SAMPLES; i++) {
     const x = between(rng, START.edge, sky.width - START.edge), y = between(rng, START.edge, sky.height - START.edge);
-    if (planets.some((p) => hypot(p.x - x, p.y - y) < p.size + STAR.size + 3)) continue;
+    if (planets.some((p) => hypot(p.x - x, p.y - y) < p.size + STAR.size + 3) || mouths.some((m) => hypot(m.x - x, m.y - y) < MOUTH.start)) continue;
     // The next planet that can be reached, a black hole only if there is no other
     const near = planets.slice().sort((a, b) => Number(a.pull > 0) - Number(b.pull > 0) || hypot(a.x - x, a.y - y) - a.field - hypot(b.x - x, b.y - y) + b.field), way = side(rng);
     for (const p of near) {
       const spot = aim(x, y, p, way, planets, sky) ?? aim(x, y, p, way === 1 ? -1 : 1, planets, sky);
-      if (spot) { spots.push(spot); break; }
+      // Nobody is taken somewhere else before they have pressed once
+      if (spot && !mouths.some((m) => { const along = Math.max(0, (m.x - x) * spot.dx + (m.y - y) * spot.dy); return hypot(x + spot.dx * along - m.x, y + spot.dy * along - m.y) < MOUTH.size; })) { spots.push(spot); break; }
     }
   }
   // Somewhere is always a place, even if a map leaves none that is good

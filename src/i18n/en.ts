@@ -18,6 +18,7 @@ export const en = {
   maps: {
     crown: 'Crown', twins: 'Twins', moons: 'Three moons', stones: 'Stepping stones', rings: 'Three rings', hole: 'Black hole', gate: 'The gate', wanderers: 'Wanderers', belt: 'The belt', unequal: 'Dwarf and giant',
     chain: 'The chain', carousel: 'Carousel', earth: 'Earth and moon',
+    wormhole: 'The wormhole', shortcut: 'The shortcut', neutron: 'The neutron star', lighthouses: 'Two lighthouses', eight: 'The eight', eights: 'Two eights',
   } as Record<string, string>,
   levels: { orbits: 'Orbits', streams: 'Streams', walls: 'Walls', ferries: 'Ferries', beacon: 'Beacon', pull: 'The pull', barrier: 'Barrier', fragments: 'Fragments', hunter: 'Hunter', storm: 'Storm' } as Record<string, string>,
   atLevel: (n: number, name: string) => `${n}: ${name}`, level: (n: number, name: string) => `Level ${n}: ${name}`, tries: (n: number) => `Try ${n}`, through: (tries: number) => (tries > 1 ? `Through at try ${tries}!` : 'Through at once!'), home: 'The voyage is done!',

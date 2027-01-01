@@ -5,7 +5,9 @@ import type { Rng } from './rng.ts';
 /** FOE: whose spheres those of a voyage are, hostile for everybody */
 export const NOBODY = -1, FOE = -2;
 
-export interface Planet { x: number; y: number; size: number; field: number; pull: number; /** Lengths in a second */ vx: number; vy: number }
+export interface Planet { x: number; y: number; size: number; field: number; pull: number; /** Lengths in a second */ vx: number; vy: number; /** One circles so many times as quick as elsewhere */ quick?: number; /** Half of an eight: the other planet of it, and how large the two circles are that touch in the middle */ eight?: { other: number; radius: number } }
+/** One end of a wormhole. The first one is green, the second one orange. */
+export interface Mouth { x: number; y: number }
 export interface Star {
   /** The place of its player, and the owner of its spheres */
   id: number;
@@ -18,6 +20,8 @@ export interface Star {
   dash: number; rest: number;
   /** The step in which it went out, or NOBODY */
   out: number;
+  /** Just out of a wormhole: steps in which nobody can put it out */
+  safe?: number;
 }
 export interface Sphere {
   id: number; owner: number;
@@ -44,6 +48,8 @@ export interface World {
   /** It stays like this for the whole round */
   sky: Sky;
   tick: number; rng: Rng;
+  /** Only where there is a wormhole, both ends of it */
+  mouths?: readonly Mouth[];
   planets: Planet[]; stars: Star[]; spheres: Sphere[]; rings: Ring[]; waves: Wave[];
   /** Steps until the next ring, they only count while there is room for one. Where the last one was. */
   nextRing: number; lastRing: { x: number; y: number } | null;
@@ -68,6 +74,11 @@ export type Happening =
   /** In a voyage: the beacon is lit, a barrier opens, a fragment is found. left: how many are still missing. */
   | { type: 'beacon' | 'open'; star: number; x: number; y: number }
   | { type: 'fragment'; star: number; x: number; y: number; left: number }
+  /** Through a wormhole, in at this end of it. x, y: where it went in, then where it came out. */
+  | { type: 'through'; star: number; mouth: number; x: number; y: number; toX: number; toY: number }
+  | { type: 'carried'; sphere: number; mouth: number; x: number; y: number; toX: number; toY: number }
+  /** Through the middle of an eight, now around this planet */
+  | { type: 'cross'; star: number; planet: number }
   | { type: 'bump'; star: number; other: number; x: number; y: number }
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
