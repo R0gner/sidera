@@ -97,3 +97,45 @@ test('the second wormhole of a level is told from the first without any colour',
     expect(Math.min(around[2]!, around[3]!), look).toBeGreaterThan(Math.max(around[0]!, around[1]!) + 15);
   }
 });
+
+/**
+ * In the dark it has to be a matter of the level what one cannot see, and never of the screen: what is hidden leaves no trace at all, and what
+ * is to be seen is as clear as anywhere. Small and blurred as from across a room, and without any colour.
+ */
+test('the dark hides what it hides completely, and everybody, the goal and all that is hostile stay clear', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  for (const key of LETTERS.slice(0, 3)) await page.keyboard.press(key);
+  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'shadows' }); game.start(); });
+  await until(page, 'fly');
+  for (const design of DESIGNS) {
+    const seen = await page.evaluate((chosen) => {
+      const game = (window as unknown as Inside).sidera, { world } = game.match!, wide = 480, high = 270, { left, top, scale } = game.layout.sky;
+      game.still = 1e9; game.frame = () => undefined; Object.assign(game.options, { design: chosen });
+      const small = (): Uint8ClampedArray => {
+        (game as unknown as { paint: (seconds: number, played: number) => void }).paint(0, 0);
+        const c = document.createElement('canvas'), on = c.getContext('2d')!;
+        c.width = wide; c.height = high; on.filter = 'blur(0.7px)'; on.imageSmoothingQuality = 'high'; on.drawImage(document.querySelector('canvas')!, 0, 0, wide, high);
+        return on.getImageData(0, 0, wide, high).data;
+      };
+      const light = (data: Uint8ClampedArray, i: number): number => 0.3 * data[i * 4]! + 0.59 * data[i * 4 + 1]! + 0.11 * data[i * 4 + 2]!;
+      /** How far apart the lightest and the darkest spot are around here */
+      const range = (data: Uint8ClampedArray, x: number, y: number, r: number): number => { const px = ((left + x * scale) / innerWidth) * wide, py = ((top + y * scale) / innerHeight) * high, d = (r * scale * wide) / innerWidth; let low = 255, most = 0; for (let j = Math.round(py - d); j <= py + d; j++) for (let i = Math.round(px - d); i <= px + d; i++) { const v = light(data, j * wide + i); low = Math.min(low, v); most = Math.max(most, v); } return most - low; };
+      const planet = world.planets.at(-1)!, at = { x: planet.x, y: planet.y }, { goal } = game.scene.picture(game.match!, 1, 0).voyage!;
+      const first = small(), foe = world.spheres.find((s) => hypot(s.x - world.stars[0]!.x, s.y - world.stars[0]!.y) > 60 && s.y > 15 && s.y < 75 && hypot(s.x - at.x, s.y - at.y) > 18)!;
+      function hypot(x: number, y: number): number { return Math.sqrt(x * x + y * y); }
+      // The same with that planet somewhere else: not one point may differ where it was
+      Object.assign(planet, { x: at.x - 30, y: at.y + 9 });
+      const second = small();
+      // And once somebody was there, it is to be seen that it has moved: otherwise this would prove nothing
+      world.trip!.seen = [0, world.planets.length - 1];
+      const moved = small(); Object.assign(planet, at);
+      const still = small(); world.trip!.seen = [0];
+      const apart = (a: Uint8ClampedArray, c: Uint8ClampedArray): number => { let most = 0; for (let i = 0; i < wide * high; i++) most = Math.max(most, Math.abs(light(a, i) - light(c, i))); return most; };
+      return { trace: apart(first, second), lit: apart(moved, still), hatch: range(first, at.x, at.y - 9, 2.5), foe: range(first, foe.x, foe.y, 1.6), comets: world.stars.map((s) => range(first, s.x, s.y, 1.6)), goal: range(first, goal.x, goal.y, 5) };
+    }, design);
+    const about = `${design} ${JSON.stringify(seen)}`;
+    expect(seen.trace, about).toBeLessThan(1); expect(seen.lit, about).toBeGreaterThan(30);
+    for (const clear of [seen.foe, seen.goal, ...seen.comets]) expect(clear, about).toBeGreaterThan(Math.max(45, 2.5 * seen.hatch));
+  }
+});

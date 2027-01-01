@@ -1,6 +1,6 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
-import { BALL, BALLS, beamsAt, createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, planOf, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { BALL, BALLS, DARK, flaresAt, lightOf, beamsAt, createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, planOf, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
@@ -367,6 +367,76 @@ test('the colossus: each ball breaks one shell and throws it back, a comet break
   }
   expect(left).toEqual([2, 1, 0]);
   expect(world.spheres.filter((s) => s.id >= BALL && s.id < BALL + 10)).toHaveLength(3);
+});
+
+test('a sun glows before it burns, and behind a wall or outside of its circle nobody is hit', () => {
+  const world = createVoyage('flare', [0, 1, 2], 1), { level, walls } = laidIn('flare', world.sky), f = level.flares![0]!, sun = world.planets[f.planet!]!, wall = walls[0]!;
+  let glowed = 0;
+  const hit = new Set<number>();
+  for (let i = 0; i < f.seconds * RATE; i++) {
+    // In the light, behind the wall below it, and just outside
+    sent(world, 0, { x: sun.x, y: sun.y - 12 }); sent(world, 1, { x: (wall.x0 + wall.x1) / 2, y: wall.y0 + 4 }); sent(world, 2, { x: sun.x - f.reach - 1.5, y: sun.y });
+    for (const e of stepped(world)) if (e.type === 'out') { hit.add(e.star); expect(glowed).toBeGreaterThanOrEqual(DARK.glows - 1); }
+    glowed = flaresAt(laidIn('flare', world.sky), world.planets, world.trip!, world.tick)[0]!.glows ? glowed + 1 : glowed;
+    if (hit.size) break;
+  }
+  expect([...hit]).toEqual([0]);
+});
+test('a dash does not last as long as a flare', () => { expect(DARK.burns).toBeGreaterThan(DASH.steps * 1.5); });
+test('the picture shows exactly where a flare burns', () => {
+  const world = createVoyage('flare', [0], 1), laid = laidIn('flare', world.sky), f = { ...flaresAt(laid, world.planets, world.trip!, 0)[0]! }, edge = lightOf(f, laid.walls, world.planets);
+  expect(edge.some(([x, y]) => hypot(x - f.x, y - f.y) < f.reach - 2)).toBe(true);
+  for (const [x, y] of edge) expect(hypot(x - f.x, y - f.y)).toBeLessThan(f.reach + 0.01);
+});
+test('a black hole throws the further the closer one was', () => {
+  const swift = [22, 9].map((radius) => { const world = createVoyage('slingshot', [0], 1), p = world.planets[1]!; sent(world, 0, { hold: 1, radius, angle: 0, x: p.x + radius, y: p.y }); stepVoyage(world, [0], []); return world.stars[0]!.swift ?? 0; });
+  expect(swift[0]).toBeLessThan(swift[1]! / 2);
+});
+test('the beacon lights up the sky for a while', () => {
+  const world = createVoyage('watch', [0], 1), { watch } = laidIn('watch', world.sky).level;
+  expect(world.trip!.bright).toBe(0);
+  sent(world, 0, { hold: watch!.planet, radius: 9, angle: 0 });
+  expect(stepped(world).filter((e) => e.type === 'open')).toHaveLength(1);
+  sent(world, 0, { hold: 0, radius: 9, angle: 0 });
+  stepped(world, watch!.stays * RATE - 2); expect(world.trip!.bright).toBeGreaterThan(0);
+  stepped(world, 3); expect(world.trip!.bright).toBe(0);
+});
+test('the sky waits until somebody has let go, closes in, gives some of it back with each mark, and opens after the last one', () => {
+  const world = createVoyage('collapse', [0, 1], 1), { level, needs, goal } = laidIn('collapse', world.sky), { marks, back } = level.collapse!;
+  stepped(world, 300); expect(world.trip!.edge).toBe(0);
+  world.trip!.woken = world.tick;
+  const around = (i: number): void => { const p = world.planets[marks[i]!]!; sent(world, 0, { hold: marks[i]!, radius: 7, angle: 0, x: p.x + 7, y: p.y, safe: 1e6 }); };
+  around(0);
+  stepped(world, 60); sent(world, 1, { x: 2, y: 45 });
+  const first = stepped(world); expect(first.filter((e) => e.type === 'out').map((e) => e.star)).toEqual([1]);
+  expect(world.trip!.edge).toBeGreaterThan(0);
+  for (let i = 0; i < needs; i++) {
+    around(i);
+    for (let k = 0; k < 200 && world.trip!.got.length <= i; k++) stepped(world);
+    expect(world.trip!.got).toHaveLength(i + 1);
+    const before = world.trip!.edge;
+    stepped(world, Math.ceil((back / DARK.opens) * RATE)); expect(world.trip!.edge).toBeLessThan(before);
+  }
+  stepped(world, 300); expect(world.trip!.edge).toBe(0);
+  sent(world, 0, { x: goal.x - 12, y: goal.y, out: NOBODY });
+  expect(stepped(world, 60).map((e) => e.type)).toContain('reach');
+});
+test('in the dark everybody, the goal and all that is hostile are always to be seen, and a planet once somebody was there', () => {
+  for (const { id, dark } of LEVELS) if (dark === true) {
+    const match = begin(3, id), scene = new Scene();
+    until(match, 'fly');
+    Object.assign(match.world.stars[1]!, { hold: NOBODY, x: 80, y: 45 });
+    const { voyage, spheres, stars } = scene.picture(match, 1, 0), { lights, opacity } = voyage!.dark!, isLit = (x: number, y: number, r: number): boolean => lights.some((l) => hypot(l.x - x, l.y - y) + r <= l.r + 0.01);
+    expect(opacity).toBe(1);
+    // What is hostile lies above the cover, so all of it has to be among the spheres
+    expect(spheres.filter((s) => s.owner === FOE).length, id).toBe(match.world.spheres.length);
+    for (const s of stars) expect(isLit(s.x, s.y, 12), id).toBe(true);
+    expect(isLit(voyage!.goal.x, voyage!.goal.y, VOYAGE.goal + 2), id).toBe(true);
+    const far = match.world.planets.at(-1)!, last = match.world.planets.length - 1;
+    expect(isLit(far.x, far.y, far.field), id).toBe(false);
+    match.world.trip!.seen = [0, last];
+    const now = scene.picture(match, 1, 0).voyage!.dark!.lights; expect(now.some((l) => hypot(l.x - far.x, l.y - far.y) < 1 && l.r > far.field), id).toBe(true);
+  }
 });
 
 test('nobody ever stands still: from the first step of a level everybody circles, and a press on the way there counts once they arrive', () => {

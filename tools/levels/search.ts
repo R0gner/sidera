@@ -47,7 +47,7 @@ export class Ways {
     const laid = laidIn(id, sky), { level, goal, walls, shut, fragments } = laid, by = level.barrier ?? level.door, lever = by && createVoyage(id, [0], 1, sky).planets[by.planet]!, closed = endsAt(laid, 0, false);
     this.goal = new Grid(sky, goal, [...walls, ...laid.grates], endsAt(laid, 0, true));
     this.switches = laid.switches.map((s) => ({ ...s, grid: new Grid(sky, s, shut) }));
-    const planets = createVoyage(id, [0], 1, sky).planets, all = level.clock ? level.clock.marks.map((i) => ({ x: planets[i]!.x, y: planets[i]!.y })) : fragments;
+    const planets = createVoyage(id, [0], 1, sky).planets, all = laid.marks.length ? laid.marks.map((i) => ({ x: planets[i]!.x, y: planets[i]!.y })) : fragments;
     this.fragments = all.map((f) => ({ ...f, grid: new Grid(sky, f, walls, closed) }));
     this.door = lever ? { shut: new Grid(sky, goal, shut, closed), lever: new Grid(sky, lever, shut, closed), x: lever.x, y: lever.y } : null;
   }
