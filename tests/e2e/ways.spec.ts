@@ -83,7 +83,7 @@ test('the harder mode is the first row, and says what it does', async ({ page })
   await expect(page.locator('.row.on')).toContainText('Mode');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.row.on .value')).toHaveText('Collision course');
-  await expect(page.getByText('Everything bounces')).toBeVisible();
+  await expect(page.getByText('It all bounces')).toBeVisible();
   await page.evaluate(() => (window as unknown as Inside).sidera.start());
   expect(await page.evaluate(() => (window as unknown as Inside).sidera.match!.world.mode)).toBe('billiards');
 });

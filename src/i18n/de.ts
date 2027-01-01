@@ -11,7 +11,7 @@ export const de: Texts = {
   none: 'keine', upTo: (n) => `bis ${n}`,
   grades: { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' },
   lengths: { short: 'Kurz', normal: 'Normal', long: 'Lang' },
-  modes: { normal: 'Normal', billiards: 'Kollisionskurs' }, about: { normal: 'Nichts prallt ab', billiards: 'Alles prallt ab' },
+  modes: { normal: 'Normal', billiards: 'Kollisionskurs' }, about: { normal: 'Freie Bahn', billiards: 'Alles prallt ab' },
   to: (length, points) => `${length}, bis ${points}`,
   mixed: 'Immer eine andere',
   maps: {
