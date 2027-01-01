@@ -68,7 +68,7 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 .how { list-style: none; display: flex; flex-direction: column; gap: .6em; }
 .how li { display: flex; align-items: center; gap: .6em; }
 .how .icon { color: var(--lit); }
-.hint { color: var(--quiet); min-height: 1.25em; text-align: center; display: flex; gap: 1.2em; justify-content: center; }
+.hint { color: var(--quiet); min-height: 1.5em; text-align: center; display: flex; gap: 1.2em; justify-content: center; }
 .hint span { display: flex; align-items: center; gap: .4em; }
 .hint:empty { display: none; }
 .hint .does { display: grid; }

@@ -36,6 +36,8 @@ export class Game {
   above: Above = null;
   match: Match | null = null;
   chosen = 0;
+  /** What could be chosen when the page was shown last */
+  private rows: readonly string[] = [];
   /** 0 to 1, how far the button that begins is held, and by whom */
   held = 0;
   holder: number | null = null;
@@ -134,8 +136,10 @@ export class Game {
   private show(): void {
     if (this.match) this.match.shape = shapeIn(innerWidth, innerHeight);
     this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home', this.match?.world.sky);
-    // Something may have gone, as the difficulty with the last computer player
-    this.chosen = Math.max(0, Math.min(this.chosen, this.items.length - 1));
+    // Rows come and go, as the difficulty with the last computer player: the choice stays with its own, or goes to the next one above that is still there
+    const rows = this.items.map((it) => it.id), own = this.rows.slice(0, this.chosen + 1).reverse().find((id) => rows.includes(id));
+    this.chosen = own === undefined ? Math.max(0, Math.min(this.chosen, rows.length - 1)) : rows.indexOf(own);
+    this.rows = rows;
     this.changed();
   }
   /** What stands at the edge of the sky, behind everything that moves */
@@ -145,7 +149,7 @@ export class Game {
     return { size: Math.max(20, Math.min(height * 0.03, width * 0.022)), menu: this.above ? null : { x: width - corner / 2, y: corner / 2 }, taps: taps.map(({ place }) => ({ ...at[place]!, place })) };
   }
   private open(page: Page, above: Above = null): void {
-    this.page = page; this.above = above; this.chosen = 0; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
+    this.page = page; this.above = above; this.chosen = 0; this.rows = []; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
     // The next SDK tells the lobby whether something would be lost by leaving
     (this.lobby as { playing?(on: boolean): void } | null)?.playing?.(page === 'match');
     this.show();
