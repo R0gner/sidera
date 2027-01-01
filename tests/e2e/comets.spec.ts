@@ -47,6 +47,8 @@ test.describe('on a phone', () => {
   test('with fingers one taps on ones own, and joins there as well', async ({ page }) => {
     await page.goto('/');
     await page.locator('.place').nth(0).tap();
+    // A page that has only just opened takes no click yet
+    await page.waitForTimeout(600);
     await page.getByRole('button', { name: 'Kometen' }).tap();
     await expect(page.getByText('Deinen Kometen antippen: anderes Zeichen')).toBeVisible();
     await expect(mates(page)).toHaveCount(2);
@@ -63,7 +65,7 @@ test.describe('on a phone', () => {
 });
 
 test('in the lobby', async ({ browser }) => {
-  const lobby = await openLobby(browser, { game: `http://localhost:${process.env['SIDERA_PORT']}/`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller' }] });
+  const lobby = await openLobby(browser, { game: `http://localhost:${process.env['SIDERA_PORT']}/`, shared: 'de', people: [{ name: 'Ada', input: 'keyboard' }, { name: 'Ben', input: 'controller', pad: 0 }] });
   try {
     const page = lobby.game(), frame = await lobby.frame(), of = (name: string): Promise<string> => frame.evaluate((id) => (window as unknown as Inside).sidera.seats.of(id)!.sign, `person:${lobby.idOf(name)}`);
     await lobby.page().waitForTimeout(700);

@@ -161,8 +161,8 @@ test('with one controller alone, also two people at it', async ({ page }) => {
   await expect(people(page).nth(1).locator('kbd')).toHaveText('RB 1');
   await pad(page, 2);
   await expect(people(page)).toHaveCount(1);
-  // Up from the first row is the last one, and above that the difficulty
-  await pad(page, 12); await pad(page, 12);
+  // Up from the first row is the last one, then the comets, and above them the difficulty
+  await pad(page, 12); await pad(page, 12); await pad(page, 12);
   await pad(page, 15);
   await expect(page.locator('.row.on .value')).toHaveText('Hard');
   await pad(page, 0, 900);
