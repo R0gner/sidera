@@ -84,6 +84,9 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
 .item.row.on { box-shadow: 0 1.5px 0 var(--lit); border-color: var(--lit); }
 .row.on .label { font-weight: 700; }
 .row .label { flex: 1 1 auto; text-align: left; }
+.note { display: block; font-size: max(.95em, 16px); font-weight: 500; line-height: 1.05; color: var(--quiet); }
+/* Where the difficulty stands while there are computer players */
+.room { min-height: calc(var(--tap) + 4px); }
 .row .value { flex: 0 0 auto; width: 7.6em; font-weight: 700; text-align: center; }
 .turn { flex: none; width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center; }
 
@@ -134,7 +137,7 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .left, .right { flex: none; width: 100%; max-width: 26em; gap: 4px; }
   .home h1 { text-align: center; font-size: 2em; }
   .how { gap: .15em; line-height: 1.15; }
-  .item { min-height: var(--tap); border-width: 1px; }
+  .item, .room { min-height: var(--tap); border-width: 1px; }
   .start, .prompt { min-height: var(--tap); font-size: 1.3em; }
   .start { outline-offset: -5px; }
   .turn { height: calc(var(--tap) - 2px); min-height: 44px; margin: -1px 0; }
@@ -158,7 +161,7 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .left { gap: 4px; }
   .right { gap: 4px; }
   .how { gap: .2em; line-height: 1.15; }
-  .item { min-height: var(--tap); border-width: 1px; }
+  .item, .room { min-height: var(--tap); border-width: 1px; }
   .turn { margin: -1px 0; }
   .standing { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(var(--rows), auto); grid-auto-flow: column; width: min(46em, 88vw); }
   .standing .goal { grid-column: 1 / -1; }

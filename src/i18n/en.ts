@@ -9,7 +9,7 @@ export const en = {
   none: 'none', upTo: (n: number) => `up to ${n}`,
   grades: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
-  modes: { normal: 'Normal', billiards: 'Billiards' },
+  modes: { normal: 'Normal', billiards: 'Collision course' }, about: { normal: 'Nothing bounces', billiards: 'Everything bounces' },
   to: (length: string, points: number) => `${length}, to ${points}`,
   mixed: 'Always another',
   maps: {
