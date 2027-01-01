@@ -9,6 +9,7 @@ import type { Picture, SeenSphere } from './scene.ts';
 import { SHIP } from './ship.ts';
 import type { SphereLook } from './spheres.ts';
 import type { SurfaceName } from './surfaces.ts';
+import type { Wall } from './wall.ts';
 
 /** Behind whoever has won the match. open: how far it has opened, later: how far it has stepped back for the table, both 0 to 1. far: as far as the window, which is so high. */
 export interface Festive { x: number; y: number; r: number; far: number; height: number; open: number; later: number; seconds: number }
@@ -20,6 +21,8 @@ export interface Look {
   /** Under everything else in the sky */
   fields(b: Brush, picture: Picture): void;
   margin(b: Brush, margin: Margin): void;
+  /** The line around the sky, painted around it with wall.ts: its inner side is where one bounces off */
+  wall(b: Brush, edge: Wall): void;
   sky(b: Brush, picture: Picture, frame: Frame, spheres: SphereLook): void;
   /** Light around a sphere, whichever look spheres have */
   halo?(b: Brush, s: SeenSphere): void;

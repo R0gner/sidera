@@ -4,7 +4,7 @@ import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import { isThere, keep, partOf, pixels, put, show, type World } from './globe.ts';
 import type { Festive, Look } from './looks.ts';
 import { soft, type SeenPlanet, type SeenRing, type SeenSphere } from './scene.ts';
-import { added, bodies, bodiesOf, clear, drawnIn, edge, half, horizon, lightAt, lit, margin, moving, pale, pane, patch, ROLL, seenAt, shine, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
+import { added, bodies, bodiesOf, clear, drawnIn, half, horizon, lightAt, lit, margin, moving, pale, pane, patch, ROLL, seenAt, shine, turnOf, unitOf, type Body, type Round, type Spot, type Ways } from './space.ts';
 import { ease, LANDS, REACH, within, type SurfaceName } from './surfaces.ts';
 
 const TINT = { sun: '#ffbe4a', planet: '#3f8cff', moon: '#aab4c8' } as const;
@@ -109,10 +109,10 @@ export const GLOW: Look = {
     }
   },
   margin, halo,
-  sky(b, picture, { width, height }, spheres) {
+  wall: ({ ctx }, edge) => edge.stroke(ctx, 'rgba(190,226,240,.6)', 0.2),
+  sky(b, picture, { width }, spheres) {
     const all = bodiesOf(picture);
     for (const it of all) { b.ring(it.p.x, it.p.y, it.p.field - 0.05, it.kind === 'hole' ? 'rgba(255,207,154,.4)' : clear(pale(TINT[it.kind]), 0.5), 0.1); lit(b, it, picture, 0.42); }
-    edge(b, width, height, 'rgba(190,226,240,.6)');
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
   },

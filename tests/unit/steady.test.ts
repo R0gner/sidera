@@ -3,6 +3,7 @@ import { check, textOf, type Happened, type Subject, type Thing } from 'couchgam
 import { expect, test } from 'vitest';
 import { createMatch, RATE, RING, SKY, stepMatch, type Happening, type Mode } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
+import { Wall } from '../../src/view/wall.ts';
 
 const inPicture = (x: number, y: number): readonly [number, number] => [x / SKY.width, y / SKY.height];
 /** What an event is about, as ids of things */
@@ -32,7 +33,10 @@ const subject: Subject = {
         const seen = scene.picture(match, behind, seconds), cut = match.round !== round, events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e) }));
         round = match.round;
         happened = [];
+        const edge = new Wall(match.world.sky, seen.walls);
         const things: Thing[] = [
+          // The line around the sky, at a place every ten
+          ...[0, 1, 2, 3].flatMap((side) => Array.from({ length: Math.floor(edge.lengthOf(side) / 10) }, (_, i): Thing => { const [x, y] = edge.along(side, i * 10 + 5, i * 10 + 5, 0)[0]!; return { id: `wall ${side} ${i}`, kind: 'wall', at: [x, y], size: 10 }; })),
           ...seen.planets.map((p, i) => ({ id: `planet ${i}`, kind: 'planet', at: [p.x, p.y], size: p.size * 2 })),
           ...seen.rings.map((r) => ({ id: `ring ${r.id}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2, opacity: Math.min(r.drawn, r.opacity, 1 - r.used) })),
           ...seen.spheres.map((s) => ({ id: `sphere ${s.id}`, kind: 'sphere', at: [s.x, s.y], size: 2.8, screen: inPicture(s.x, s.y) })),
@@ -44,7 +48,7 @@ const subject: Subject = {
     };
   },
   plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
-  kinds: { planet: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
+  kinds: { wall: {}, planet: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
   counts: { spheres: 120 },
   exceptions: [],
 };

@@ -6,6 +6,7 @@
 import { hypot } from './math.ts';
 import { BILLIARDS, DASH, SPHERE, STAR } from './numbers.ts';
 import { NOBODY, type Happening, type Sphere, type Star, type World } from './types.ts';
+import { letGo } from './world.ts';
 
 const isBound = (s: Sphere): boolean => s.around !== NOBODY || s.belt !== NOBODY;
 const keepIn = (o: { x: number; y: number }, { sky }: World, size: number): void => { o.x = Math.min(sky.width - size, Math.max(size, o.x)); o.y = Math.min(sky.height - size, Math.max(size, o.y)); };
@@ -25,7 +26,7 @@ function ball(world: World, a: Sphere, b: Sphere): void {
   move(b, apart / 2, meet ? ofA : ofB, ofB);
 }
 
-/** A comet and a sphere that does nothing to it. Returns whether the comet flies another way now. */
+/** A comet and a sphere that does nothing to it. Whoever holds on loses it by that, and flies off. Returns whether the comet flies another way now. */
 function push(world: World, star: Star, s: Sphere): boolean | null {
   const least = STAR.size + SPHERE.size, x = s.x - star.x, y = s.y - star.y;
   if (x * x + y * y >= least * least) return null;
@@ -39,10 +40,12 @@ function push(world: World, star: Star, s: Sphere): boolean | null {
     s.x += nx * apart; s.y += ny * apart;
     keepIn(s, world, SPHERE.size);
   }
-  if (isBound(s) && !p) { star.x -= nx * apart; star.y -= ny * apart; keepIn(star, world, STAR.size); }
+  if (p && into > 0) letGo(world, star);
+  if (isBound(s) && star.hold === NOBODY) { star.x -= nx * apart; star.y -= ny * apart; keepIn(star, world, STAR.size); }
   if (into <= 0) return false;
-  if (p) { star.spin = star.spin === 1 ? -1 : 1; return true; }
-  star.dx -= 2 * into * nx; star.dy -= 2 * into * ny;
+  // What it flew into, a planet that moves may have changed that
+  const against = Math.max(0, star.dx * nx + star.dy * ny);
+  star.dx -= 2 * against * nx; star.dy -= 2 * against * ny;
   return true;
 }
 
