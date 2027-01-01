@@ -3,7 +3,7 @@ import { glass } from '../../src/music/new/glass.ts';
 import { BAR, CHORDS, HOME, LADDER, patternOf, PULSE, SIXTEENTH, STEPS, TRIUMPH } from '../../src/music/new/piece.ts';
 import { FROM, HUSH, ofPiece, Score, WAIT, type Note } from '../../src/music/new/score.ts';
 import { wayOf } from '../../src/music/way.ts';
-import { createMatch, LEVELS, NOBODY, RATE, stepMatch, type Happening, type Match } from '../../src/sim/index.ts';
+import { createMatch, LEVELS, WORLD, NOBODY, RATE, stepMatch, type Happening, type Match } from '../../src/sim/index.ts';
 
 type Played = Note & { ended: number };
 interface Back { at: number; to: number; until: number }
@@ -173,15 +173,17 @@ test('chosen in the middle of a round, it comes in at once with the step that fi
   expect(late(60, [20, 39])).toMatchObject({ step: 1, alone: true });
 });
 test('in a voyage it grows with the way: from level to level, from planet to planet, and the same in every try', () => {
-  const at = (level: number, planet: number): { step: number; way: number; alone: boolean } => {
+  const at = (level: number, planet: number, got: number[] = []): { step: number; way: number; alone: boolean } => {
     const match = createMatch(SEATS(3), { length: 'normal', map: LEVELS[level]!.id, mode: 'voyage' }, 1), { score } = band();
-    match.phase = 'fly'; match.world.trip!.far = planet; match.world.stars[0]!.out = 1;
+    match.phase = 'fly'; match.world.trip!.far = planet; match.world.trip!.got = got; match.world.stars[0]!.out = 1;
     for (let t = 0; t < 30; t += 0.05) score.tick(t, match);
     return { step: score['step'], way: wayOf(match)!, alone: score['alone'] };
   };
-  const first = at(0, 0), middle = at(0, 4), last = at(LEVELS.length - 1, 0), end = at(LEVELS.length - 1, 4);
+  const first = at(0, 0), middle = at(0, 4), last = at(LEVELS.length - 1, 0), end = at(LEVELS.length - 1, 0, [0, 1, 2]), storm = at(9, 4), next = at(WORLD, 0);
   expect(first.step).toBeLessThan(middle.step); expect(first.step).toBeLessThan(last.step); expect(last.step).toBeLessThan(end.step);
   expect(end.step).toBe(STEPS.length - 1); expect(end.way).toBeLessThanOrEqual(1);
+  // Every world begins quietly again
+  expect(next.way).toBe(first.way); expect(storm.step).toBe(STEPS.length - 1);
   // Nobody is against anybody, so two who are left are nothing of their own
   expect([first, middle, last, end].some((x) => x.alone)).toBe(false);
   expect(wayOf(createMatch(SEATS(2), { length: 'normal', map: null }, 1))).toBeNull();
