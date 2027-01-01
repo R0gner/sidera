@@ -1,7 +1,7 @@
 /** Simple flat shapes, and nothing that knows what they mean. Lengths are parts of the sky, which is about 160 wide. */
 import type { Looks } from './draw.ts';
 import type { Tail } from './figure.ts';
-import { FONT, INK, SIZES, type Ink } from './look.ts';
+import { INK, letters, SIZES, type Ink } from './look.ts';
 import type { SeenStar } from './scene.ts';
 
 export const TURN = Math.PI * 2;
@@ -49,7 +49,7 @@ export class Brush {
   label(star: SeenStar, wide: number, color: string, edge: string): void {
     const { ctx } = this, text = this.name(star.place);
     this.ring(star.x, star.y, 3.5, this.color(star.place), 0.35);
-    ctx.font = `700 ${SIZES.name}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = `700 ${SIZES.name}px ${letters.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const half = ctx.measureText(text).width / 2 + 1, x = Math.min(wide - half, Math.max(half, star.x)), y = star.y + (star.y < 16 ? 7 : -7);
     ctx.strokeStyle = edge; ctx.lineWidth = 1.2; ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
   }

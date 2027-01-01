@@ -171,6 +171,7 @@ test('another music in the middle of a round: it is heard at once, without a gap
   await hold(page, 'a');
   await until(page, 'fly');
   await page.keyboard.press('Escape');
+  await expect(page.getByText('Pause')).toBeVisible();
   // Somewhere in the middle
   await page.evaluate(() => { const { world } = (window as unknown as Inside).sidera.match!; world.tick = 40 * 60; world.spheres.forEach((s, i) => { s.owner = i % 2; }); });
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -179,7 +180,10 @@ test('another music in the middle of a round: it is heard at once, without a gap
   await expect.poll(strength, { timeout: 30_000 }).toBeGreaterThan(0.005);
   await page.waitForTimeout(4000);
   const least = async (seconds: number): Promise<number> => { let all = 1; for (const end = Date.now() + seconds * 1000; Date.now() < end;) { all = Math.min(all, await strength()); await page.waitForTimeout(50); } return all; };
-  while (!(await row.getAttribute('class'))!.includes('on')) await page.keyboard.press('ArrowDown');
+  // Counted before, or a press too many follows while the page still shows the one before
+  const down = await page.evaluate(() => { const g = (window as unknown as Inside).sidera; return g.items.findIndex((it) => it.id === 'music') - g.chosen; });
+  for (let i = 0; i < down; i++) await page.keyboard.press('ArrowDown');
+  await expect(row).toHaveClass(/\bon\b/);
   await page.keyboard.press('ArrowRight');
   await expect(row.locator('.value')).toHaveText('New');
   await expect.poll(async () => (await sound()).music, { timeout: 20_000 }).toBe('new');

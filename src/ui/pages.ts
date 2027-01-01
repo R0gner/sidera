@@ -23,6 +23,8 @@ export class Pages {
   private readonly outs: HTMLButtonElement[];
   private readonly news: HTMLElement;
   private readonly corner: HTMLButtonElement;
+  /** How much smaller the line of whoever has won the match has to be to fit */
+  private fits = 1;
   /** Which page stands there. Only another one comes anew, otherwise what stands there changes. */
   private shown = '';
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
@@ -90,12 +92,12 @@ export class Pages {
     this.count(match);
     if (page !== 'done') return;
     const name = this.page.querySelector<HTMLElement>('.glory'), { name: y, size } = gloryAt(innerWidth, innerHeight, past / RATE);
-    if (name) Object.assign(name.style, { top: `${y}px`, fontSize: `${size}px`, opacity: Math.min(1, Math.max(0, past / RATE - 0.4) / 0.5).toFixed(2) });
+    if (name) Object.assign(name.style, { top: `${y}px`, fontSize: `${size * this.fits}px`, opacity: Math.min(1, Math.max(0, past / RATE - 0.4) / 0.5).toFixed(2) });
   }
 
   show(): void {
     const { game } = this, { layout, page, above, match } = game, body = document.body;
-    dress(game.options.design);
+    dress(game.options.design, game.options.face);
     body.className = [layout.sides ? 'sides' : 'ends', page, above ? 'above' : '', game.options.design].join(' ').trim();
     body.style.setProperty('--strip', `${layout.strip}px`);
     body.style.setProperty('--corner', `${layout.corner}px`);
@@ -148,12 +150,12 @@ export class Pages {
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
-      case 'done': return [make('h1.glory', {}, t.won(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
+      case 'done': return [make('h1.glory', {}, (t.won[game.said.match] ?? t.won[0]!)(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
       case 'match': {
         if (match!.phase === 'ready') return [this.title(match!)];
         if (match!.phase !== 'over') return [];
         const winner = match!.world.stars.find((s) => s.out < 0);
-        return [make('div.sheet.over', {}, make('h2', {}, winner ? t.wins(game.who(winner.id).name) : t.nobody), this.standing(match!))];
+        return [make('div.sheet.over', {}, make('h2', {}, winner ? (t.wins[game.said.round] ?? t.wins[0]!)(game.who(winner.id).name) : t.nobody), this.standing(match!))];
       }
     }
   }
@@ -169,7 +171,7 @@ export class Pages {
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
     const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into ? [] : [this.row(it, i)])), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])), ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : [])));
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into ? [] : [this.row(it, i)])), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : []))));
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */
@@ -188,6 +190,8 @@ export class Pages {
   private past(match: Match): number { return match.phase === 'over' ? this.game.past : Infinity; }
   /** Where everything is that flies and glides, once it stands in the page */
   private measure(): void {
+    const name = this.page.querySelector<HTMLElement>('.glory');
+    if (name) { name.style.fontSize = `${gloryAt(innerWidth, innerHeight, 0).size}px`; this.fits = Math.min(1, (name.clientWidth - 1) / name.scrollWidth); }
     for (const l of this.lines) {
       const bar = l.bar.parentElement!;
       portrait(l.comet, l.place, (i) => this.game.who(i), this.game.options.design);

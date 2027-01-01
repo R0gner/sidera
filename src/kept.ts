@@ -8,10 +8,11 @@ import type { Sitting } from './seats.ts';
 import { COLORS } from './view/look.ts';
 import { checkedStanding, MOST_PLAYERS, type Standing } from './sim/index.ts';
 import { TAIL_NAMES, type Tail } from './view/figure.ts';
+import { checkedSaid, type Said } from './said.ts';
 
 const KEY = 'sidera kept', MINUTE = 60_000;
 /** again: another match was chosen */
-export interface Kept { seats: Sitting[]; options: Options; /** Of the computer players */ chance: Tail[]; match: { standing: Standing; result: string } | null; again: boolean; full: boolean }
+export interface Kept { seats: Sitting[]; options: Options; /** Of the computer players */ chance: Tail[]; match: { standing: Standing; result: string } | null; again: boolean; full: boolean; /** Which words were the last ones for a round and for a match */ said: Said }
 
 type Loose = Record<string, unknown>;
 const loose = (v: unknown): Loose => (typeof v === 'object' && v && !Array.isArray(v) ? (v as Loose) : {});
@@ -56,7 +57,7 @@ export function checkedKept(from: unknown, now: number): Kept | null {
   const whole = standing && isText(m['result'], 80) && seats.length > 0 && standing.players.every((p) => p.bot !== null || seats.some((s) => s.place === p.place));
   return {
     seats, options: checkedOptions(k['options']), chance: COLORS.map((_, i) => (TAIL_NAMES.includes(chance[i] as Tail) ? (chance[i] as Tail) : TAIL_NAMES[i % TAIL_NAMES.length]!)),
-    match: whole ? { standing, result: m['result'] as string } : null, again: k['again'] === true, full: k['full'] === true,
+    match: whole ? { standing, result: m['result'] as string } : null, again: k['again'] === true, full: k['full'] === true, said: checkedSaid(k['said']),
   };
 }
 

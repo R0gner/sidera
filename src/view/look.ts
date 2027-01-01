@@ -31,8 +31,17 @@ export const INKS: Record<Design, Ink> = {
 /** Bodies of the spaceship as long as their surface is not there: towards the light, and away from it */
 export const PLAIN = { moon: ['#a3a09a', '#141414'], earth: ['#4b8fd0', '#050c1a'], jupiter: ['#d9b590', '#1c130c'], saturn: ['#e2c795', '#1d170d'], mars: ['#cf7546', '#1c0d07'], neptune: ['#6699dd', '#080f24'], sun: ['#ffc14a', '#f58a1e'] } as const;
 
-/** As in src/ui/style.css */
-export const FONT = 'Alegreya, serif', HEAD = 'Fell, Alegreya, serif';
+/** The typefaces to choose from, src/ui/fonts/README.md: for everything one reads, for titles, and how heavy those are */
+export const FACES = {
+  jost: { font: 'Jost, sans-serif', head: 'Jost, sans-serif', heavy: 600 },
+  baloo: { font: '"Baloo 2", sans-serif', head: '"Baloo 2", sans-serif', heavy: 700 },
+  oxanium: { font: 'Oxanium, sans-serif', head: 'Oxanium, sans-serif', heavy: 600 },
+  fell: { font: 'Alegreya, serif', head: 'Fell, Alegreya, serif', heavy: 400 },
+} as const;
+export type Face = keyof typeof FACES;
+export const FACE_IDS = Object.keys(FACES) as readonly Face[];
+/** What is painted has the letters of the pages: dress() in src/ui/dom.ts says which */
+export const letters: { font: string } = { font: FACES.jost.font };
 
 /** By place. Whoever cannot tell two of them apart has the tails. */
 export const COLORS: readonly string[] = ['#e5644a', '#7cc3ea', '#f5d256', '#35b39b', '#ef9a45', '#b497e0', '#f3b0c3', '#b5d65c'];

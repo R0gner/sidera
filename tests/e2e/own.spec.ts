@@ -30,10 +30,16 @@ test('a key joins, every tap brings another tail, and after the last one the pla
 test('the letters are its own, and there before the first page', async ({ page }) => {
   await page.goto('/');
   await page.locator('h1').waitFor();
-  const fonts = (): Promise<string[]> => page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`)), [usual, , title] = await fonts();
-  expect([usual, title]).toEqual(['Alegreya loaded', 'Fell loaded']);
+  const fonts = (): Promise<string[]> => page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`)), of = async (face: string) => (await fonts()).filter((f) => f.includes(face)), others = async () => (await fonts()).filter((f) => !f.includes('Jost') && !f.endsWith(' unloaded'));
+  expect((await of('Jost'))[0]).toBe('Jost loaded');
   // Those that only some names need come a little later, and not in the middle of a match
-  await expect.poll(fonts).toEqual(['Alegreya loaded', 'Alegreya loaded', 'Fell loaded']);
+  await expect.poll(() => of('Jost')).toEqual(['Jost loaded', 'Jost loaded']);
+  // Another typeface is only fetched for whoever is about to choose one
+  expect(await others()).toEqual([]);
+  // A page takes no click in its first moment
+  await page.waitForTimeout(600);
+  await page.evaluate(() => (window as unknown as Inside).sidera.click('lab'));
+  await expect.poll(async () => (await others()).length).toBe(7);
 });
 
 test('held counts in seconds, however slow the pictures are', async ({ page }) => {
@@ -112,7 +118,7 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   // Another length, with the arrows
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.row.on .value')).toHaveText(/^Short, to \d+$/);
+  await expect(page.locator('.row.on .value')).toHaveText(/^Short, \d+ points$/);
   await hold(page, 'd');
   await expect(page.getByText(/^Round 1/)).toBeVisible();
   await until(page, 'fly');
@@ -122,10 +128,10 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   await page.keyboard.press('p');
   await expect.poll(() => page.evaluate(() => { const s = (window as unknown as Inside).sidera.match!.world.stars.find((q) => q.id === 7)!; return s.hold >= 0 || s.dash > 0 || s.rest > 0 || s.out >= 0; })).toBe(true);
   await until(page, 'done');
-  await expect(page.getByText(/has won!/)).toBeVisible();
+  await expect(page.locator('.glory')).toContainText(/\w/);
   // Nobody presses the celebration away
   await hold(page, 'a');
-  await expect(page.getByText(/has won!/)).toBeVisible();
+  await expect(page.locator('.glory')).toBeVisible();
   await expect(page.getByText('Again', { exact: true })).toBeVisible();
   await hold(page, 'a');
   await expect(page.getByText(/^Round 1/)).toBeVisible();
@@ -212,8 +218,10 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
   for (const gap of [first.left, first.top, first.right, first.bottom]) expect(Math.abs(gap - first.room)).toBeLessThan(1);
   // In the middle of a round all of the sky is still there, with a margin
   await page.setViewportSize({ width: 1000, height: 700 });
-  await expect.poll(async () => (await look()).top).toBeGreaterThan(10);
+  // The window is smaller a moment before the page hears of it
+  await expect.poll(() => page.evaluate(() => { const { width, height } = (window as unknown as Inside).sidera.layout; return [width, height]; })).toEqual([1000, 700]);
   const other = await look();
+  expect(other.top).toBeGreaterThan(10);
   expect(other.sky).toEqual(first.sky);
   for (const gap of [other.left, other.top, other.right, other.bottom]) expect(gap).toBeGreaterThan(-1);
   await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.goal = 1e6; });
@@ -224,15 +232,15 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
 });
 
 /** Every page at its fullest, in both languages */
-for (const [design, locale] of [['chart', 'en-US'], ['chart', 'de-DE'], ['ship', 'de-DE'], ['poster', 'de-DE'], ['glow', 'de-DE']] as const) for (const [name, sizes, small] of [['phones', [[915, 412], [360, 560], [560, 360], [412, 915]], true], ['screens', [[1280, 720], [1920, 1080]], false]] as const) {
-  test(`nothing is cut off, covered or too small: ${name}, ${locale}, ${design}`, async ({ browser }) => {
+for (const [design, locale, face] of [['chart', 'en-US', 'jost'], ['chart', 'de-DE', 'fell'], ['ship', 'de-DE', 'oxanium'], ['poster', 'de-DE', 'jost'], ['glow', 'de-DE', 'baloo']] as const) for (const [name, sizes, small] of [['phones', [[915, 412], [360, 560], [560, 360], [412, 915]], true], ['screens', [[1280, 720], [1920, 1080]], false]] as const) {
+  test(`nothing is cut off, covered or too small: ${name}, ${locale}, ${design}, ${face}`, async ({ browser }) => {
     test.setTimeout(120_000);
     const context = await browser.newContext({ locale, hasTouch: small, isMobile: small, viewport: { width: sizes[0][0], height: sizes[0][1] } }), page = await context.newPage(), all: string[] = [];
     const look = async (what: string): Promise<void> => {
       for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); all.push(await wrong(page, `${what} ${width}`, small), ...(await tight(page)).map((t) => `${what}, little room: ${t}`)); }
       await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     };
-    await page.addInitScript((d) => localStorage.setItem('sidera', JSON.stringify({ form: 2, design: d })), design);
+    await page.addInitScript((o) => localStorage.setItem('sidera', JSON.stringify({ form: 2, ...o })), { design, face });
     await page.goto('/');
     await look('the empty first page');
     if (small) for (let i = 0; i < 8; i++) await page.locator('.place').nth(i).tap();
