@@ -21,6 +21,7 @@ export class Pages {
   private readonly page: HTMLElement;
   private readonly cards: HTMLButtonElement[];
   private readonly outs: HTMLButtonElement[];
+  private readonly news: HTMLElement;
   private readonly corner: HTMLButtonElement;
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
   private lines: { place: number; comet: HTMLCanvasElement; line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
@@ -31,8 +32,9 @@ export class Pages {
     this.cards = Array.from({ length: 8 }, () => make('button.place', { type: 'button' }));
     this.outs = this.cards.map((_, i) => make('button.leave', { type: 'button', onclick: () => game.leave(i) }, icon('close')));
     const slots = this.cards.map((card, i) => make('div.slot', {}, card, this.outs[i]!));
+    this.news = make('p.news', { role: 'status' });
     this.corner = make('button.corner', { type: 'button', ariaLabel: game.t.menu, onclick: () => { if (game.above) game.goOn(); else game.pause(); } }, icon('menu'));
-    places.append(make('div.strip.first', {}, ...slots.slice(0, 4)), make('div.strip.second', {}, ...slots.slice(4)), this.corner);
+    places.append(make('div.strip.first', {}, ...slots.slice(0, 4)), make('div.strip.second', {}, ...slots.slice(4)), this.corner, this.news);
     game.changed = () => this.show();
     addEventListener('pointerdown', (e) => {
       const at = e.target as Element | null;
@@ -92,6 +94,7 @@ export class Pages {
     body.style.setProperty('--strip', `${layout.strip}px`);
     body.style.setProperty('--corner', `${layout.corner}px`);
     this.places();
+    this.news.textContent = game.news ? game.t.newer : '';
     this.lines = [];
     this.page.replaceChildren(...this.content(match));
     this.measure();

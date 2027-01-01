@@ -1,12 +1,14 @@
 /** Rounds one after another until somebody has enough points. */
 import { newMind, think } from './bot.ts';
 import { MAPS } from './maps.ts';
-import { GLORY, goalOf, landing, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade } from './numbers.ts';
+import { GLORY, goalOf, GRADES, landing, LENGTHS, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade } from './numbers.ts';
 import { createRng, seedOf, shuffled } from './rng.ts';
 import { NOBODY, type Happening, type Match, type Player, type Settings, type World } from './types.ts';
 import { createWorld, removeStar, stepWorld } from './world.ts';
 
 export interface Seat { place: number; bot: Grade | null }
+/** What is left of a match between two rounds. round: the last one, map: where it was. */
+export interface Standing { settings: Settings; goal: number; round: number; map: string; deck: string[]; players: (Seat & { points: number; share: number })[] }
 
 const playerOf = ({ place, bot }: Seat): Player => ({ place, bot, points: 0, won: 0, share: 0 });
 
@@ -19,6 +21,27 @@ export function createMatch(seats: readonly Seat[], settings: Settings, seed: nu
   nextRound(match);
   match.left = PAUSE.first;
   return match;
+}
+
+export const standingOf = ({ settings, goal, round, world, deck, players }: Match): Standing => ({ settings: { ...settings }, goal, round, map: world.map, deck: deck.slice(), players: players.map(({ place, bot, points, share }) => ({ place, bot, points, share })) });
+/** Goes on with the next round */
+export function resumeMatch({ settings, goal, round, map, deck, players }: Standing, seed: number, shape: number): Match {
+  const match = createMatch(players, settings, seed, shape);
+  Object.assign(match, { goal, round, deck: deck.slice(), players: players.map((p): Player => ({ ...playerOf(p), points: p.points, share: p.share })) });
+  match.world.map = map;
+  nextRound(match);
+  return match;
+}
+/** Maybe from another version of the game. null: nothing that can go on here. */
+export function checkedStanding(from: unknown): Standing | null {
+  const isA = (v: unknown, least: number, most: number): v is number => Number.isInteger(v) && (v as number) >= least && (v as number) <= most, known = (id: unknown): boolean => MAPS.some((m) => m.id === id);
+  const s = (typeof from === 'object' && from ? from : {}) as Partial<Record<keyof Standing, unknown>>, { length, map = null } = (typeof s.settings === 'object' && s.settings ? s.settings : {}) as { length?: unknown; map?: unknown };
+  const players = (Array.isArray(s.players) ? s.players : []) as Partial<Record<'place' | 'bot' | 'points' | 'share', unknown>>[];
+  const right = players.length > 1 && players.length <= MOST_PLAYERS && players.every((p, i) => typeof p === 'object' && p && isA(p.place, 0, MOST_PLAYERS - 1) && players.findIndex((q) => q.place === p.place) === i && (p.bot === null || Object.keys(GRADES).includes(p.bot as string)) && isA(p.points, 0, 1e5) && typeof p.share === 'number' && p.share >= 0 && p.share < 1e7);
+  if (!right || !Object.keys(LENGTHS).includes(length as string) || (map !== null && !known(map)) || !isA(s.goal, 1, 1e4) || !isA(s.round, 1, 1e5) || !Array.isArray(s.deck)) return null;
+  const standing = { settings: { length, map } as Settings, goal: s.goal, round: s.round, map: String(s.map), deck: s.deck.filter((id, i, all): id is string => known(id) && all.indexOf(id) === i), players: players.map(({ place, bot, points, share }) => ({ place, bot, points, share })) as Standing['players'] };
+  // Somebody has won already
+  return leaderOf(standing) === NOBODY ? standing : null;
 }
 
 /** The next map: as from a deck that is shuffled again once all were there, and never the same twice in a row */
@@ -59,7 +82,7 @@ function count(match: Match): void {
 }
 
 /** Whoever has enough and more than all others, or NOBODY: then another round decides */
-export function leaderOf(match: Pick<Match, 'players' | 'goal'>): number {
+export function leaderOf(match: { players: readonly Pick<Player, 'place' | 'points'>[]; goal: number }): number {
   const most = Math.max(...match.players.map((p) => p.points)), first = match.players.filter((p) => p.points === most);
   return most >= match.goal && first.length === 1 ? first[0]!.place : NOBODY;
 }

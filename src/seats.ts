@@ -20,6 +20,22 @@ export class Seats {
     return true;
   }
   leave(place: number): void { this.all[place] = null; }
+  /** Who was there before the page was loaded anew */
+  again(seats: readonly Sitting[], lobby: boolean): void {
+    for (const s of seats) if ((s.person !== null) === lobby) { this.all[s.place] = { ...s }; this.come = Math.max(this.come, s.since); }
+  }
+  /** Browsers number controllers, and after the page was loaded anew the numbers may be other ones. names: what each is called now. */
+  sorted(names: ReadonlyMap<number, string>): void {
+    const pads = this.people.flatMap((s) => (s.label.kind === 'button' && !s.person ? [{ s, label: s.label }] : [])), lost = pads.filter(({ label }) => names.get(label.pad - 1) !== label.id);
+    const free = [...names].filter(([i]) => !pads.some(({ s, label }) => label.pad - 1 === i && names.get(i) === label.id && s)), moved = new Map<number, number>();
+    for (const { s, label } of lost) {
+      // Two people can share one controller, they stay together
+      const before = label.pad - 1, now = moved.get(before) ?? free.find(([i, id]) => id === label.id && ![...moved.values()].includes(i))?.[0];
+      if (now === undefined) continue;
+      moved.set(before, now);
+      s.source = `pad:${now}:${label.button}`; s.label = { ...label, pad: now + 1 };
+    }
+  }
 
   /** In a lobby the places are those of the group. Returns who is new and who has left. */
   group(people: readonly Person[]): { came: number[]; left: number[] } {

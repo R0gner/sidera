@@ -26,6 +26,16 @@ export class FullScreen {
   /** With the tap that begins a match on a phone */
   begin(): void { if (isPhone() && !this.left && !this.on && this.can) void this.fill(); }
 
+  /** It ended because the page was loaded anew. A browser only gives it back with a press: a key, a click or a finger, not with a controller. */
+  back(): void {
+    const again = (e: Event): void => {
+      if (e instanceof KeyboardEvent && (e.code === 'Escape' || e.code === 'F11')) { stop(); return; }
+      stop();
+      if (!this.on) void this.fill();
+    }, stop = (): void => { for (const on of ['keydown', 'pointerup'] as const) removeEventListener(on, again); };
+    for (const on of ['keydown', 'pointerup'] as const) addEventListener(on, again);
+  }
+
   private async fill(): Promise<void> {
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { return; }
     // Computers and tablets may refuse to turn

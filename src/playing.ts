@@ -1,5 +1,5 @@
 /**
- * Tells the server now and then that somebody is playing, so that no new version goes online meanwhile. Only a number that this page has
+ * Tells the server now and then that somebody is playing. No new version has to wait for that, but whoever looks after the machine can see it. Only a number that this page has
  * made up, and only while a match goes on and somebody has pressed something: a page that was forgotten does not count.
  */
 import type { Game } from './game.ts';

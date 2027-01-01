@@ -39,6 +39,7 @@ try {
   await page.goto(address);
   for (const file of ['manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png', 'couchgame.json', 'icon.svg', 'version.json']) check((await page.request.get(address + file)).ok(), `missing: ${file}`);
   await page.locator('h1').waitFor();
+  check((await page.locator('meta[name="build"]').getAttribute('content')) === build, 'the page does not know which version it is');
   await page.keyboard.press('a');
   check((await healthy())?.playing === 0, 'somebody counts as playing on the first page');
   await page.keyboard.down('a');

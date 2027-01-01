@@ -44,7 +44,10 @@ test('a key joins, every tap brings another tail, and after the last one the pla
 test('the letters are its own, and there before the first page', async ({ page }) => {
   await page.goto('/');
   await page.locator('h1').waitFor();
-  expect(await page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`))).toEqual(['Alegreya loaded', 'Alegreya unloaded', 'Fell loaded']);
+  const fonts = (): Promise<string[]> => page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`)), [usual, , title] = await fonts();
+  expect([usual, title]).toEqual(['Alegreya loaded', 'Fell loaded']);
+  // Those that only some names need come a little later, and not in the middle of a match
+  await expect.poll(fonts).toEqual(['Alegreya loaded', 'Alegreya loaded', 'Fell loaded']);
 });
 
 test('held counts in seconds, however slow the pictures are', async ({ page }) => {

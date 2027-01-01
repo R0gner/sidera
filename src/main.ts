@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { textsOf } from './i18n/index.ts';
 import { sayPlaying } from './playing.ts';
 import { Sound } from './sound.ts';
+import { Update } from './update.ts';
 import { Pages } from './ui/pages.ts';
 import { FONT, HEAD, INK } from './view/look.ts';
 
@@ -14,9 +15,11 @@ async function begin(): Promise<void> {
   for (const [name, color] of Object.entries(INK)) document.documentElement.style.setProperty(`--${name}`, color);
 
   await letters;
-  const game = new Game(document.querySelector('canvas')!, t, new Sound(), lobby), pages = new Pages(game, document.getElementById('places')!, document.getElementById('page')!);
+  const game = new Game(document.querySelector('canvas')!, t, new Sound(), lobby, new Update()), pages = new Pages(game, document.getElementById('places')!, document.getElementById('page')!);
   addEventListener('resize', () => game.resized());
   pages.show();
+  // Letters that only some names need: nothing is fetched later, a match goes on without a line
+  void document.fonts.load(`700 16px ${FONT}`, '\u0100').catch(() => undefined);
 
   let last = performance.now();
   const frame = (now: number): void => {

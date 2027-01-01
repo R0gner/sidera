@@ -48,6 +48,12 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 /* Otherwise what just fits into one line would touch the edge */
 @media (min-width: 900px) { .ends.home .place { padding: 0 6px; } }
 
+/* For some seconds after a new version has come */
+.news { position: fixed; z-index: 2; right: 14px; bottom: 14px; color: var(--quiet); pointer-events: none; }
+.news:empty { display: none; }
+.ends.home .news { bottom: calc(var(--strip) + 8px); }
+.sides.home .news { right: calc(var(--strip) + 8px); }
+
 /* What is in the middle */
 #page { position: fixed; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 #page > * { pointer-events: auto; }
