@@ -6,6 +6,8 @@ Everybody is a small star that never stops. Inside the field of a planet the but
 
 **Collision course** is the harder mode, in the first row of the first page: everything bounces off everything. Spheres knock each other away, and whoever flies into one that is free or their own bounces off it and sends it flying. Those of others still put you out.
 
+**The voyage** is for everybody together, also for one alone: choose Together on the first page. From one side of the sky to the goal on the other, level by level. All spheres are hostile there, and one at the goal is enough. If all are out the level begins again at once.
+
 ```
 npm install
 npm run dev            # http://localhost:5207
@@ -15,6 +17,7 @@ npm run test:browser   # in Chrome
 npm run server         # as it is online, http://localhost:8091
 npm run firefox        # the finished game in the real Firefox, needs geckodriver
 npm run music          # plays rounds into test-results/music and measures how loud they are, needs ffmpeg
+npm run levels         # proves that every level of the voyage can be done alone in every sky, and says how hard it is
 npm run balance        # computer players say how long rounds take and whether the maps are fair
 ```
 

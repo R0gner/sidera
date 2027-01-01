@@ -19,7 +19,7 @@ async function still(page: Page, what: string): Promise<void> {
   });
   const rows = await page.locator('.item').count();
   // Right leads away from a row that is a way to another page, and with another typeface every width is another
-  const into = () => page.locator('.item.on.into, .item.on:has-text("Typeface")').count();
+  const into = () => page.locator('.item.on.into, .item.on.switch, .item.on:has-text("Typeface")').count();
   for (const way of ['ArrowDown', 'ArrowUp']) for (let i = 0; i < rows; i++) {
     await page.keyboard.press(way);
     await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));

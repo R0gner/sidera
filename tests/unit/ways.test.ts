@@ -17,3 +17,10 @@ test('up and down alone lead everywhere, also to what stands beside a column', (
   for (const way of ['up', 'down'] as const) { const been = [0]; for (let i = 1; i < page.length; i++) been.push(toward(page, been.at(-1)!, way)); expect(new Set(been).size).toBe(page.length); expect(toward(page, been.at(-1)!, way)).toBe(0); }
 });
 test('nothing there yet', () => expect(toward([], 0, 'down')).toBe(0));
+test('one column that ends with two things side by side: down leads to both, up to the last, and left to the one beside it', () => {
+  const page = [{ x: 0, y: 0, width: 200, height: 40 }, { x: 0, y: 50, width: 200, height: 40 }, at(0, 100), at(110, 100)];
+  const down = [0]; for (let i = 0; i < 4; i++) down.push(toward(page, down.at(-1)!, 'down'));
+  expect(down).toEqual([0, 1, 2, 3, 0]);
+  expect(toward(page, 0, 'up')).toBe(3);
+  expect(toward(page, 3, 'left')).toBe(2);
+});

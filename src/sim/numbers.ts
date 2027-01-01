@@ -74,7 +74,17 @@ export const paceOf = (stars: number): number => seconds(SUPPLY.every - SUPPLY.l
 
 /** How one plays. billiards: everything bounces off everything, see billiards.ts. */
 export const MODES = ['normal', 'billiards'] as const;
-export type Mode = (typeof MODES)[number];
+/** Against each other. And voyage: together against a level, see voyage.ts. */
+export type Versus = (typeof MODES)[number];
+export type Mode = Versus | 'voyage';
+export const VOYAGE = {
+  /** Half as thick as a wall is */
+  wall: 0.8,
+  /** The goal is as large as this, and so near is enough */
+  goal: 5.5,
+  /** Until everybody can let go: in a new level, and when it is tried again. What one sees after nobody is left, and after the goal. */
+  ready: seconds(1.9), again: seconds(0.25), lost: seconds(0.7), won: seconds(3),
+} as const;
 export const BILLIARDS = {
   /** What a sphere gets of the flight of whoever pushes it, and how quick it is at most then. A dash pushes harder, because it is quicker. */
   push: 0.9, most: 60,

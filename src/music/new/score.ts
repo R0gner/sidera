@@ -147,7 +147,7 @@ export class Score {
   }
   /** How far the round is. It never goes back, whatever happens to the spheres. */
   private grow(): void {
-    const { match } = this, { world } = match!, owned = world.spheres.filter((s) => s.owner !== NOBODY).length, all = world.stars.length, left = this.stars.length;
+    const { match } = this, { world } = match!, owned = world.spheres.filter((s) => s.owner >= 0).length, all = world.stars.length, left = this.stars.length;
     this.far = Math.max(this.far, owned * GROWS.spheres + (world.tick / RATE) * GROWS.seconds + (1 - left / all) * GROWS.out);
     const alone = all > 2 && left <= 2;
     if (alone && !this.alone) { this.alone = true; this.step = 0; this.since = this.bar; return; }
@@ -290,6 +290,8 @@ export class Score {
           this.open(arrives, HOME.chord, won ? 0.48 : 0.3);
           break;
         }
+        // Through the goal: one voice climbs as high as it goes
+        case 'reach': { const from = this.onBeat(at); [0, 2, 4, 6].forEach((rungs, i) => this.voice(from + i * 2 * SIXTEENTH, e.star, HOMES[e.star % 8]! + rungs, 0.75)); break; }
         // Points arrive, each a little higher than the one before
         case 'count': this.voice(at, NOBODY, 3 + e.n, 0.5); break;
         case 'done': this.triumph(at, match?.winner ?? NOBODY); break;

@@ -2,7 +2,7 @@
 import { kindOfPad } from 'couchgames-sdk';
 import type { Game, Item } from '../game.ts';
 import type { Device, Label } from '../input.ts';
-import { GLORY, leaderOf, RATE, type Match } from '../sim/index.ts';
+import { GLORY, laidIn, leaderOf, LEVELS, NOBODY, RATE, type Match } from '../sim/index.ts';
 import { portrait, sampler } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
@@ -138,6 +138,7 @@ export class Pages {
 
   private row(item: Item, i: number): HTMLElement {
     const { game } = this, { t } = game, on = i === game.chosen && game.input.device.kind !== 'finger' && game.above !== 'comets' ? ' on' : '', cls = `item${on}`;
+    if (item.halves) { const { texts, at } = item.halves; return make('div', { className: `${cls} switch` }, ...texts.map((text, k) => { const half = make('button', { type: 'button', className: `half${k === at ? ' at' : ''}`, onclick: () => game.click(item.id, k ? 1 : -1) }, text); half.ariaPressed = `${k === at}`; return half; })); }
     if (item.turn) {
       const turn = (by: 1 | -1) => make('button.turn', { type: 'button', ariaLabel: `${item.text}: ${by === 1 ? t.more : t.less}`, onclick: () => game.click(item.id, by) }, icon(by === 1 ? 'more' : 'less'));
       return make('div', { className: `${cls} row` }, make('span.label', {}, item.text, ...(item.note ? [make('span.note', {}, item.note)] : [])), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
@@ -152,8 +153,9 @@ export class Pages {
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
-      case 'done': return [make('h1.glory', {}, (t.won[game.said.match] ?? t.won[0]!)(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
+      case 'done': return [make('h1.glory', {}, match!.settings.mode === 'voyage' ? t.home : (t.won[game.said.match] ?? t.won[0]!)(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, ...(match!.settings.mode === 'voyage' ? [] : [this.standing(match!)]), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
       case 'match': {
+        if (match!.settings.mode === 'voyage') return match!.phase === 'fly' ? [] : [this.level(match!)];
         if (match!.phase === 'ready') return [this.title(match!)];
         if (match!.phase !== 'over') return [];
         const winner = match!.world.stars.find((s) => s.out < 0);
@@ -162,18 +164,31 @@ export class Pages {
     }
   }
 
-  private title({ round, world }: Match): HTMLElement {
-    const { layout, t } = this.game, { x, y } = titleAt(layout, world.stars), title = make('p.title', {}, t.round(round, t.maps[world.map]!));
+  /** Where one begins and where one wants to get to nothing stands. So it is always at the same place in a level, also when it is tried again. */
+  private level({ round, world, phase, tries }: Match): HTMLElement {
+    const { t } = this.game, { goal } = laidIn(world.map, world.sky), isDone = (world.reached ?? NOBODY) !== NOBODY, again = tries! + Number(phase === 'over');
+    return this.titled(isDone ? t.through(tries!) : again > 1 ? t.tries(again) : t.level(round, t.levels[world.map]!), [world.planets[0]!, goal]);
+  }
+  private title({ round, world }: Match): HTMLElement { return this.titled(this.game.t.round(round, this.game.t.maps[world.map]!), world.stars); }
+  private titled(text: string, free: readonly { x: number; y: number }[]): HTMLElement {
+    const { x, y } = titleAt(this.game.layout, free), title = make('p.title', {}, text);
     title.style.left = `${x * 100}%`; title.style.top = `${y * 100}%`;
     return title;
   }
   private home(): HTMLElement {
     const { game } = this, { t, ready } = game, finger = game.input.device.kind === 'finger', people = game.seats.people.length;
-    const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));
+    const how = make('ul.how', {}, ...(game.options.together ? [...t.how.slice(0, 2), t.voyage] : t.how).map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
     const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into ? [] : [this.row(it, i)])), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : []))));
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), ...game.items.flatMap((it, i) => (it.halves ? [this.row(it, i)] : [])), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into || it.halves ? [] : [this.row(it, i)])), ...this.rooms()), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : []))));
+  }
+
+  /** What is not there keeps its place, so that nothing moves: five rows, whatever is played. Of the voyage one sees how far one has got. */
+  private rooms(): HTMLElement[] {
+    const { game } = this, { together, done, level } = game.options, room = (...inside: Node[]): HTMLElement => make('div.room', { ariaHidden: 'true' }, ...inside);
+    if (!together) return game.items.some((it) => it.id === 'grade') ? [] : [room()];
+    return [room(...LEVELS.map((l) => make('i', { className: ['mark', done.includes(l.id) ? 'done' : '', l.id === level ? 'at' : ''].join(' ').trim() }))), room(), room(), room()];
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */

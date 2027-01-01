@@ -3,10 +3,11 @@
  * and exactly what touches, whatever lies around it is thin and faint. White is free, a colour is a player, and while one that was just
  * taken does nothing yet (`fill`) some white is left. Calm: what turns does so slowly, and nothing is remembered here.
  */
-import { NOBODY, SPHERE } from '../sim/index.ts';
+import { FOE, NOBODY, SPHERE } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import { SIZES } from './look.ts';
 import { soft, type SeenSphere } from './scene.ts';
+import { foe } from './voyage.ts';
 
 const R = SPHERE.size;
 /** Light comes from above on the left, so the shade lies here */
@@ -80,3 +81,5 @@ export const SPHERES = {
 export type SphereLook = keyof typeof SPHERES;
 /** In the order of the design lab */
 export const SPHERE_LOOKS = Object.keys(SPHERES) as SphereLook[];
+/** One of them, as it was chosen. Those of a voyage always look the same. */
+export const sphere = (b: Brush, look: SphereLook, s: SeenSphere, time: number): void => (s.owner === FOE ? foe(b, s, time) : SPHERES[look](b, s, time));
