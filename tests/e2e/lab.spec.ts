@@ -1,9 +1,9 @@
 /** The design lab: what it changes is seen at once, also in the middle of a round, and stays on this device */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, pad, until, withPad, type Inside } from './helpers.ts';
+import { hold, listening, pad, until, withPad, type Inside } from './helpers.ts';
 
 const look = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as Inside).sidera.options.spheres);
-const value = (page: Page) => page.locator('.lab .row .value');
+const value = (page: Page) => page.locator('.lab .row .value').first();
 
 test('by keys alone in the middle of a round: the spheres behind it change at once, and the round goes on', async ({ page }) => {
   await page.goto('/');
@@ -92,4 +92,37 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Menü' })).toBeVisible();
     expect(await look(page)).toBe('satellites');
   });
+});
+
+test('another music in the middle of a round: it is heard at once, without a gap, and with what fits the round', async ({ page }) => {
+  const strength = await listening(page), sound = () => page.evaluate(() => { const { now, going } = (window as unknown as Inside).sidera['sound'] as unknown as { now: { music: string; score: { step?: number; phase?: string } }; going: unknown[] }; return { music: now.music, step: now.score.step ?? -1, phase: now.score.phase, going: going.length }; });
+  await page.goto('/');
+  await page.keyboard.press('a');
+  await hold(page, 'a');
+  await until(page, 'fly');
+  await page.keyboard.press('Escape');
+  // Somewhere in the middle
+  await page.evaluate(() => { const { world } = (window as unknown as Inside).sidera.match!; world.tick = 40 * 60; world.spheres.forEach((s, i) => { s.owner = i % 2; }); });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  const row = page.locator('.lab .row', { hasText: 'Music' });
+  await expect(row.locator('.value')).toHaveText('As before');
+  await expect.poll(strength, { timeout: 30_000 }).toBeGreaterThan(0.005);
+  await page.waitForTimeout(4000);
+  const least = async (seconds: number): Promise<number> => { let all = 1; for (const end = Date.now() + seconds * 1000; Date.now() < end;) { all = Math.min(all, await strength()); await page.waitForTimeout(50); } return all; };
+  while (!(await row.getAttribute('class'))!.includes('on')) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(row.locator('.value')).toHaveText('New');
+  await expect.poll(async () => (await sound()).music, { timeout: 20_000 }).toBe('new');
+  expect(await least(5)).toBeGreaterThan(0.002);
+  const now = await sound();
+  expect(now.phase).toBe('fly'); expect(now.step).toBeGreaterThan(1); expect(now.going).toBe(0);
+  // And back, turned quicker than it can go over
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await sound()).music).toBe('before');
+  expect(await least(5)).toBeGreaterThan(0.002);
+  expect((await sound()).going).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await page.reload();
+  await page.locator('h1').waitFor();
+  expect(await page.evaluate(() => (window as unknown as Inside).sidera.options.music)).toBe('new');
 });

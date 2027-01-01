@@ -42,3 +42,15 @@ export const pad = async (page: Page, button: number, ms = 100): Promise<void> =
   await set(false);
   await page.waitForTimeout(100);
 };
+/** From now on whatever goes to the loudspeakers is measured on its way: says how strong the last half second was. Before the page is opened. */
+export async function listening(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const made: AudioNode[] = [], connect = AudioNode.prototype.connect as (this: AudioNode, ...to: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, to: unknown, ...more: unknown[]) {
+      if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) { const look = this.context.createAnalyser(); look.fftSize = 32768; connect.call(this, look); made.push(look); }
+      return connect.call(this, to, ...more);
+    } as typeof AudioNode.prototype.connect;
+    Object.assign(window, { strength: () => { const data = new Float32Array(32768); (made[0] as AnalyserNode | undefined)?.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)); } });
+  });
+  return () => page.evaluate(() => (window as unknown as { strength(): number }).strength());
+}

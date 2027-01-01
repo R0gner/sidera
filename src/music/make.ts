@@ -2,20 +2,27 @@
  * Makes the tones of a character, each of them once, with the room around it. That takes oscillators, filters and echoes, too much for
  * an old phone while it plays. So it happens once at the beginning, into memory, and src/music/play.ts only starts finished tones.
  */
-import type { Band, Held, Kind, Note, Style } from './score.ts';
 
-export interface Character {
-  id: string; style: Style;
+/** A tone as a score orders it, of one of the kinds that its music has */
+export interface Note<K extends string> { kind: K; /** Seconds */ at: number; /** As in MIDI, 69 is 440 Hz */ pitch: number; loud: number; pan: number; who: number }
+export interface Held { end(at: number): void; level(at: number, loud: number): void }
+
+export interface Character<K extends string> {
+  id: string;
   /** Seconds the room goes on sounding, and how dark it is: what is left of the highs after a second */
   room: number; dark: number;
   /** All of it together, so that the characters are equally loud */
   loud: number;
   /** Which tones are made: the lowest and the highest, the steps between them, and how many seconds. All others are one of these, played a little quicker or slower. */
-  bank: Partial<Record<Kind, Made>>;
-  play(desk: Desk, note: Note): Held;
+  bank: Partial<Record<K, Made<K>>>;
+  /** Every other place takes a finished tone that is so many half tones higher, and the others a lower one: that makes their voices different */
+  beside?: number;
+  /** Kinds that step back for the others, see stepBack() of the player */
+  stepsBack?: (kind: K) => boolean;
+  play(desk: Desk<K>, note: Note<K> & { seconds: number }): Held;
 }
 /** like: takes the tones of another kind, so many times as loud. come, leave: of tones that are held, in seconds: those go round in memory. */
-export interface Made { from: number; to: number; step: number; seconds: number; held?: { come: number; leave: number }; like?: readonly [Kind, number] }
+export interface Made<K extends string> { from: number; to: number; step: number; seconds: number; held?: { come: number; leave: number }; like?: readonly [K, number] }
 
 export const hertz = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
 /** So many times the fading until nothing is left of a tone: 52 dB less, and it was soft already */
@@ -42,16 +49,16 @@ export interface Tone {
   bend?: readonly [number, number, number];
 }
 
-export class Desk implements Band {
+export class Desk<K extends string> {
   readonly context: BaseAudioContext;
   readonly out: GainNode;
-  private readonly character: Character;
+  private readonly character: Character<K>;
   private readonly dry: GainNode;
   private readonly wet: GainNode;
   private noise: AudioBuffer | null = null;
   private readonly waves = new Map<string, PeriodicWave>();
 
-  constructor(context: BaseAudioContext, character: Character) {
+  constructor(context: BaseAudioContext, character: Character<K>) {
     this.context = context; this.character = character;
     const sum = context.createGain(), low = context.createBiquadFilter(), high = context.createBiquadFilter(), room = context.createConvolver();
     this.out = context.createGain(); this.dry = context.createGain(); this.wet = context.createGain();
@@ -147,12 +154,10 @@ export class Desk implements Band {
     if (fade !== null) { from.stop(at + come + fade * LONG); return SILENT; }
     return { end: (when) => { const gone = t.leave ?? 1; into.gain.setValueAtTime(1, Math.max(at, when)); into.gain.setTargetAtTime(0, Math.max(at, when), gone); from.stop(Math.max(at, when) + gone * LONG); }, level: () => undefined };
   }
-  play(note: Note): Held { return this.character.play(this, note); }
+  play(note: Note<K> & { seconds: number }): Held { return this.character.play(this, note); }
 }
 /** Worked out a few hundred times a second instead of for every single sample: a filter that moves is what costs most, and nobody hears it */
 function seldom(param: AudioParam): void { try { param.automationRate = 'k-rate'; } catch { /* then it costs more */ } }
-/** Several as one */
-export const both = (...all: Held[]): Held => ({ end: (at) => all.forEach((h) => h.end(at)), level: (at, loud) => all.forEach((h) => h.level(at, loud)) });
 
 /** Half of what a recording has: nothing in this music is as high as that */
 export const FINE = 22050;
@@ -160,7 +165,7 @@ export const FINE = 22050;
 const OVER = 1.5, FULL = 4;
 
 /** One finished tone. A held one can go round without a seam. */
-export async function make(character: Character, kind: Kind, pitch: number, { seconds, held }: Made): Promise<AudioBuffer> {
+export async function make<K extends string>(character: Character<K>, kind: K, pitch: number, { seconds, held }: Made<K>): Promise<AudioBuffer> {
   const all = held ? FULL + seconds + OVER : seconds, context = new OfflineAudioContext(2, Math.ceil(all * FINE), FINE), desk = new Desk(context, character);
   desk.out.connect(context.destination);
   desk.play({ kind, at: 0, pitch, loud: 1, pan: 0, who: Math.round(pitch), seconds: held ? Infinity : 1.8 });

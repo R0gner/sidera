@@ -4,6 +4,7 @@ import { FullScreen } from './fullscreen.ts';
 import type { Texts } from './i18n/index.ts';
 import { keep, takeKept, type Kept } from './kept.ts';
 import { Input, type Down, type What } from './input.ts';
+import { MUSIC_IDS } from './music/musics.ts';
 import { FILLS, load, save, type Options } from './options.ts';
 import { colorsOf, Seats, type Sitting } from './seats.ts';
 import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
@@ -86,7 +87,7 @@ export class Game {
     this.layout = layoutOf(innerWidth, innerHeight, true);
     const kept = takeKept();
     if (kept) Object.assign(this.options, kept.options);
-    sound.loud(this.options.volume);
+    sound.loud(this.options.volume); sound.choose(this.options.music);
     if (kept) this.seats.again(kept.seats, !!lobby);
     if (lobby) {
       this.seats.group(lobby.group.people);
@@ -151,13 +152,14 @@ export class Game {
 
   // What can be chosen
 
-  private set(change: Partial<Options>): void { Object.assign(this.options, change); save(this.options); this.sound.loud(this.options.volume); }
+  private set(change: Partial<Options>): void { Object.assign(this.options, change); save(this.options); this.sound.loud(this.options.volume); this.sound.choose(this.options.music); }
   get items(): Item[] {
     const { t, options: o } = this, round = <T>(list: readonly T[], at: T, by: number): T => list[(list.indexOf(at) + by + list.length) % list.length]!;
     if (this.above === 'ask') return [{ id: 'on', text: t.goOn, press: () => this.goOn() }, { id: 'stop', text: t.yes, press: () => this.home() }];
     // Everything that can look or sound another way for a while, a row for each
     if (this.above === 'lab') return [
       { id: 'spheres', text: t.rows.spheres, value: t.spheres[o.spheres], turn: (by) => this.set({ spheres: round(SPHERE_LOOKS, o.spheres, by) }) },
+      { id: 'music', text: t.rows.music, value: t.musics[o.music], turn: (by) => this.set({ music: round(MUSIC_IDS, o.music, by) }) },
       { id: 'back', text: t.back, press: () => this.outOfLab() },
     ];
     if (this.above === 'menu') {
@@ -165,7 +167,7 @@ export class Game {
       return [
         { id: 'on', text: this.running ? t.goOn : t.close, press: () => this.goOn() },
         { id: 'volume', text: t.rows.volume, value: `${o.volume}`, turn: (by) => this.set({ volume: Math.min(5, Math.max(0, o.volume + by)) }) },
-        { id: 'lab', text: t.lab, press: () => this.open(this.page, 'lab') },
+        { id: 'lab', text: t.lab, press: () => { this.sound.ready(); this.open(this.page, 'lab'); } },
         ...(full ? [{ id: 'full', text: this.screen.on ? t.window : t.full, press: () => this.screen.toggle() }] : []),
         ...(this.running ? [{ id: 'stop', text: t.stop, press: () => this.open('match', 'ask') }] : []),
         ...(this.lobby ? [{ id: 'games', text: t.games, press: () => this.lobby!.leave() }] : []),
@@ -362,7 +364,8 @@ export class Game {
   private paint(seconds: number, played: number): void {
     const { match } = this;
     if (match) this.play(match, played);
-    this.sound.frame(this.page === 'match' && !this.above ? match : null);
+    // In the design lab one hears the music as it would be in the round that waits behind it
+    this.sound.frame(this.page === 'match' && (!this.above || (this.above === 'lab' && match?.phase === 'fly')) ? match : null);
     draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now, this.options.spheres);
   }
   private play(match: Match, seconds: number): void {
