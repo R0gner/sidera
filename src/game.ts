@@ -9,6 +9,7 @@ import { createMatch, GRADES, joinMatch, leaveMatch, LENGTHS, MAPS, NOBODY, RATE
 import type { Sound } from './sound.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
 import { draw, type Looks } from './view/draw.ts';
+import { LOOK } from './view/looks/index.ts';
 import { Scene } from './view/scene.ts';
 
 /** Seconds: held for so long it begins, tapped is less than that. Clicks count this long after a page has come. */
@@ -71,7 +72,7 @@ export class Game {
   who(place: number): Looks { return this.looks[place]!; }
   private named(): void {
     const people = this.seats.all.map((s) => this.lobby?.group.people.find((p) => p.id === s?.person) ?? null), colors = colorsOf(people.map((p) => p?.color ?? null));
-    this.looks = people.map((p, i) => ({ color: colors[i]!, sign: i, name: p?.name ?? this.t.stars[i]! }));
+    this.looks = people.map((p, i) => ({ color: LOOK ? LOOK.colors[i]! : colors[i]!, sign: i, name: p?.name ?? this.t.stars[i]! }));
   }
   /** Everybody who would play, people and computer players */
   get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.fill, this.options.grade); }

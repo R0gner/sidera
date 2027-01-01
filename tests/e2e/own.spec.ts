@@ -35,7 +35,8 @@ test('a key joins, and the same one leaves again', async ({ page }) => {
 test('the letters are its own, and there before the first page', async ({ page }) => {
   await page.goto('/');
   await page.locator('h1').waitFor();
-  expect(await page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`))).toEqual(['Atkinson loaded']);
+  // The letters of the three looks are known to the page on this branch, but only loaded with one of them
+  expect(await page.evaluate(() => Array.from(document.fonts).filter((f) => f.status !== 'unloaded').map((f) => `${f.family} ${f.status}`))).toEqual(['Atkinson loaded']);
 });
 
 test('held counts in seconds, however slow the pictures are', async ({ page }) => {

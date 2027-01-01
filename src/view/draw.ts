@@ -2,6 +2,8 @@
 import { NOBODY, SKY, SPHERE } from '../sim/index.ts';
 import { FONT, INK, SIZES, TIMES } from './look.ts';
 import { aimLength, type Picture, type SeenPlanet, type SeenStar } from './scene.ts';
+import { LOOK } from './looks/index.ts';
+import { Brush } from './looks/kit.ts';
 import { SIGNS } from './signs.ts';
 
 /** Where the sky is in the window, in pixels of the page */
@@ -14,9 +16,20 @@ let paths: Path2D[] | null = null;
 const signs = (): Path2D[] => (paths ??= SIGNS.map((d) => new Path2D(d)));
 
 export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks): void {
-  const ctx = canvas.getContext('2d')!, dense = Math.min(2, devicePixelRatio), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense), s = frame.scale * dense;
+  const ctx = canvas.getContext('2d')!, dense = Math.min(LOOK ? 3 : 2, devicePixelRatio), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense), s = frame.scale * dense;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (LOOK) {
+    const b = new Brush(ctx, LOOK, looks);
+    ctx.scale(dense, dense);
+    LOOK.ground(b, innerWidth, innerHeight, picture && frame);
+    if (!picture) return;
+    ctx.translate(frame.left, frame.top); ctx.scale(frame.scale, frame.scale);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, SKY.width, SKY.height); ctx.clip();
+    LOOK.sky(b, picture);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = INK.night;
   ctx.fillRect(0, 0, w, h);
   if (!picture) return;

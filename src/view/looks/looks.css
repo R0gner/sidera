@@ -1,0 +1,54 @@
+/* Only for choosing: each look has its own letters and its own way to set a page */
+@font-face { font-family: Fell; src: url(./fonts/im-fell-dw-pica-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Alegreya; font-weight: 400 900; src: url(./fonts/alegreya-latin-wght-normal.woff2) format('woff2'); }
+@font-face { font-family: Jost; font-weight: 100 900; src: url(./fonts/jost-latin-wght-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Antique Soft'; src: url(./fonts/zen-antique-soft-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Maru Gothic'; font-weight: 500; src: url(./fonts/zen-maru-gothic-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Maru Gothic'; font-weight: 700; src: url(./fonts/zen-maru-gothic-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Zen Maru Gothic'; font-weight: 900; src: url(./fonts/zen-maru-gothic-latin-900-normal.woff2) format('woff2'); }
+[data-look=atlas] { --font: Alegreya, serif; --head: Fell, serif; --round: 0; }
+[data-look=orrery] { --font: Jost, sans-serif; --head: Jost, sans-serif; --round: 99px; }
+[data-look=garden] { --font: 'Zen Maru Gothic', sans-serif; --head: 'Zen Antique Soft', serif; --round: 0; }
+
+/* All three: no boxes around everything, room instead */
+[data-look] h1, [data-look] h2 { font-family: var(--head); font-weight: 400; }
+[data-look] .home h1 { font-size: 4.2em; line-height: 1; }
+[data-look] .item.row { background: none; border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; padding-left: 0; }
+[data-look] .item.row.on { box-shadow: none; border-bottom: 3px solid var(--lit); }
+[data-look] .item.row.on .label { font-weight: 700; }
+[data-look] .home .place, [data-look] .home .place.taken { background: none; border: 0; }
+[data-look] .place kbd { border-width: 1.5px; font-weight: 500; color: var(--quiet); }
+[data-look] .place .name { font-weight: 600; }
+[data-look] .place .icon.sign { width: 1.5em; height: 1.5em; }
+[data-look] .how { gap: .6em; }
+[data-look] .right { gap: 8px; }
+
+[data-look=atlas] .home h1 { letter-spacing: .02em; }
+[data-look=atlas] .place .name { font-size: 1.12em; }
+[data-look=atlas] .start { background: none; color: var(--ink); border: 1.5px solid var(--ink); outline: 1.5px solid var(--ink); outline-offset: 4px; font-family: var(--head); font-weight: 400; font-size: 1.6em; }
+[data-look=atlas] .start::before { opacity: .4; }
+
+[data-look=orrery] .home h1 { font-weight: 300; text-transform: uppercase; letter-spacing: .2em; font-size: 3.4em; }
+[data-look=orrery] .start { background: var(--edge); color: var(--dark); font-weight: 600; letter-spacing: .06em; }
+[data-look=orrery] .title { border-radius: 99px; }
+
+[data-look=garden] .start { background: var(--lit); color: var(--dark); font-weight: 700; border-radius: .25em; }
+[data-look=garden] .start::before { background: var(--ink); opacity: .35; }
+
+/* The picture of each look above the title, and both columns below: emblemOf() in kit.ts */
+@media (min-height: 600px) and (min-width: 900px) {
+  [data-look] .ends.home div.home, [data-look] .home.ends div.home { align-items: center; padding-top: 30vh; gap: calc(var(--u) * 2.6); }
+  [data-look] .ends.home h1 { position: fixed; left: 0; right: 0; top: 33.5vh; text-align: center; font-size: 11.5vh; }
+  [data-look=atlas] .ends.home h1 { top: 37.5vh; }
+  [data-look=garden] .ends.home h1 { top: 35.5vh; }
+  [data-look=orrery] .ends.home h1 { font-size: 9.5vh; top: 34.5vh; text-indent: .2em; }
+  [data-look] .ends.home .left, [data-look] .ends.home .right { max-width: 24.6em; }
+  [data-look] .ends.home .left { gap: calc(var(--u) * 1.1); }
+}
+@media (max-height: 480px) {
+  [data-look] .home h1 { font-size: 1.9em; }
+  [data-look=orrery] .home h1 { font-size: 1.6em; }
+  [data-look] .right { gap: 4px; }
+  [data-look] .how { gap: .2em; }
+  [data-look=atlas] .start { outline-offset: 2px; font-size: 1.3em; }
+}

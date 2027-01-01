@@ -1,4 +1,5 @@
 /** Every picture of the pages. Drawn for a box of 24, in the colour of the text. */
+import { LOOK } from '../view/looks/index.ts';
 import { SIGNS } from '../view/signs.ts';
 
 const ICONS = {
@@ -19,7 +20,7 @@ const svg = (name: string, inside: string, box = '0 0 24 24'): SVGElement => {
   return holder.firstElementChild as SVGElement;
 };
 export const icon = (name: IconName): SVGElement => svg(name, ICONS[name]);
-export const sign = (i: number): SVGElement => svg('sign', `<path d="${SIGNS[i]!}" fill="currentColor" fill-rule="evenodd" stroke="none"/>`);
+export const sign = (i: number): SVGElement => LOOK ? svg('sign', `${LOOK.signs[i]!.fill ? `<path d="${LOOK.signs[i]!.fill}" fill="currentColor" fill-rule="evenodd" stroke="none"/>` : ''}${LOOK.signs[i]!.line ? `<path d="${LOOK.signs[i]!.line}" stroke-width="${LOOK.signs[i]!.width ?? 3}"/>` : ''}`) : svg('sign', `<path d="${SIGNS[i]!}" fill="currentColor" fill-rule="evenodd" stroke="none"/>`);
 
 export type PadPlace = 'lower' | 'right' | 'left' | 'upper';
 const AT: Record<PadPlace, readonly [number, number]> = { lower: [12, 19], right: [19, 12], left: [5, 12], upper: [12, 5] };

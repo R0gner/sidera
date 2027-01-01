@@ -5,14 +5,16 @@ import { sayPlaying } from './playing.ts';
 import { Sound } from './sound.ts';
 import { Pages } from './ui/pages.ts';
 import { FONT, INK } from './view/look.ts';
+import { LOOK } from './view/looks/index.ts';
 
 async function begin(): Promise<void> {
   // The letters come before the first page, but nobody waits long for them on a slow line
   const letters = Promise.race([document.fonts.load(`700 16px ${FONT}`).catch(() => undefined), new Promise((done) => { setTimeout(done, 1500); })]);
   const lobby = await connect(), { lang, t } = textsOf(lobby?.start.shared ?? navigator.language);
   document.documentElement.lang = lang;
-  for (const [name, color] of Object.entries(INK)) document.documentElement.style.setProperty(`--${name}`, color);
+  for (const [name, color] of Object.entries(LOOK?.ink ?? INK)) document.documentElement.style.setProperty(`--${name}`, color);
 
+  if (LOOK) document.documentElement.dataset['look'] = LOOK.id;
   await letters;
   const game = new Game(document.querySelector('canvas')!, t, new Sound(), lobby), pages = new Pages(game, document.getElementById('places')!, document.getElementById('page')!);
   addEventListener('resize', () => game.resized());
