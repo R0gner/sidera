@@ -58,6 +58,22 @@ test('held counts also if a picture takes longer than that', async ({ page }) =>
   await expect(page.getByText(/^Round 1/)).toBeVisible();
 });
 
+test('let go and pressed again between two pictures: nobody is thrown out', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.down('a');
+  await expect(people(page)).toHaveCount(1);
+  // All within one picture, in the order in which it happened
+  await page.evaluate(async () => {
+    const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyA', key: 'a', bubbles: true }));
+    key('keyup');
+    for (const begun = performance.now(); performance.now() - begun < 20;);
+    key('keydown');
+    await new Promise((done) => { setTimeout(done, 1000); });
+    key('keyup');
+  });
+  await expect(page.getByText(/^Round 1/)).toBeVisible();
+});
+
 test('eight at one keyboard, by keys alone from the first page to another match', async ({ page }) => {
   await page.goto('/');
   for (const key of LETTERS) await page.keyboard.press(key);

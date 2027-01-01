@@ -211,6 +211,8 @@ export class Game {
   private up({ raw, at }: { raw: string; at: number }): void {
     const { holding } = this;
     if (!holding || (raw !== holding.raw && raw !== 'all')) return;
+    // Let go and pressed again between two pictures: that was the end of the press before
+    if (raw !== 'all' && at < holding.at) return;
     this.holding = null;
     const own = this.seats.of(holding.source), long = (at - holding.at) / 1000;
     // A picture can take longer than somebody holds, then pressing and letting go come at once
