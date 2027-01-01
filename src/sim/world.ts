@@ -156,7 +156,7 @@ function circle(world: World, star: Star, events: Happening[]): void {
   if (!free()) {
     star.angle = before;
     star.spin = star.spin === 1 ? -1 : 1;
-    events.push({ type: 'bounce', star: star.id, x: star.x, y: star.y });
+    events.push({ type: 'bounce', star: star.id, planet: world.planets.findIndex((q) => q !== p && hypot(star.x - q.x, star.y - q.y) < q.size + STAR.size), x: star.x, y: star.y });
     // Another planet comes nearer from this side as well
     if (!free()) letGo(world, star);
   }
@@ -175,21 +175,21 @@ function fly(world: World, star: Star, events: Happening[]): void {
   const way = (STAR.speed * (star.dash ? DASH.speed : 1)) / RATE, { size } = STAR;
   star.x += star.dx * way;
   star.y += star.dy * way;
-  let hit = false;
-  for (const p of world.planets) {
+  let hit = false, off = NOBODY;
+  for (const [i, p] of world.planets.entries()) {
     const x = star.x - p.x, y = star.y - p.y, far = hypot(x, y), least = p.size + size;
     if (far >= least) continue;
     if (p.pull && !star.dash) { goOut(world, star, NOBODY, events); return; }
     const nx = far ? x / far : 1, ny = far ? y / far : 0;
     star.x = p.x + nx * least;
     star.y = p.y + ny * least;
-    hit = bounce(star, nx, ny) || hit;
+    if (bounce(star, nx, ny)) { hit = true; off = i; }
   }
   if (star.x < size) { star.x = size; hit = bounce(star, 1, 0) || hit; }
   if (star.x > world.sky.width - size) { star.x = world.sky.width - size; hit = bounce(star, -1, 0) || hit; }
   if (star.y < size) { star.y = size; hit = bounce(star, 0, 1) || hit; }
   if (star.y > world.sky.height - size) { star.y = world.sky.height - size; hit = bounce(star, 0, -1) || hit; }
-  if (hit) events.push({ type: 'bounce', star: star.id, x: star.x, y: star.y });
+  if (hit) events.push({ type: 'bounce', star: star.id, planet: off, x: star.x, y: star.y });
 }
 
 /** Two stars that meet swap what they have of their flight towards each other, and are pushed apart */
@@ -264,13 +264,13 @@ function drift(world: World, s: Sphere, events: Happening[]): void {
   if (quick > SPHERE.quick) { const slower = (SPHERE.quick * 0.9 + (quick - SPHERE.quick * 0.9) * SLOWER) / quick; s.vx *= slower; s.vy *= slower; }
   s.x += s.vx / RATE;
   s.y += s.vy / RATE;
-  for (const p of world.planets) {
+  for (const [i, p] of world.planets.entries()) {
     const x = s.x - p.x, y = s.y - p.y, least = p.size + size;
     if (x * x + y * y >= least * least) continue;
     const far = hypot(x, y) || 1, nx = x / far, ny = y / far, into = s.vx * nx + s.vy * ny;
     s.x = p.x + nx * least;
     s.y = p.y + ny * least;
-    if (into < 0) { s.vx -= 2 * into * nx; s.vy -= 2 * into * ny; }
+    if (into < 0) { s.vx -= 2 * into * nx; s.vy -= 2 * into * ny; events.push({ type: 'knock', sphere: s.id, planet: i, x: s.x, y: s.y }); }
   }
   if (s.x < size) { s.x = size; s.vx = Math.abs(s.vx); }
   if (s.x > world.sky.width - size) { s.x = world.sky.width - size; s.vx = -Math.abs(s.vx); }

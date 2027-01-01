@@ -1,7 +1,7 @@
 /** What a moment looks like while it goes on: everything begins at once, goes one way and comes to rest */
 import { expect, test } from 'vitest';
 import { createMatch, NOBODY, RATE, stepMatch, type Match } from '../../src/sim/index.ts';
-import { TIMES } from '../../src/view/look.ts';
+import { DENT, TIMES } from '../../src/view/look.ts';
 import { Scene, type Picture } from '../../src/view/scene.ts';
 
 /** Two stars that nobody steers, far from everything but what the test puts there */
@@ -51,4 +51,29 @@ test('a ring draws itself, and goes when somebody flies through or nobody comes'
   const left = rings(150, 110).slice(31).map((r) => r?.opacity ?? 0);
   expect(rises(left.map((o) => -o))).toBe(true);
   expect(left.at(-1)).toBe(0);
+});
+test('a planet is pressed in where somebody hits it, swings out and is round again', () => {
+  const seen = setUp('twins', (m) => { const p = m.world.planets[0]!; place(m, 0, p.x - p.size - 6, p.y, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = []; }).go(90).map((p) => p.planets[0]!.dents), at = seen.findIndex((d) => d.length);
+  expect(at).toBeGreaterThan(0);
+  const deep = seen.slice(at).map((d) => d[0]?.deep ?? 0);
+  expect(Math.abs(seen[at]![0]!.angle)).toBeCloseTo(Math.PI, 1);
+  expect(Math.max(...deep)).toBeGreaterThan(0.15);
+  expect(Math.max(...deep)).toBeLessThanOrEqual(DENT.most);
+  expect(deep.findIndex((d) => d < 0)).toBeGreaterThan(deep.indexOf(Math.max(...deep)));
+  // It begins and ends softly
+  expect(deep.every((d, i) => !i || Math.abs(d - deep[i - 1]!) < 0.13)).toBe(true);
+  expect(deep.slice(Math.ceil(TIMES.wobbles * RATE) + 1).every((d) => d === 0)).toBe(true);
+});
+test('many spheres at once press a planet in no deeper than one may', () => {
+  const seen = setUp('twins', (m) => { const p = m.world.planets[0]!, one = m.world.spheres[0]!; place(m, 0, 20, 80, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 2 * Math.PI, far = p.size + 3; return { ...one, id: 700 + i, owner: NOBODY, belt: NOBODY, around: NOBODY, coming: 0, x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far, vx: -Math.cos(a) * 9, vy: -Math.sin(a) * 9 }; }); }).go(60).map((p) => p.planets[0]!.dents.reduce((sum, d) => sum + Math.abs(d.deep), 0));
+  expect(Math.max(...seen)).toBeGreaterThan(0);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(DENT.most + 1e-9);
+});
+test.each([['left', 5, 45, -1, 0, [1, 0]], ['lower', 60, 86, 0, 1, [0, -1]]] as const)('the %s edge answers where somebody hits it, once', (_, x, y, dx, dy, away) => {
+  const seen = setUp('twins', (m) => { place(m, 0, x, y, dx, dy); place(m, 1, 120, 45, 1, 0); m.world.spheres = []; }).go(70).map((p) => p.edges.find((e) => e.nx === away[0] && e.ny === away[1])), at = seen.findIndex(Boolean);
+  expect(at).toBeGreaterThan(0);
+  const e = seen[at]!;
+  expect(away[0] ? [e.x, e.y] : [e.x]).toEqual(away[0] ? [0, y] : [x]);
+  expect(rises(seen.slice(at).map((s) => s?.far ?? 1))).toBe(true);
+  expect(seen.at(-1)).toBeUndefined();
 });

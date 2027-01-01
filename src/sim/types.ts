@@ -51,7 +51,10 @@ export interface World {
 export type Happening =
   | { type: 'hold'; star: number; planet: number }
   | { type: 'release' | 'dash' | 'refused' | 'win'; star: number }
-  | { type: 'bounce'; star: number; x: number; y: number }
+  /** planet: what it bounced off, NOBODY for the edge of the sky */
+  | { type: 'bounce'; star: number; planet: number; x: number; y: number }
+  /** A sphere that drifts has bounced off a planet */
+  | { type: 'knock'; sphere: number; planet: number; x: number; y: number }
   | { type: 'bump'; star: number; other: number; x: number; y: number }
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
