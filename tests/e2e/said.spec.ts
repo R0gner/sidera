@@ -1,6 +1,6 @@
 /** Whoever has won: every one of the words fits, with the longest name, in every typeface and in the smallest windows */
 import { expect, test } from '@playwright/test';
-import { until, type Inside } from './helpers.ts';
+import { joined, until, type Inside } from './helpers.ts';
 
 // A lobby gives names of 12 letters at most, and capitals are the widest
 const LONG = 'WOMMELSDORFF', SIZES = [[360, 560], [560, 360], [915, 412], [1280, 720]] as const;
@@ -9,6 +9,7 @@ for (const locale of ['en-US', 'de-DE']) test(`every one of them fits: ${locale}
   await page.goto('/');
   await page.locator('h1').waitFor();
   for (const key of ['a', 's', 'd', 'f', 'j', 'k', 'l', 'p']) await page.keyboard.press(key);
+  await joined(page, 8);
   const check = async (what: 'round' | 'match'): Promise<string[]> => {
     const wrong: string[] = [];
     for (const [width, height] of SIZES) {
@@ -33,9 +34,11 @@ for (const locale of ['en-US', 'de-DE']) test(`every one of them fits: ${locale}
     }
     return wrong;
   };
-  await page.evaluate(() => (window as unknown as Inside).sidera.start());
-  await until(page, 'over');
-  await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.left = 1e6; g.skip(220); g.still = 1e6; });
+  // Left alone, now and then the last ones go out together, or the winner falls into a black hole after the end. So there is none here, and everybody but the first goes out, one after the other.
+  await page.evaluate(() => { const g = (window as unknown as Inside).sidera; Object.assign(g.options, { map: 'rings' }); g.start(); g.still = 1e6; });
+  await until(page, 'fly');
+  await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.world.stars.forEach((s, i) => { if (i) s.out = i; }); g.skip(1); g.match!.left = 1e6; g.skip(220); });
+  expect(await page.evaluate(() => { const { phase, world } = (window as unknown as Inside).sidera.match!; return [phase, world.stars.filter((s) => s.out < 0).length]; })).toEqual(['over', 1]);
   expect(await check('round')).toEqual([]);
   await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.players[0]!.points = 99; g.match!.left = 1; g.still = 0; });
   await until(page, 'done');

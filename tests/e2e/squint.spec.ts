@@ -1,6 +1,6 @@
 /** Free spheres and rings can be found at a glance: nothing of the chart is as bright as a white sphere */
 import { expect, test } from '@playwright/test';
-import { LETTERS, until, type Inside } from './helpers.ts';
+import { joined, LETTERS, until, type Inside } from './helpers.ts';
 import { DESIGNS } from '../../src/view/look.ts';
 import { SPHERE_LOOKS } from '../../src/view/spheres.ts';
 
@@ -9,6 +9,7 @@ for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'],
     await page.setViewportSize({ width, height });
     await page.goto('/');
     for (const key of LETTERS) await page.keyboard.press(key);
+    await joined(page, 8);
     await page.evaluate((m) => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { map: m }); game.start(); }, map);
     await until(page, 'fly');
     for (const design of DESIGNS) for (const spheres of SPHERE_LOOKS) {
@@ -47,6 +48,7 @@ test('an end of a wormhole is never taken for the sphere of a player, where that
   await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/');
   for (const key of LETTERS) await page.keyboard.press(key);
+  await joined(page, 8);
   await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { map: 'wormhole' }); game.start(); });
   await until(page, 'fly');
   for (const design of DESIGNS) for (const spheres of SPHERE_LOOKS) {
@@ -82,6 +84,7 @@ test('the second wormhole of a level is told from the first without any colour',
   await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/');
   await page.keyboard.press('a');
+  await joined(page, 1);
   await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'pairs' }); game.start(); });
   await until(page, 'fly');
   for (const design of DESIGNS) {
@@ -106,12 +109,18 @@ test('the dark hides what it hides completely, and everybody, the goal and all t
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
   for (const key of LETTERS.slice(0, 3)) await page.keyboard.press(key);
-  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'shadows' }); game.start(); });
+  await joined(page, 3);
+  // Held from the beginning, so that it is the same step on every machine
+  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'shadows' }); game.start(); game.still = 1e9; });
   await until(page, 'fly');
   for (const design of DESIGNS) {
     const seen = await page.evaluate((chosen) => {
       const game = (window as unknown as Inside).sidera, { world } = game.match!, wide = 480, high = 270, { left, top, scale } = game.layout.sky;
-      game.still = 1e9; game.frame = () => undefined; Object.assign(game.options, { design: chosen });
+      game.frame = () => undefined; Object.assign(game.options, { design: chosen });
+      // A picture lies between the last two steps. Only at the last one everything is drawn where the world has it: at the one before, a planet that is moved here would stay where it was.
+      Object.assign(game, { behind: 1 });
+      // The bodies of some designs come over their plain balls in real time. Between pictures that are compared none may pass.
+      const now = performance.now(); performance.now = () => now;
       const small = (): Uint8ClampedArray => {
         (game as unknown as { paint: (seconds: number, played: number) => void }).paint(0, 0);
         const c = document.createElement('canvas'), on = c.getContext('2d')!;
@@ -132,10 +141,32 @@ test('the dark hides what it hides completely, and everybody, the goal and all t
       const moved = small(); Object.assign(planet, at);
       const still = small(); world.trip!.seen = [0];
       const apart = (a: Uint8ClampedArray, c: Uint8ClampedArray): number => { let most = 0; for (let i = 0; i < wide * high; i++) most = Math.max(most, Math.abs(light(a, i) - light(c, i))); return most; };
+      delete (performance as { now?: unknown }).now;
       return { trace: apart(first, second), lit: apart(moved, still), hatch: range(first, at.x, at.y - 9, 2.5), foe: range(first, foe.x, foe.y, 1.6), comets: world.stars.map((s) => range(first, s.x, s.y, 1.6)), goal: range(first, goal.x, goal.y, 5) };
     }, design);
     const about = `${design} ${JSON.stringify(seen)}`;
     expect(seen.trace, about).toBeLessThan(1); expect(seen.lit, about).toBeGreaterThan(30);
     for (const clear of [seen.foe, seen.goal, ...seen.comets]) expect(clear, about).toBeGreaterThan(Math.max(45, 2.5 * seen.hatch));
+  }
+});
+
+/** Some tails are drawn with round ends, and in the picture after that the ring around the goal had them as well */
+test('no picture depends on what the one before has left behind', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('a');
+  await joined(page, 1);
+  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'shadows' }); game.start(); game.still = 1e9; });
+  await until(page, 'fly');
+  for (const design of DESIGNS) {
+    const same = await page.evaluate((chosen) => {
+      const game = (window as unknown as Inside).sidera, canvas = document.querySelector('canvas')!, now = performance.now();
+      game.frame = () => undefined; Object.assign(game.options, { design: chosen }); performance.now = () => now;
+      const after = (lineCap: CanvasLineCap, lineJoin: CanvasLineJoin): string => { Object.assign(canvas.getContext('2d')!, { lineCap, lineJoin }); (game as unknown as { paint: (seconds: number, played: number) => void }).paint(0, 0); return canvas.toDataURL(); };
+      after('butt', 'miter');
+      const plain = after('butt', 'miter'), found = plain === after('round', 'miter') && plain === after('butt', 'round');
+      delete (performance as { now?: unknown }).now;
+      return found;
+    }, design);
+    expect(same, design).toBe(true);
   }
 });
