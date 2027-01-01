@@ -7,7 +7,7 @@ import { portrait, sampler } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
 import { button, icon, type PadPlace } from './icons.ts';
-import { dress, make } from './dom.ts';
+import { dress, make, settle } from './dom.ts';
 import { titleAt } from './layout.ts';
 
 const PLACES: readonly PadPlace[] = ['lower', 'right', 'left', 'upper'];
@@ -23,8 +23,8 @@ export class Pages {
   private readonly outs: HTMLButtonElement[];
   private readonly news: HTMLElement;
   private readonly corner: HTMLButtonElement;
-  /** In the design lab */
-  private readonly sample = make('canvas.sample', { ariaHidden: 'true' });
+  /** Which page stands there. Only another one comes anew, otherwise what stands there changes. */
+  private shown = '';
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
   private lines: { place: number; comet: HTMLCanvasElement; line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
 
@@ -61,8 +61,9 @@ export class Pages {
       case 'phone': return make('kbd', {}, icon('hold'));
     }
   }
-  private hint(what: 'ok' | 'back', device: Device): Node[] {
+  private hint(what: 'ok' | 'back' | 'turn', device: Device): Node[] {
     const { t } = this.game;
+    if (what === 'turn') return device.kind === 'finger' || (device.kind === 'pad' && device.unsure) ? [] : [make('kbd', {}, icon('less'), icon('more'))];
     switch (device.kind) {
       case 'finger': return [];
       case 'keys': return [make('kbd', {}, t.keys[what === 'ok' ? 'Enter' : 'Escape']!)];
@@ -79,7 +80,7 @@ export class Pages {
     this.moving();
     if (this.game.above === 'lab') this.sampled();
   }
-  private sampled(): void { const { game } = this; sampler(this.sample, game.options.design, game.options.spheres, (i) => game.who(i), game.clock); }
+  private sampled(): void { const { game } = this, sample = this.page.querySelector<HTMLCanvasElement>('.sample'); if (sample) sampler(sample, game.options.design, game.options.spheres, (i) => game.who(i), game.clock); }
   /** What comes after a round and after a match, in steps of the match */
   private moving(): void {
     const { game } = this, { match, page, past } = game;
@@ -100,8 +101,12 @@ export class Pages {
     body.style.setProperty('--corner', `${layout.corner}px`);
     this.places();
     this.news.textContent = game.news ? game.t.newer : '';
+    const { lines } = this, places = (): string => this.lines.map((l) => l.place).join(), before = places();
     this.lines = [];
-    this.page.replaceChildren(...this.content(match));
+    const content = this.content(match), shown = [page, above, match?.round, match?.phase].join(' ');
+    // Of a table that stays count() still has hold of its parts
+    if (shown === this.shown && places() === before) { settle(this.page, content); this.lines = lines; } else this.page.replaceChildren(...content);
+    this.shown = shown;
     this.measure();
     game.spots = Array.from(this.page.querySelectorAll('.item'), (e) => e.getBoundingClientRect());
     game.shown = page === 'home' && !above ? this.cards.flatMap((card, place) => { const at = card.querySelector('.comet')?.getBoundingClientRect(); return at ? [{ place, x: at.left + at.width / 2, y: at.top + at.height / 2, wide: at.width }] : []; }) : [];
@@ -119,12 +124,12 @@ export class Pages {
       card.style.setProperty('--own', look.color);
       this.outs[i]!.hidden = page !== 'home' || !own || !!game.lobby;
       this.outs[i]!.ariaLabel = t.leaves(look.name);
-      if (!player) { card.replaceChildren(...(page === 'home' && !game.lobby ? [icon('join')] : [])); card.ariaLabel = t.free; return; }
+      if (!player) { settle(card, page === 'home' && !game.lobby ? [icon('join')] : []); card.ariaLabel = t.free; return; }
       card.ariaLabel = page === 'home' ? `${look.name}, ${t.tails[look.tail]}` : look.name;
       const name = make('span.name', {}, look.name);
       // In a match they are not seen, only read aloud
-      if (page !== 'home') { card.replaceChildren(name); return; }
-      card.replaceChildren(make('span.comet'), name, own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
+      if (page !== 'home') { settle(card, [name]); return; }
+      settle(card, [make('span.comet'), name, ...(own ? (game.lobby ? [] : [this.key(own.label)]) : [icon('computer')])]);
     });
   }
 
@@ -134,6 +139,7 @@ export class Pages {
       const turn = (by: 1 | -1) => make('button.turn', { type: 'button', ariaLabel: `${item.text}: ${by === 1 ? t.more : t.less}`, onclick: () => game.click(item.id, by) }, icon(by === 1 ? 'more' : 'less'));
       return make('div', { className: `${cls} row` }, make('span.label', {}, item.text, ...(item.note ? [make('span.note', {}, item.note)] : [])), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
     }
+    if (item.into) return make('button', { type: 'button', className: `${cls} row into`, onclick: () => game.click(item.id) }, make('span.label', {}, item.text), make('span.turn', {}, icon('more')));
     return make('button', { type: 'button', className: cls, onclick: () => game.click(item.id) }, item.text);
   }
 
@@ -162,8 +168,8 @@ export class Pages {
     const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
-    const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i)), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])));
+    const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into ? [] : [this.row(it, i)])), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])), ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : [])));
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */
@@ -214,7 +220,12 @@ export class Pages {
 
   private menu(): HTMLElement {
     const { game } = this, { t, above } = game, { device } = game.input;
-    const title = above === 'ask' ? t.ask : above === 'lab' ? t.lab : game.running ? t.pause : t.menu, hint = (what: 'ok' | 'back', text: string): Node[] => { const sign = this.hint(what, device); return sign.length ? [make('span', {}, ...sign, text)] : []; };
-    return make('div', { className: `sheet menu ${above}` }, make('h2', {}, title), ...(above === 'lab' ? [this.sample] : []), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, ...(game.items[game.chosen]?.press ? hint('ok', t.choose) : []), ...hint('back', t.back)));
+    const title = above === 'ask' ? t.ask : above === 'lab' ? t.lab : game.running ? t.pause : t.menu, item = game.items[game.chosen];
+    // The button back of a phone is called just that: no word twice
+    const hint = (what: 'ok' | 'back' | 'turn', text: string): HTMLElement[] => { const sign = this.hint(what, device); return sign.length ? [make('span', {}, ...sign, ...(sign[0]!.textContent === text ? [] : [text]))] : []; };
+    // What the chosen one does. Both take the same place, so that nothing beside them moves.
+    const does = [...(game.items.some((it) => it.press) ? hint('ok', t.choose) : []), ...(game.items.some((it) => it.turn) ? hint('turn', t.change) : [])];
+    does.forEach((e, i) => e.classList.toggle('off', i === (item?.turn ? 0 : 1)));
+    return make('div', { className: `sheet menu ${above}` }, make('h2', {}, title), ...(above === 'lab' ? [make('canvas.sample', { ariaHidden: 'true' })] : []), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, ...(does.length ? [make('span.does', {}, ...does)] : []), ...hint('back', t.back)));
   }
 }

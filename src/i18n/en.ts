@@ -3,7 +3,7 @@ export const en = {
   title: 'Sidera',
   how: ['In a field: hold on, let go.', 'Outside: dash. Nothing hurts you then.', 'Free spheres become yours. Those of others: out.'],
   press: 'Any key or button joins', tap: 'Tap a place to join', one: 'One more is needed',
-  start: 'Start', hold: 'or hold your button', tapHold: 'Tap your button: another tail. Hold: start.', pressTail: 'Tap your button: another tail', tapTail: 'Tap your place: another tail', leave: 'Leave', leaves: (name: string) => `${name} leaves`, again: 'Again', change: 'Change',
+  start: 'Start', hold: 'or hold your button', tapHold: 'Tap your button: another tail. Hold: start.', pressTail: 'Tap your button: another tail', tapTail: 'Tap your place: another tail', leave: 'Leave', leaves: (name: string) => `${name} leaves`, again: 'Again', change: 'Change', open: 'Open',
   free: 'Free', computer: 'Computer',
   rows: { fill: 'Computer players', grade: 'Difficulty', mode: 'Mode', length: 'Length', map: 'Map', volume: 'Volume', design: 'Design', spheres: 'Spheres', music: 'Music' },
   none: 'none', upTo: (n: number) => `up to ${n}`,

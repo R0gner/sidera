@@ -6,11 +6,15 @@ import { GRADES, LENGTHS, MAPS, MODES, MOST_PLAYERS, type Grade, type Length, ty
 
 export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; mode: Versus; map: string | null; /** 0 to 5 */ volume: number; /** From the design lab */ design: Design; spheres: SphereLook; music: Music }
 export const FILLS: readonly number[] = [0, 2, 3, 4, 5, 6, 7, 8];
-const KEY = 'sidera', DEFAULT: Options = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, design: 'chart', spheres: 'plain', music: 'before' };
+const KEY = 'sidera';
+export const DEFAULT: Readonly<Options> = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, design: 'poster', spheres: 'moons', music: 'before' };
+/** Until the second form everything was written down, also what nobody had chosen: in the first one these two say nothing */
+const FORM = 2, UNCHOSEN = { design: 'chart', spheres: 'plain' } as const;
 
 /** From the store anything may come */
 export function checked(from: unknown): Options {
-  const o = (typeof from === 'object' && from ? from : {}) as Partial<Record<keyof Options, unknown>>;
+  const o = { ...(typeof from === 'object' && from ? from : {}) } as Partial<Record<keyof Options | 'form', unknown>>;
+  if (o.form !== FORM) for (const key of ['design', 'spheres'] as const) if (o[key] === UNCHOSEN[key]) delete o[key];
   return {
     fill: FILLS.includes(o.fill as number) && (o.fill as number) <= MOST_PLAYERS ? (o.fill as number) : DEFAULT.fill,
     grade: Object.keys(GRADES).includes(o.grade as string) ? (o.grade as Grade) : DEFAULT.grade,
@@ -23,9 +27,11 @@ export function checked(from: unknown): Options {
     music: MUSIC_IDS.includes(o.music as Music) ? (o.music as Music) : DEFAULT.music,
   };
 }
+/** What is written down: only what is not as it is at first, so that whoever has chosen nothing gets what is new */
+export const written = (options: Options): object => ({ form: FORM, ...Object.fromEntries(Object.entries(options).filter(([key, value]) => value !== DEFAULT[key as keyof Options])) });
 export function load(): Options {
   try { return checked(JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { return { ...DEFAULT }; }
 }
 export function save(options: Options): void {
-  try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { /* private window: only for this time */ }
+  try { localStorage.setItem(KEY, JSON.stringify(written(options))); } catch { /* private window: only for this time */ }
 }

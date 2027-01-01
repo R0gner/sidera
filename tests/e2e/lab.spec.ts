@@ -16,7 +16,7 @@ test('by keys alone in the middle of a round: the spheres behind it change at on
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Design lab' })).toBeVisible();
-  await expect(value(page)).toHaveText('Plain');
+  await expect(value(page)).toHaveText('Moons');
   await page.keyboard.press('ArrowDown');
   // One of them, beside the page that lies above it
   const painted = (): Promise<string> => page.evaluate(() => {
@@ -29,11 +29,11 @@ test('by keys alone in the middle of a round: the spheres behind it change at on
   const world = await page.evaluate(() => JSON.stringify((window as unknown as Inside).sidera.match!.world));
   expect(world).toBe(before);
   const seen = new Set([await painted()]);
-  for (const name of ['Moons', 'Globes', 'Satellites']) { await page.keyboard.press('ArrowRight'); await expect(value(page)).toHaveText(name); seen.add(await painted()); }
+  for (const name of ['Globes', 'Satellites', 'Plain']) { await page.keyboard.press('ArrowRight'); await expect(value(page)).toHaveText(name); seen.add(await painted()); }
   expect(seen.size).toBe(4);
   await page.keyboard.press('ArrowRight');
-  await expect(value(page)).toHaveText('Plain');
-  await page.keyboard.press('ArrowLeft');
+  await expect(value(page)).toHaveText('Moons');
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
   await expect(value(page)).toHaveText('Satellites');
   // Back leads to the menu first, and from there to the round
   await page.keyboard.press('Escape');
@@ -53,7 +53,7 @@ test('with a controller alone, on the first page', async ({ page }) => {
   await pad(page, 9);
   await pad(page, 13); await pad(page, 13); await pad(page, 0);
   await pad(page, 13); await pad(page, 15);
-  await expect(value(page)).toHaveText('Moons');
+  await expect(value(page)).toHaveText('Globes');
   await pad(page, 2);
   await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible();
   await pad(page, 0);
@@ -70,7 +70,7 @@ test('the sample moves, and shows free spheres and those of players', async ({ p
   await page.locator('h1').waitFor();
   await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.pause(); g.above = 'lab'; g.resized(); });
   const picture = (): Promise<string> => page.locator('.sample').evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-  for (const name of ['Plain', 'Moons', 'Globes', 'Satellites']) {
+  for (const name of ['Moons', 'Globes', 'Satellites', 'Plain']) {
     await expect(value(page)).toHaveText(name);
     const first = await picture();
     await expect.poll(picture).not.toBe(first);
@@ -92,9 +92,9 @@ test('another design changes everything at once, in the middle of a round, and t
   const world = (): Promise<string> => page.evaluate(() => JSON.stringify((window as unknown as Inside).sidera.match!.world)), before = await world();
   // What lies beside the sheet, and the colours of the pages
   const seen = (): Promise<string> => page.evaluate(() => { const c = document.querySelector('canvas')!, [r, g, b] = c.getContext('2d')!.getImageData(Math.round(c.width * 0.02), Math.round(c.height * 0.5), 1, 1).data; return `${r} ${g} ${b}`; }), night = (): Promise<string> => page.evaluate(() => `${getComputedStyle(document.body).backgroundColor} ${document.querySelector('meta[name="theme-color"]')!.getAttribute('content')}`);
-  await expect(design(page)).toHaveText('Star chart');
+  await expect(design(page)).toHaveText('Poster');
   const fields = new Set([await seen()]), nights = new Set([await night()]);
-  for (const name of ['Spaceship', 'Poster', 'Glowing']) {
+  for (const name of ['Glowing', 'Star chart', 'Spaceship']) {
     await page.keyboard.press('ArrowRight');
     await expect(design(page)).toHaveText(name);
     await page.waitForTimeout(150);
@@ -104,7 +104,7 @@ test('another design changes everything at once, in the middle of a round, and t
   expect(await world()).toBe(before);
   await page.reload();
   await page.locator('h1').waitFor();
-  expect(await page.evaluate(() => [(window as unknown as Inside).sidera.options.design, document.documentElement.dataset['design']])).toEqual(['glow', 'glow']);
+  expect(await page.evaluate(() => [(window as unknown as Inside).sidera.options.design, document.documentElement.dataset['design']])).toEqual(['ship', 'ship']);
   expect(wrong).toEqual([]);
 });
 
@@ -143,13 +143,24 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Menü' }).tap();
     // A page takes no tap in its first moment
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'Designlabor' }).tap();
-    await page.getByRole('button', { name: 'Kugeln: Weniger' }).tap();
+    await page.locator('.sheet').getByRole('button', { name: 'Designlabor' }).tap();
+    await page.getByRole('button', { name: 'Kugeln: Mehr' }).tap(); await page.getByRole('button', { name: 'Kugeln: Mehr' }).tap();
     await expect(value(page)).toHaveText('Trabanten');
     await page.waitForTimeout(600);
     await page.locator('.lab').getByRole('button', { name: 'Zurück' }).tap();
     await expect(page.getByRole('heading', { name: 'Menü' })).toBeVisible();
     expect(await look(page)).toBe('satellites');
+    await page.waitForTimeout(600);
+    // From the first page it is one tap, and back leads there
+    await page.locator('.sheet').getByRole('button', { name: 'Zurück' }).tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Designlabor' }).tap();
+    await expect(page.getByRole('heading', { name: 'Designlabor' })).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.locator('.lab').getByRole('button', { name: 'Zurück' }).tap();
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('.sheet')).toHaveCount(0);
   });
 });
 

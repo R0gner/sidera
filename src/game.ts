@@ -29,7 +29,7 @@ const QUIET = 1.5, NEWS = 5;
 export type Page = 'home' | 'match' | 'done';
 export type Above = 'menu' | 'lab' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
-export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void }
+export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void; /** A way to another page, on a page where presses belong to whoever plays: right leads there as well */ into?: true }
 
 export class Game {
   page: Page = 'home';
@@ -49,6 +49,8 @@ export class Game {
   readonly lobby: Lobby | null;
   /** Is called whenever something of the pages is another */
   changed: () => void = () => undefined;
+  /** What the design lab was opened from */
+  private labFrom: Above = null;
   private readonly screen = new FullScreen(() => this.show());
   private readonly sound: Sound;
   private readonly canvas: HTMLCanvasElement;
@@ -168,7 +170,7 @@ export class Game {
       return [
         { id: 'on', text: this.running ? t.goOn : t.close, press: () => this.goOn() },
         { id: 'volume', text: t.rows.volume, value: `${o.volume}`, turn: (by) => this.set({ volume: Math.min(5, Math.max(0, o.volume + by)) }) },
-        { id: 'lab', text: t.lab, press: () => { this.sound.ready(); this.open(this.page, 'lab'); } },
+        { id: 'lab', text: t.lab, press: () => this.intoLab() },
         ...(full ? [{ id: 'full', text: this.screen.on ? t.window : t.full, press: () => this.screen.toggle() }] : []),
         ...(this.running ? [{ id: 'stop', text: t.stop, press: () => this.open('match', 'ask') }] : []),
         ...(this.lobby ? [{ id: 'games', text: t.games, press: () => this.lobby!.leave() }] : []),
@@ -180,12 +182,13 @@ export class Game {
     if (this.page === 'match') return [];
     const maps: (string | null)[] = [null, ...MAPS.map((m) => m.id)];
     return [
-      // How one plays comes first. The last row is only there while a computer player is, so nothing moves when it comes or goes.
+      // How one plays comes first. The difficulty is the last row, and only there while a computer player is, so nothing moves when it comes or goes.
       { id: 'mode', text: t.rows.mode, value: t.modes[o.mode], note: t.about[o.mode], turn: (by) => this.set({ mode: round(MODES, o.mode, by) }) },
       { id: 'length', text: t.rows.length, value: t.to(t.lengths[o.length], goalOf(Math.max(2, this.lineup.length), o.length)), turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
       { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
       ...(this.lineup.some((p) => p.bot) ? [{ id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by: 1 | -1) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) }] : []),
+      { id: 'lab', text: t.lab, press: () => this.intoLab(), into: true },
     ];
   }
 
@@ -227,8 +230,9 @@ export class Game {
   }
   home(): void { this.match = null; this.chance = COLORS.map(anyTail); this.named(); this.open('home'); }
   pause(): void { if (this.above) return; this.open(this.page, 'menu'); }
-  /** Back to the menu, where one has come from */
-  private outOfLab(): void { this.open(this.page, 'menu'); this.chosen = this.items.findIndex((it) => it.id === 'lab'); this.show(); }
+  private intoLab(): void { this.labFrom = this.above; this.sound.ready(); this.open(this.page, 'lab'); }
+  /** Back to where one has come from */
+  private outOfLab(): void { this.open(this.page, this.labFrom); this.chosen = this.items.findIndex((it) => it.id === 'lab'); this.show(); }
   goOn(): void { this.still = AGAIN; this.open(this.page); }
 
   /** Somebody has come or left in the lobby */
@@ -286,7 +290,7 @@ export class Game {
     const { items } = this, item = items[this.chosen];
     switch (what) {
       case 'up': case 'down': if (items.length) this.choose(what); break;
-      case 'left': case 'right': if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
+      case 'left': case 'right': if (what === 'right' && item?.into) { this.does('ok'); return; } if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
       case 'ok': if (item?.press) { this.sound.menu(true); item.press(); } break;
       case 'back': case 'menu': if (this.above === 'lab') { this.outOfLab(); return; } if (this.above) this.goOn(); else this.pause(); return;
     }
@@ -335,7 +339,9 @@ export class Game {
     for (const what of whats) {
       if (this.above !== above || this.page !== page) break;
       // On these pages whoever plays has nothing but their button: it joins, and held it begins. In a lobby going back opens the menu.
-      const only = !above && (what === 'ok' || (what === 'back' && (!this.lobby || page === 'match')));
+      // Somebody who does not play with this button may press what is chosen: otherwise they would join instead
+      const opens = what === 'ok' && !above && page === 'home' && !!this.items[this.chosen]?.into && !downs.some((d) => this.seats.of(d.source));
+      const only = !above && !opens && (what === 'ok' || (what === 'back' && (!this.lobby || page === 'match')));
       if (!only && !(page === 'match' && !above && what !== 'menu')) this.does(what);
     }
     if (this.page === page && this.above === above && !above) for (const d of downs) this.down(d);
