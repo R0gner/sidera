@@ -1,6 +1,6 @@
 /** On its own address: joining, leaving, and a match with each input alone */
 import { expect, test, type Page } from '@playwright/test';
-import { listening, hold, LETTERS, pad, tight, until, withPad, wrong, type Inside } from './helpers.ts';
+import { listening, hold, LETTERS, opened, pad, tight, until, withPad, wrong, type Inside } from './helpers.ts';
 
 const people = (page: Page) => page.locator('.place.person');
 test('a key joins, every tap brings another tail, and after the last one the place is free again', async ({ page }) => {
@@ -144,8 +144,10 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   await page.keyboard.press('Escape');
   await expect(page.locator('.sheet')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(page.getByText('Pause')).toBeVisible();
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
+  await expect(page.getByText('Stop this match?')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(people(page)).toHaveCount(8);
@@ -198,9 +200,9 @@ test.describe('on a phone', () => {
     await page.touchscreen.tap(700, 200);
     expect(await heard).toBe(6);
     await page.getByRole('button', { name: 'Menü' }).tap();
-    await page.waitForTimeout(600);
+    await opened(page.getByRole('button', { name: 'Partie beenden' }));
     await page.getByRole('button', { name: 'Partie beenden' }).tap();
-    await page.waitForTimeout(600);
+    await opened(page.getByRole('button', { name: 'Ja, beenden' }));
     await page.getByRole('button', { name: 'Ja, beenden' }).tap();
     await expect(people(page)).toHaveCount(2);
   });

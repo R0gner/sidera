@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { lookAt, surfaceText } from 'couchgames-sdk/playwright';
 import type { Game } from '../../src/game.ts';
 
@@ -24,23 +24,34 @@ export async function hold(page: Page, key: string): Promise<void> {
   await page.waitForTimeout(900);
   await page.keyboard.up(key);
 }
-/** Goes on until the match is somewhere, without waiting for it */
-export const until = (page: Page, phase: string): Promise<void> => page.evaluate((to) => {
-  const game = (window as unknown as Inside).sidera;
-  for (let i = 0; i < 400_000 && game.match && game.match.phase !== to; i++) game.skip(1);
-}, phase);
+/**
+ * After a press that opens or closes a page the next one has to wait for what one would see first: what comes in the same picture is
+ * dropped, and that is meant. This is for a click or a tap, which a page does not take in its first moment either.
+ */
+export async function opened(what: Locator): Promise<void> { await expect(what).toBeVisible(); await what.page().waitForTimeout(600); }
+/** Goes on until the match is somewhere, without waiting for it. The match itself may still have to begin. */
+export const until = async (page: Page, phase: string): Promise<void> => {
+  await page.waitForFunction(() => !!(window as unknown as Inside).sidera?.match);
+  await page.evaluate((to) => {
+    const game = (window as unknown as Inside).sidera;
+    for (let i = 0; i < 400_000 && game.match && game.match.phase !== to; i++) game.skip(1);
+  }, phase);
+};
 /** A controller that the test presses */
 export const withPad = (page: Page): Promise<unknown> => page.addInitScript(() => {
   const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
   Object.assign(window, { pad });
   navigator.getGamepads = () => [pad, null, null, null] as unknown as (Gamepad | null)[];
 });
+/** Two pictures: a controller is only asked once for each, and where they are late a short press would lie between two of them */
+const pictures = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
 export const pad = async (page: Page, button: number, ms = 100): Promise<void> => {
   const set = (on: boolean) => page.evaluate(([b, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[b as number] = { pressed: !!on, value: Number(on) }; }, [button, on] as const);
+  await pictures(page);
   await set(true);
-  await page.waitForTimeout(ms);
+  await Promise.all([page.waitForTimeout(ms), pictures(page)]);
   await set(false);
-  await page.waitForTimeout(100);
+  await Promise.all([page.waitForTimeout(100), pictures(page)]);
 };
 /** From now on whatever goes to the loudspeakers is measured on its way: says how strong the last half second was. Before the page is opened. */
 export async function listening(page: Page): Promise<() => Promise<number>> {

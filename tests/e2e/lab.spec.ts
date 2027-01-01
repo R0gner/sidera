@@ -1,6 +1,6 @@
 /** The design lab: what it changes is seen at once, also in the middle of a round, and stays on this device */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, listening, pad, until, withPad, type Inside } from './helpers.ts';
+import { hold, listening, opened, pad, until, withPad, type Inside } from './helpers.ts';
 
 const look = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as Inside).sidera.options.spheres);
 const value = (page: Page) => page.locator('.lab .row', { hasText: /^(Spheres|Kugeln)/ }).locator('.value'), design = (page: Page) => page.locator('.lab .row', { hasText: /^Design/ }).locator('.value');
@@ -50,16 +50,20 @@ test('with a controller alone, on the first page', async ({ page }) => {
   await withPad(page);
   await page.goto('/');
   await page.locator('h1').waitFor();
+  const menu = page.getByRole('heading', { name: 'Menu' }), lab = page.getByRole('heading', { name: 'Design lab' });
   await pad(page, 9);
+  await expect(menu).toBeVisible();
   await pad(page, 13); await pad(page, 13); await pad(page, 0);
+  await expect(lab).toBeVisible();
   await pad(page, 13); await pad(page, 15);
   await expect(value(page)).toHaveText('Globes');
   await pad(page, 2);
-  await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible();
+  await expect(menu).toBeVisible();
   await pad(page, 0);
+  await expect(lab).toBeVisible();
   // The menu button leads back as well: to the menu, and from there out of it
   await pad(page, 9);
-  await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible();
+  await expect(menu).toBeVisible();
   await pad(page, 9);
   await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('.place.person')).toHaveCount(0);
@@ -141,23 +145,20 @@ test.describe('on a phone', () => {
   test('with fingers alone', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Menü' }).tap();
-    // A page takes no tap in its first moment
-    await page.waitForTimeout(600);
+    await opened(page.getByRole('heading', { name: 'Menü' }));
     await page.locator('.sheet').getByRole('button', { name: 'Designlabor' }).tap();
     await page.getByRole('button', { name: 'Kugeln: Mehr' }).tap(); await page.getByRole('button', { name: 'Kugeln: Mehr' }).tap();
     await expect(value(page)).toHaveText('Trabanten');
     await page.waitForTimeout(600);
     await page.locator('.lab').getByRole('button', { name: 'Zurück' }).tap();
-    await expect(page.getByRole('heading', { name: 'Menü' })).toBeVisible();
+    await opened(page.getByRole('heading', { name: 'Menü' }));
     expect(await look(page)).toBe('satellites');
-    await page.waitForTimeout(600);
     // From the first page it is one tap, and back leads there
     await page.locator('.sheet').getByRole('button', { name: 'Zurück' }).tap();
     await expect(page.locator('.sheet')).toHaveCount(0);
     await page.waitForTimeout(600);
     await page.getByRole('button', { name: 'Designlabor' }).tap();
-    await expect(page.getByRole('heading', { name: 'Designlabor' })).toBeVisible();
-    await page.waitForTimeout(600);
+    await opened(page.getByRole('heading', { name: 'Designlabor' }));
     await page.locator('.lab').getByRole('button', { name: 'Zurück' }).tap();
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('.sheet')).toHaveCount(0);
