@@ -9,7 +9,7 @@ import { soft, type Picture, type SeenSphere } from './scene.ts';
 import type { Sign } from './signs.ts';
 import { sphere, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
-import { arrival, barrier, bars, beacon, beams, beats, colossus, cushions, door, fragments, goal, grates, lock, loose, marks, walls, wheels } from './voyage.ts';
+import { arrival, barrier, bars, beacon, beams, beats, closing, colossus, cushions, darkness, door, flares, fragments, goal, grates, lock, loose, marks, slings, star, walls, watch, wheels } from './voyage.ts';
 import { Wall } from './wall.ts';
 
 /** Where the sky is in the window, in pixels of the page */
@@ -96,6 +96,14 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   // What is in the sky ends at its line, also where that gives way. Swinging back it covers nothing.
+  /** In the dark what lies still comes first, then the cover, and above it whoever plays and all that is hostile */
+  const sky = (p: Picture, by: { x: number; y: number } = { x: 0, y: 0 }): void => {
+    const { voyage } = p;
+    if (!voyage?.dark) { look.sky(brush, p, frame, spheres); return; }
+    look.sky(brush, { ...p, stars: [], leaving: [], spheres: [], ready: false }, frame, spheres);
+    ctx.save(); ctx.translate(-by.x, -by.y); darkness(brush, voyage, frame.width, frame.height, frame.scale * Math.min(dense, 1.5)); ctx.restore();
+    look.sky(brush, { ...p, planets: p.stars.length ? p.planets.slice(0, 1) : [], mouths: [], rings: [], waves: [] }, frame, spheres);
+  };
   const inside = new Wall(frame, picture.walls.filter((w) => w.deep > 0)), brush = new Brush(ctx, looks, ink);
   inside.trace(ctx, 0); ctx.clip();
   // From level to level both skies are there, each so far beside its place
@@ -104,7 +112,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
     look.fields(brush, p);
     if (!p.voyage) return;
     const { voyage, time } = p;
-    wheels(brush, voyage); beams(brush, voyage); walls(brush, voyage); bars(brush, voyage); beats(brush, voyage); marks(brush, voyage, time); cushions(brush, voyage); grates(brush, voyage); loose(brush, voyage); barrier(brush, voyage); lock(brush, voyage); door(brush, voyage, time); beacon(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time); colossus(brush, voyage, time);
+    slings(brush, voyage, time); flares(brush, voyage); wheels(brush, voyage); beams(brush, voyage); walls(brush, voyage); bars(brush, voyage); beats(brush, voyage); marks(brush, voyage, time); cushions(brush, voyage); grates(brush, voyage); loose(brush, voyage); barrier(brush, voyage); lock(brush, voyage); door(brush, voyage, time); beacon(brush, voyage, time); watch(brush, voyage, time); star(brush, voyage, time); goal(brush, voyage, time); fragments(brush, voyage, time); colossus(brush, voyage, time); closing(brush, voyage, frame.width, frame.height);
   };
   if (before) beside(before, () => ground(before.picture));
   if (slide) beside(slide, () => ground(picture)); else ground(picture);
@@ -114,10 +122,12 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   inside.trace(ctx, 0); ctx.clip();
-  if (before) beside(before, () => { look.sky(brush, before.picture, frame, spheres); if (before.picture.voyage) arrival(brush, before.picture.voyage, frame.width); });
-  if (slide) { beside(slide, () => look.sky(brush, { ...picture, stars: [], leaving: [] }, frame, spheres)); beside({ ...slide, opacity: 1 }, () => look.sky(brush, { ...picture, planets: [], spheres: [], mouths: [], rings: [], waves: [] }, frame, spheres)); } else look.sky(brush, picture, frame, spheres);
+  if (before) beside(before, () => { sky(before.picture); if (before.picture.voyage) arrival(brush, before.picture.voyage, frame.width); });
+  if (slide) { beside(slide, () => sky({ ...picture, stars: [], leaving: [] }, slide)); beside({ ...slide, opacity: 1 }, () => look.sky(brush, { ...picture, planets: [], spheres: [], mouths: [], rings: [], waves: [] }, frame, spheres)); } else sky(picture);
   if (picture.voyage) arrival(brush, picture.voyage, frame.width);
   ctx.restore();
+  // The cover lies over the sign of the menu as well, and that is always there
+  if (edge && picture.voyage?.dark) { ctx.setTransform(dense, 0, 0, dense, 0, 0); look.margin(brush, edge); ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense); }
   look.wall(brush, new Wall(frame, picture.walls));
   if (!glory) return;
   ctx.setTransform(dense, 0, 0, dense, 0, 0);

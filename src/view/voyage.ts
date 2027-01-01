@@ -89,6 +89,88 @@ export function grates(b: Brush, { grates: all }: SeenVoyage): void {
 export function loose(b: Brush, { loose: all }: SeenVoyage): void {
   for (const { x, y, field, turns } of all) { b.faint(0.6, () => b.broken(x, y, field + 1.3, 20, 0.35, 0, b.ink.print, 0.35)); turns.forEach(({ place, left }, i) => b.ring(x, y, field + 1.3 + i * 0.7, b.color(place), 0.45, -TURN / 4, -TURN / 4 + TURN * left)); }
 }
+/** Light that puts out comes from a sun. Always there: how far it gets, with every shade. It fills from the sun on, and when it is full it burns, with thorns all around it. */
+export function flares(b: Brush, { flares: all }: SeenVoyage): void {
+  const { ctx } = b, { print } = b.ink;
+  for (const { x, y, reach, edge, glows, burns, opacity } of all) b.faint(opacity, () => {
+    const trace = (part: number): void => { ctx.beginPath(); edge.forEach(([px, py]) => { const far = Math.hypot(px - x, py - y), to = Math.min(1, (part * reach) / far); ctx.lineTo(x + (px - x) * to, y + (py - y) * to); }); ctx.closePath(); };
+    ctx.strokeStyle = print; ctx.fillStyle = print; ctx.lineJoin = 'round';
+    b.faint(0.45 + 0.4 * glows, () => { trace(1); ctx.lineWidth = 0.28; ctx.stroke(); });
+    if (glows) { b.faint(0.16, () => { trace(glows); ctx.fill(); }); b.faint(0.8, () => { trace(glows); ctx.lineWidth = 0.35; ctx.stroke(); }); }
+    if (burns) b.faint(Math.min(1, burns * 2, (1 - burns) * 8 + 0.4), () => b.faint(0.45, () => { trace(1); ctx.fill(); }));
+    // Thorns where it ends by itself, and none along a shade
+    b.faint(burns ? 1 : 0.45 + 0.4 * glows, () => { ctx.lineWidth = 0.3; ctx.beginPath(); edge.forEach(([px, py], i) => { if (i % 3 || Math.hypot(px - x, py - y) < reach - 0.01) return; const nx = (px - x) / reach, ny = (py - y) / reach; ctx.moveTo(px, py); ctx.lineTo(px + nx * 1.1, py + ny * 1.1); }); ctx.stroke(); });
+  });
+}
+/** What is left of the sky: outside of it is nothing, and thorns stand all along its edge */
+export function closing(b: Brush, { closed }: SeenVoyage, width: number, height: number): void {
+  if (!closed) return;
+  const { ctx } = b, { print, hole } = b.ink, x = (width / 2) * closed, y = (height / 2) * closed, w = width - 2 * x, h = height - 2 * y;
+  ctx.fillStyle = hole; ctx.beginPath(); ctx.rect(-9, -9, width + 18, height + 18); ctx.rect(x, y, w, h); ctx.fill('evenodd');
+  ctx.strokeStyle = print; ctx.lineWidth = 0.45; ctx.strokeRect(x, y, w, h);
+  ctx.lineWidth = 0.3; ctx.beginPath();
+  for (let i = 1.3; i < w; i += 2.6) for (const [from, to] of [[y, y + 1.1], [y + h, y + h - 1.1]] as const) { ctx.moveTo(x + i, from); ctx.lineTo(x + i, to); }
+  for (let i = 1.3; i < h; i += 2.6) for (const [from, to] of [[x, x + 1.1], [x + w, x + w - 1.1]] as const) { ctx.moveTo(from, y + i); ctx.lineTo(to, y + i); }
+  ctx.stroke();
+}
+/** It falls into itself: its rays get shorter with each mark */
+export function star(b: Brush, { star: it, goal: { x, y } }: SeenVoyage, time: number): void {
+  if (!it || !it.left) return;
+  const { gold, print } = b.ink, r = VOYAGE.goal + 2.6, long = 1 + 5 * it.left;
+  b.faint(Math.min(1, it.left * 3), () => { b.faint(0.16, () => b.disc(x, y, r + long * 0.6, gold)); b.ring(x, y, r, print, 0.3); b.ticks(x, y, r + long, 24, (i) => (i % 2 ? long * 0.5 : long), gold, 0.5, time * 0.08); });
+}
+/** The closer to it the quicker */
+export function slings(b: Brush, { slings: all }: SeenVoyage, time: number): void {
+  for (const { x, y, size, field } of all) for (let i = 0; i < 4; i++) { const r = size + 2.2 + (i * (field - size - 4)) / 4; b.faint(0.75 - i * 0.16, () => b.broken(x, y, r, 3, 0.16, (time * 9) / r, b.ink.print, 0.4)); }
+}
+/** The one that lights up the sky, and how long it still does */
+export function watch(b: Brush, { watch: it }: SeenVoyage, time: number): void {
+  if (!it) return;
+  const { x, y, size, left } = it, { gold } = b.ink, from = size + 1;
+  b.ring(x, y, from, gold, 0.35); b.ticks(x, y, from + 2.4, 8, () => 1.5, gold, 0.4, time * 0.12);
+  if (left) b.ring(x, y, from + 3.3, gold, 0.6, -TURN / 4, -TURN / 4 + TURN * left);
+}
+/**
+ * The dark, as a cover of its own: hatched like a place no chart knows, so that nobody takes it for an empty sky, and opaque, so that it
+ * hides the same on every screen. Where it ends is a line, and there is no half light in which one screen shows more than another.
+ */
+let sheet: HTMLCanvasElement | null = null;
+/** The cover without any light in it, painted once for a window and a design */
+let cloth: { key: string; paper: HTMLCanvasElement } | null = null;
+function clothOf({ ink: { asleep, night, hole } }: Brush, w: number, h: number, scale: number): HTMLCanvasElement {
+  const key = [w, h, scale, asleep, night].join(' ');
+  if (cloth?.key === key) return cloth.paper;
+  const paper = cloth?.paper ?? document.createElement('canvas'), on = paper.getContext('2d', { alpha: false })!, wide = w / scale, high = h / scale;
+  paper.width = w; paper.height = h; on.scale(scale, scale);
+  on.fillStyle = night; on.fillRect(0, 0, wide, high);
+  on.fillStyle = hole; on.globalAlpha = 0.45; on.fillRect(0, 0, wide, high);
+  on.globalAlpha = 0.42; on.strokeStyle = asleep; on.lineWidth = 0.22; on.beginPath();
+  for (let x = -high; x < wide; x += 3.4) { on.moveTo(x, high); on.lineTo(x + high, 0); }
+  on.stroke();
+  cloth = { key, paper };
+  return paper;
+}
+export function darkness(b: Brush, { dark }: SeenVoyage, width: number, height: number, scale: number): void {
+  if (!dark || dark.opacity <= 0) return;
+  const { ctx } = b, { around, lights, opacity } = dark, { print } = b.ink, out = 2, w = Math.ceil((width + out * 2) * scale), h = Math.ceil((height + out * 2) * scale);
+  sheet ??= document.createElement('canvas');
+  if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; }
+  const on = sheet.getContext('2d')!, disc = (x: number, y: number, r: number): void => { on.beginPath(); on.arc(x, y, Math.max(0, r), 0, TURN); };
+  on.setTransform(1, 0, 0, 1, 0, 0); on.globalCompositeOperation = 'source-over'; on.globalAlpha = 1; on.clearRect(0, 0, w, h);
+  on.setTransform(scale, 0, 0, scale, out * scale, out * scale);
+  on.save();
+  if (around) { disc(around.x, around.y, around.r); on.clip(); }
+  on.save(); on.setTransform(1, 0, 0, 1, 0, 0); on.drawImage(clothOf(b, w, h, scale), 0, 0); on.restore();
+  on.globalAlpha = 0.75; on.strokeStyle = print;
+  // The line around all lights together: all of them, and then everything inside of any of them is taken away
+  for (const { x, y, r } of lights) { on.lineWidth = 0.6; disc(x, y, r); on.stroke(); }
+  if (around) { on.lineWidth = 1; disc(around.x, around.y, around.r); on.stroke(); }
+  on.restore();
+  on.globalCompositeOperation = 'destination-out'; on.globalAlpha = 1;
+  for (const { x, y, r } of lights) { disc(x, y, r); on.fill(); }
+  // Exactly point on point where it can be: that is quickest, and nothing gets blurred
+  b.faint(opacity, () => ctx.drawImage(sheet!, -out, -out, w / scale, h / scale));
+}
 /** As large as nothing else, and hostile: thorns outside, a shell for each time it has to be hit, and what is left of one flies off */
 export function colossus(b: Brush, { colossus: it }: SeenVoyage, time: number): void {
   if (!it || !it.grown) return;

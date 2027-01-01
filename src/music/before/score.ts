@@ -238,6 +238,7 @@ export class Score {
         case 'refused': this.play('key', at, this.near(this.style.key + 12), 0.35, e.star, 0.3); break;
         case 'push': this.touch(at, e.star, this.near(this.style.key + 19), 0.4, 0.6); break;
         case 'cushion': this.touch(at, e.star, this.near(this.style.key + 7), 0.25 + 0.3 * e.hard, 0.6); break;
+        case 'flare': this.play('low', at, this.near(this.style.key), 0.4, NOBODY, 2, 0); this.play('air', at, this.near(this.style.key + 12), 0.4, NOBODY, 0.8); break;
         case 'meet': this.touch(at, e.star, this.near(this.style.key + 26), 0.1 + 0.3 * e.hard, 0.4); break;
         case 'bump': this.touch(at, e.star, this.near(this.style.key + 14), 0.6, 0.8); break;
         // There it is, for whoever is quick

@@ -44,7 +44,7 @@ export interface Wave { id: number; x: number; y: number; radius: number; owner:
 /** Something that can be pushed. rests: steps since it lies where it does not belong, less than 0: it is just coming again. times: how often it has come. by: the place of whoever pushed it last, and one more, 0: nobody. */
 export interface Ball { x: number; y: number; vx: number; vy: number; foe: boolean; rests: number; times: number; by: number }
 /** What has happened in this try of a level. balls: where they are. pressed: steps that each switch stays so. colossus: where it is, and where it is thrown for so many steps. held: how often each star has gone around its planet, by place. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. hands: how far those of the clock have turned. wound: how far somebody has gone around each of its marks, in turns. far: the last planet of the way that somebody has held on to. */
-export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; hands: readonly number[]; wound: readonly number[]; balls: readonly Ball[]; pressed: readonly number[]; colossus: { x: number; y: number; dx: number; dy: number; stunned: number } | null; held: Readonly<Record<number, number>>; far: number }
+export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; hands: readonly number[]; wound: readonly number[]; balls: readonly Ball[]; pressed: readonly number[]; colossus: { x: number; y: number; dx: number; dy: number; stunned: number } | null; held: Readonly<Record<number, number>>; far: number; /** Planets that somebody has held on to */ seen: readonly number[]; /** Steps that the beacon still lights up the sky */ bright: number; /** When the last mark was lit */ since: number; /** How far the sky has closed in, 0 to 1, and how much of that it still gives back */ edge: number; back: number }
 
 export interface World {
   /** Only in a voyage */
@@ -82,6 +82,8 @@ export type Happening =
   /** In a voyage: the beacon is lit, a barrier opens, a fragment is found. left: how many are still missing. */
   | { type: 'beacon' | 'open'; star: number; x: number; y: number }
   | { type: 'fragment'; star: number; x: number; y: number; left: number }
+  /** A sun flares up */
+  | { type: 'flare'; x: number; y: number }
   /** Through a wormhole, in at this end of it. x, y: where it went in, then where it came out. */
   | { type: 'through'; star: number; mouth: number; x: number; y: number; toX: number; toY: number }
   | { type: 'carried'; sphere: number; mouth: number; x: number; y: number; toX: number; toY: number }

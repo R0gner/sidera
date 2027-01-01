@@ -284,6 +284,8 @@ export class Score {
         case 'push': { const when = this.soon(at); this.play('knock', when, 62, 0.35, PANS[e.star % 8]!, e.star); this.voice(when, e.star, HOMES[e.star % 8]! - 1, 0.35); break; }
         // Springy things and balls knock higher the harder they are met
         case 'cushion': this.play('knock', at, 50, 0.3 + 0.35 * e.hard, PANS[e.star % 8]!, e.star); break;
+        // Light that comes as a wave: low, and air above it
+        case 'flare': this.play('low', at, 38, 0.3); this.play('air', at, LADDER[2]!, 0.35); break;
         case 'meet': this.play('knock', at, 69, 0.12 + 0.35 * e.hard, PANS[e.star % 8]!, e.star); break;
         // The larger the lower. The edge of the sky says nothing.
         case 'bounce': if (e.planet !== NOBODY) this.play('knock', at, nearest([42, 45, 50, 54, 57], 55 - 8 * Math.log2((this.match?.world.planets[e.planet]?.size ?? 3) / 2.5)), 0.6, PANS[e.star % 8]!, e.star); break;

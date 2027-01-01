@@ -154,7 +154,7 @@ export class Pages {
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
-      case 'done': return [make('h1.glory', {}, match!.settings.mode === 'voyage' ? t.home : (t.won[game.said.match] ?? t.won[0]!)(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, ...(match!.settings.mode === 'voyage' ? [] : [this.standing(match!)]), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
+      case 'done': return [make('h1.glory', {}, match!.settings.mode === 'voyage' ? t.home : (t.won[game.said.match] ?? t.won[0]!)(game.who(match!.winner).name)), ...(game.items.length ? [make('div.sheet.done', {}, ...(match!.settings.mode === 'voyage' ? [make('h2', {}, `${t.levels[match!.world.map]}: ${t.through(match!.tries!)}`)] : [this.standing(match!)]), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))] : [])];
       case 'match': {
         if (match!.settings.mode === 'voyage') return match!.phase === 'fly' ? [] : [this.level(match!)];
         if (match!.phase === 'ready') return [this.title(match!)];

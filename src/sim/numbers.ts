@@ -110,6 +110,15 @@ export const VOYAGE = {
   /** From then on a press counts. On the way into a new level it waits for that, and before a new try nobody is to be seen yet. */
   lands: seconds(0.5), seen: seconds(0.15),
 } as const;
+/** What the last world of the voyage has of its own */
+export const DARK = {
+  /** A sun glows so long before it flares up, and burns so long. That is longer than a dash. */
+  glows: seconds(2), burns: seconds(0.5),
+  /** How quickly the sky opens again, as a part of its half in a second */
+  opens: 0.16,
+  /** Whoever goes round a black hole close to it and lets go is quicker for so long at most */
+  sling: seconds(1.5),
+} as const;
 /** What lies in a level of the voyage and can be pushed */
 export const BALLS = {
   /** What it gets of the flight of whoever pushes it, how quick it is at most, and how much of that is left after a second. Slower than `still` it lies. */
