@@ -1,9 +1,11 @@
 /** Paints a picture of src/view/scene.ts onto the canvas. What everything looks like is in atlas.ts. */
+import { NOBODY, RATE, SPHERE, STAR } from '../sim/index.ts';
 import { fields, ground, margin, sky } from './atlas.ts';
 import { Brush } from './brush.ts';
 import { figure, onTheSpot, wake, type Tail } from './figure.ts';
-import { COMET } from './look.ts';
-import type { Picture } from './scene.ts';
+import { COMET, INK, SIZES, TIMES } from './look.ts';
+import { soft, type Picture, type SeenSphere } from './scene.ts';
+import { SPHERES, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
 
 /** Where the sky is in the window, in pixels of the page */
@@ -29,12 +31,39 @@ export function portrait(canvas: HTMLCanvasElement, place: number, looks: (place
   comet(new Brush(canvas.getContext('2d')!, looks), { place, x: wide / 2, y: high / 2, wide }, dense, 1);
 }
 
+/** Seconds: of the whole sample, when the comet takes the sphere, and how long that one takes to be free again. slow: of the real speed, or nobody would see it at this size. */
+const SAMPLE = { loop: 4.5, take: 0.9, fades: 0.5, slow: 0.35 } as const;
+/** Spheres enlarged, for the design lab: a free one, one that a comet takes again and again, and some that belong to players */
+export function sampler(canvas: HTMLCanvasElement, look: SphereLook, looks: (place: number) => Looks, seconds: number): void {
+  const { clientWidth: wide, clientHeight: high } = canvas, dense = Math.min(3, devicePixelRatio), w = Math.round(wide * dense), h = Math.round(high * dense);
+  if (!w || !h) return;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext('2d')!, b = new Brush(ctx, looks), scale = Math.min(h / 6.4, w / 26), y = h / scale / 2, across = w / scale, t = seconds % SAMPLE.loop, since = t - SAMPLE.take;
+  const ball = (id: number, x: number, owner: number, fill = 1, taken = 1): void => { const s: SeenSphere = { id, owner, x, y, fill: owner === NOBODY ? 0 : fill, taken }; SPHERES[look](b, s, seconds); };
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = INK.night; ctx.fillRect(0, 0, w, h);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const count = across >= 30 ? 4 : 3, gap = (across - 16.8) / (count - 1), at = 8.6;
+  ball(1, 2.6, NOBODY);
+  for (let i = 0; i < count; i++) ball(3 + i, 14.2 + i * gap, i);
+  // From below on the left to above on the right. Its time is as slow as its way, so its tail is the one of the game.
+  const time = seconds * SAMPLE.slow, step = Math.floor(time * RATE + 1e-6), where = (when: number): { x: number; y: number } => { const far = (since * SAMPLE.slow - (time - when)) * STAR.speed; return { x: at + far * 0.6, y: y - far * 0.8 }; };
+  const star = { ...onTheSpot(0, 0, 0, 0, time), ...where(time), trail: [...Array.from({ length: SIZES.trail }, (_, i) => where((step - SIZES.trail + 1 + i) / RATE)), where(time)] };
+  // Gone before the edge would cut it
+  const seen = soft(Math.min(1, (y - 1.2 - Math.abs(star.y - y)) / 0.8));
+  if (seen > 0) b.faint(seen, () => wake(b, star));
+  if (since < 0) ball(2, at, NOBODY); else ball(2, at, 0, Math.min(1, (since * RATE) / SPHERE.young), Math.min(1, since / TIMES.taken));
+  const free = (t - SAMPLE.loop + SAMPLE.fades) / SAMPLE.fades;
+  if (free > 0) b.faint(soft(free), () => ball(2, at, NOBODY));
+  if (seen > 0) b.faint(seen, () => figure(b, star));
+}
+
 /** As fine as the screen is, but no more points than a phone or a television can fill every time */
 const MOST = 3_800_000;
 /** What does not move is painted once for a window */
 let back: { key: string; paper: HTMLCanvasElement } | null = null;
 
-export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null, glory: Triumph | null = null, shown: readonly Shown[] = [], seconds = 0): void {
+export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null, glory: Triumph | null = null, shown: readonly Shown[] = [], seconds = 0, spheres: SphereLook = 'plain'): void {
   const ctx = canvas.getContext('2d', { alpha: false })!, dense = Math.min(3, devicePixelRatio, Math.max(1, Math.sqrt(MOST / (innerWidth * innerHeight)))), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const key = [w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale, frame.width] : [])].join(' ');
@@ -63,7 +92,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
-  sky(brush, picture, frame);
+  sky(brush, picture, frame, spheres);
   ctx.restore();
   if (!glory) return;
   ctx.setTransform(dense, 0, 0, dense, 0, 0);

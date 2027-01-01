@@ -29,3 +29,16 @@ export const until = (page: Page, phase: string): Promise<void> => page.evaluate
   const game = (window as unknown as Inside).sidera;
   for (let i = 0; i < 400_000 && game.match && game.match.phase !== to; i++) game.skip(1);
 }, phase);
+/** A controller that the test presses */
+export const withPad = (page: Page): Promise<unknown> => page.addInitScript(() => {
+  const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  Object.assign(window, { pad });
+  navigator.getGamepads = () => [pad, null, null, null] as unknown as (Gamepad | null)[];
+});
+export const pad = async (page: Page, button: number, ms = 100): Promise<void> => {
+  const set = (on: boolean) => page.evaluate(([b, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[b as number] = { pressed: !!on, value: Number(on) }; }, [button, on] as const);
+  await set(true);
+  await page.waitForTimeout(ms);
+  await set(false);
+  await page.waitForTimeout(100);
+};

@@ -36,6 +36,8 @@ for (const [name, width, height] of [['a television', 1280, 720], ['a lying phon
     const game = (what: 'pause' | 'goOn' | 'start'): Promise<void> => page.evaluate((w) => (window as unknown as Inside).sidera[w](), what);
     await game('pause');
     wrong.push(...await compare(page, 'the menu'));
+    await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.above = 'lab'; g.resized(); });
+    wrong.push(...await compare(page, 'the design lab'));
     await game('goOn'); await game('start'); await game('pause');
     wrong.push(...await compare(page, 'the pause'));
     // A page takes no tap in its first moment
