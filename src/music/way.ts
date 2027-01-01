@@ -9,6 +9,6 @@ export function wayOf({ world, round }: Match): number | null {
   if (!trip) return null;
   // Nobody holds on to a lamp, and they come last
   const { level, needs } = laidIn(world.map, world.sky), planets = level.planets.filter((p) => p.field).length;
-  const part = level.snake || level.clock || level.colossus ? trip.got.length / needs : Math.min(1, trip.far / (planets - 1));
+  const part = level.snake || level.clock || level.colossus || level.collapse ? trip.got.length / needs : Math.min(1, trip.far / (planets - 1));
   return WAY.from + (WAY.levels * ((round - 1) % WORLD)) / (WORLD - 1) + WAY.planets * part;
 }

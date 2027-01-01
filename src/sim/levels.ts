@@ -52,6 +52,16 @@ export interface Level extends MapPlan {
   loose?: number;
   /** A very large hostile sphere with a shell for each of these speeds. A free ball breaks one. */
   colossus?: { x: number; y: number; speeds: readonly number[] };
+  /** One only sees what is near somebody, what shines, and what is hostile. 'hunter': only around the one that hunts. Only the picture knows of it. */
+  dark?: true | 'hunter';
+  /** Whoever holds on to this planet lights up the whole sky for so many seconds */
+  watch?: { planet: number; stays: number };
+  /** Suns that flare up, see Flare */
+  flares?: readonly Flare[];
+  /** Whoever lets go of a black hole is quicker for a while, the longer the closer they were */
+  sling?: true;
+  /** The sky closes in from all sides, so quickly, as a part of its half in a second. Once around one of the marks gives `back` of it, and after the last one it opens again. */
+  collapse?: { marks: readonly number[]; speeds: readonly number[]; back: number };
   /** The goal is only open once all of them are found */
   fragments?: readonly { x: number; y: number }[];
   /** A hostile sphere that follows whoever is nearest, so quick, once somebody has let go */
@@ -60,6 +70,8 @@ export interface Level extends MapPlan {
   storm?: { waits: number; quicker: number; speed: number };
 }
 
+/** It puts out whoever its light meets, once in so many seconds. planet: where it is, without one in the goal. at: how far it is at the beginning, in turns. from, until: only with so many marks. */
+export interface Flare { planet?: number; reach: number; seconds: number; at: number; from?: number; until?: number }
 /** Groups of so many close together, and a gap after each. shift: how far all of them are on their way, as a part of a group. */
 const rows = (groups: number, many: number, apart: number, shift = 0.1): number[] => Array.from({ length: groups * many }, (_, i) => (((Math.floor(i / many) + (i % many) * apart + shift) / groups) % 1));
 /** A wall from the top to the bottom with one way through */
@@ -359,12 +371,81 @@ export const LEVELS: readonly Level[] = [
     planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 62, y: 17, size: 2.5, field: 12 }, { x: 62, y: 73, size: 2.5, field: 12 }, { x: 104, y: 17, size: 2.5, field: 12 }, { x: 104, y: 73, size: 2.5, field: 12 }],
     balls: [{ x: 44, y: 36 }, { x: 84, y: 30 }, { x: 84, y: 60 }], colossus: { x: 134, y: 45, speeds: [5, 7.5, 10] },
   },
+  // The fifth world: the dark. Nothing can happen, and one only sees what is near
+  {
+    id: 'lantern', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 }, dark: true,
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 56, y: 28, size: 2.5, field: 15 }, { x: 94, y: 62, size: 2.5, field: 15 }, { x: 131, y: 28, size: 2.5, field: 14 }],
+    walls: [...gate(37, 45, 30), ...gate(75, 45, 30), ...gate(113, 45, 30)],
+  },
+  // Each of them draws inwards, and between them one changes over
+  {
+    id: 'twoholes', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 16, y: 62, size: 2.5, field: 14 }, { x: 60, y: 30, size: 4, field: 24, pull: 5 }, { x: 102, y: 60, size: 4, field: 24, pull: 5 }, { x: 138, y: 24, size: 2.5, field: 13 }],
+    walls: [{ x0: 60, y0: 64, x1: 60, y1: 92 }, { x0: 102, y0: -2, x1: 102, y1: 26 }], streams: [down(34, 14, rows(3, 4, 0.1)), up(126, 14, rows(3, 4, 0.1))],
+  },
+  // What is hostile one sees from everywhere, and the walls only from near
+  {
+    id: 'shadows', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 }, dark: true,
+    planets: [{ x: 18, y: 28, size: 2.5, field: 14 }, { x: 56, y: 62, size: 2.5, field: 14 }, { x: 94, y: 28, size: 2.5, field: 14 }, { x: 131, y: 62, size: 2.5, field: 13 }],
+    walls: [...gate(37, 45, 24), ...gate(75, 45, 24), ...gate(113, 45, 24)],
+    streams: [down(41, 14, rows(3, 4, 0.1)), up(79, 14, rows(3, 4, 0.1)), down(117, 14, rows(3, 4, 0.1))],
+  },
+  // It glows before it burns, and behind a wall or outside of its circle one is safe
+  {
+    id: 'flare', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 },
+    planets: [{ x: 16, y: 62, size: 2.5, field: 13 }, { x: 64, y: 74, size: 2.5, field: 13 }, { x: 112, y: 18, size: 2.5, field: 13 }, { x: 64, y: 36, size: 3, field: 0, kind: 'sun' }, { x: 112, y: 58, size: 3, field: 0, kind: 'sun' }],
+    walls: [{ x0: 54, y0: 58, x1: 74, y1: 58 }, { x0: 102, y0: 34, x1: 122, y1: 34 }, ...gate(88, 45, 40)],
+    flares: [{ planet: 3, reach: 30, seconds: 9, at: 0 }, { planet: 4, reach: 30, seconds: 9, at: 0.5 }],
+  },
+  // For a while one sees all of it, and then one has to know it
+  {
+    id: 'watch', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 72 }, dark: true, watch: { planet: 1, stays: 4 },
+    planets: [{ x: 16, y: 62, size: 2.5, field: 13 }, { x: 50, y: 24, size: 3, field: 14 }, { x: 86, y: 64, size: 2.5, field: 14 }, { x: 122, y: 28, size: 2.5, field: 14 }],
+    walls: [...gate(33, 45, 24), ...gate(68, 60, 20), ...gate(104, 30, 20), ...gate(136, 62, 22)],
+    streams: [up(72, 14, rows(3, 4, 0.1)), down(108, 14, rows(3, 4, 0.1))],
+  },
+  // The closer one goes round it, the further it throws
+  {
+    id: 'slingshot', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 72 }, sling: true,
+    planets: [{ x: 16, y: 20, size: 2.5, field: 14 }, { x: 60, y: 45, size: 4, field: 27, pull: 6 }, { x: 136, y: 24, size: 2.5, field: 12 }],
+    walls: [{ x0: 60, y0: -2, x1: 60, y1: 14 }, { x0: 60, y0: 76, x1: 60, y1: 92 }],
+    streams: [down(96, 8, rows(3, 7, 0.1)), up(103, 8, rows(3, 7, 0.1)), down(110, 8, rows(3, 7, 0.1))],
+  },
+  // It brings the dark along
+  {
+    id: 'eclipse', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 }, dark: 'hunter', hunter: { x: 138, y: 72, speed: 17 },
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 56, y: 28, size: 2.5, field: 14 }, { x: 94, y: 62, size: 2.5, field: 14 }, { x: 131, y: 28, size: 2.5, field: 12 }],
+    walls: [...gate(37, 45, 22), ...gate(75, 45, 22), ...gate(113, 45, 22)],
+    streams: [down(41, 11, rows(3, 5, 0.1)), up(79, 11, rows(3, 5, 0.1)), down(117, 11, rows(3, 5, 0.1))],
+  },
+  // Both ends shine, and what lies between them one does not see
+  {
+    id: 'nightway', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 }, dark: true,
+    planets: [{ x: 16, y: 28, size: 2.5, field: 13 }, { x: 70, y: 66, size: 2.5, field: 14 }, { x: 118, y: 62, size: 2.5, field: 14 }],
+    holes: [{ x: 30, y: 74 }, { x: 64, y: 24 }, { x: 84, y: 20 }, { x: 110, y: 22 }],
+    walls: [full(45), full(97), ...gate(134, 50, 22)], streams: [up(56, 14, rows(3, 4, 0.1)), up(129, 14, rows(3, 4, 0.1))],
+  },
+  // One after the other, and from shade to shade
+  {
+    id: 'wind', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 14, y: 62, size: 2.5, field: 11 }, { x: 46, y: 76, size: 2.5, field: 11 }, { x: 80, y: 14, size: 2.5, field: 11 }, { x: 114, y: 76, size: 2.5, field: 11 }, { x: 46, y: 36, size: 2.5, field: 0, kind: 'sun' }, { x: 80, y: 54, size: 2.5, field: 0, kind: 'sun' }, { x: 114, y: 36, size: 2.5, field: 0, kind: 'sun' }],
+    walls: [{ x0: 38, y0: 62, x1: 54, y1: 62 }, { x0: 72, y0: 28, x1: 88, y1: 28 }, { x0: 106, y0: 62, x1: 122, y1: 62 }],
+    flares: [{ planet: 4, reach: 30, seconds: 3.4, at: 0 }, { planet: 5, reach: 30, seconds: 3.4, at: 0.66 }, { planet: 6, reach: 30, seconds: 3.4, at: 0.33 }],
+    streams: [down(63, 14, rows(3, 5, 0.1)), up(97, 14, rows(3, 5, 0.1)), down(131, 14, rows(3, 5, 0.1))],
+  },
+  // The star falls into itself. Once around each of the three holds the sky up for a moment, and then the star is the way out.
+  {
+    id: 'collapse', rings: 0, start: { radius: 8, spin: 1 }, goal: { x: 80, y: 45 },
+    planets: [{ x: 24, y: 45, size: 2.5, field: 11 }, { x: 52, y: 20, size: 2.5, field: 11 }, { x: 118, y: 45, size: 2.5, field: 11 }, { x: 52, y: 70, size: 2.5, field: 11 }],
+    collapse: { marks: [1, 2, 3], speeds: [0.036, 0.046, 0.058], back: 0.13 }, flares: [{ reach: 26, seconds: 6, at: 0, from: 1, until: 2 }, { reach: 30, seconds: 4.5, at: 0, from: 2, until: 3 }],
+    walls: [{ x0: 66, y0: 30, x1: 72, y1: 24 }, { x0: 66, y0: 60, x1: 72, y1: 66 }],
+  },
 ];
 
 export const levelOf = (id: string): Level | undefined => LEVELS.find((l) => l.id === id);
 
 /** What of a level lies in a sky of this shape */
-export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number; wheels: readonly Wheel[]; turnstiles: readonly Turnstile[]; beams: NonNullable<Level['beams']>; cushions: readonly { x: number; y: number; r: number }[]; /** Of the balls */ places: readonly Mouth[]; switches: readonly Mouth[]; grates: readonly Wall[] }
+export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number; wheels: readonly Wheel[]; turnstiles: readonly Turnstile[]; beams: NonNullable<Level['beams']>; cushions: readonly { x: number; y: number; r: number }[]; /** Of the balls */ places: readonly Mouth[]; switches: readonly Mouth[]; grates: readonly Wall[]; flares: readonly Flare[]; /** Planets that one has to go around */ marks: readonly number[] }
 export interface Link { x: number; y: number; jump?: number }
 /** So far apart are two places on the way of the snake */
 export const STEP = 0.2;
@@ -398,7 +479,7 @@ export function laidIn(id: string, { width, height }: Sky): Laid {
   const { beams = [], clock } = level, ends = (level.holes ?? []).map((e): End => ({ ...spot(e), ...(e.path && { path: { ...e.path, x: e.path.x * wide, y: e.path.y * high } }) })), { door, snake } = level;
   const laid: Laid = {
     level, goal: spot(level.goal), walls, shut: level.barrier || level.lock ? [...walls, lay((level.barrier ?? level.lock)!.wall)] : walls, cushions: (level.cushions ?? []).map(spot), places: (level.balls ?? []).map(({ x, y }) => spot({ x, y })), switches: (level.lock?.switches ?? []).map(spot), grates: (level.grates ?? []).map(lay), streams: (level.streams ?? []).map(lay), fragments: (level.fragments ?? []).map(spot),
-    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], needs: level.colossus ? level.colossus.speeds.length : clock ? clock.marks.length : snake ? snake.speeds.length : (level.fragments ?? []).length,
+    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], flares: level.flares ?? [], marks: level.clock?.marks ?? level.collapse?.marks ?? [], needs: level.collapse ? level.collapse.marks.length : level.colossus ? level.colossus.speeds.length : clock ? clock.marks.length : snake ? snake.speeds.length : (level.fragments ?? []).length,
     wheels: (level.wheels ?? []).map(spot), turnstiles: (level.turnstiles ?? []).map(spot), beams,
   };
   last = { id, width, height, laid };

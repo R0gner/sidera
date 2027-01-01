@@ -401,7 +401,7 @@ export class Game {
     if (match) this.play(match, played);
     // In the design lab one hears the music as it would be in the round that waits behind it
     this.sound.frame(this.page === 'match' && (!this.above || (this.above === 'lab' && match?.phase === 'fly')) ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && (!this.above || this.above === 'comets') ? this.shown : [], this.now, this.options);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner), together: match.settings.mode === 'voyage' } : null, this.page === 'home' && (!this.above || this.above === 'comets') ? this.shown : [], this.now, this.options);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;

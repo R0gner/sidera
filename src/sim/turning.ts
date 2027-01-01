@@ -17,13 +17,13 @@ export const barsAt = ({ turnstiles }: Laid, tick: number): Wall[][] => turnstil
 export const handsNow = ({ level: { clock } }: Laid, { got }: Trip): number[] => (clock ? clock.hands.map((h) => (got.length < clock.marks.length ? 1 / h.seconds[got.length]! : 0)) : []);
 
 /** How far a ray gets before it meets this wall, Infinity: it does not */
-function toWall(x: number, y: number, dx: number, dy: number, { x0, y0, x1, y1 }: Wall): number {
+export function toWall(x: number, y: number, dx: number, dy: number, { x0, y0, x1, y1 }: Wall): number {
   const wx = x1 - x0, wy = y1 - y0, by = dx * wy - dy * wx;
   if (!by) return Infinity;
   const far = ((x0 - x) * wy - (y0 - y) * wx) / by, part = ((x0 - x) * dy - (y0 - y) * dx) / by;
   return far > 0 && part >= 0 && part <= 1 ? far : Infinity;
 }
-function toPlanet(x: number, y: number, dx: number, dy: number, p: Planet): number {
+export function toPlanet(x: number, y: number, dx: number, dy: number, p: Planet): number {
   const px = p.x - x, py = p.y - y, along = px * dx + py * dy, side = px * dy - py * dx, deep = p.size * p.size - side * side;
   return along > 0 && deep > 0 ? along - Math.sqrt(deep) : Infinity;
 }

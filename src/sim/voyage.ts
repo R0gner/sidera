@@ -3,12 +3,13 @@
  * spheres are hostile, nobody collects any, and a dash protects as always. Nothing of this runs in the other modes.
  */
 import { ballsOf, GONE, roll, stalks } from './balls.ts';
+import { burnt, closes, flaresAt, isOutside } from './dark.ts';
 import { endsAt, laidIn, LEVELS, STEP, type Laid, type Stream, type Wall } from './levels.ts';
 import { planIn, type PlanetPlan } from './maps.ts';
 import { cos, hypot, sin } from './math.ts';
 import { eightOf, quickOf } from './orbit.ts';
 import { passStar } from './mouths.ts';
-import { BALLS, RATE, SKY, SPHERE, STAR, VOYAGE, type Sky } from './numbers.ts';
+import { BALLS, DARK, RATE, SKY, SPHERE, STAR, VOYAGE, type Sky } from './numbers.ts';
 import { createRng } from './rng.ts';
 import { barsAt, beamsAt, beatAt, handsNow, wheelsAt } from './turning.ts';
 import { FOE, GOLD, NOBODY, type Happening, type Mouth, type Planet, type Sphere, type Star, type Trip, type World } from './types.ts';
@@ -83,7 +84,7 @@ export function createVoyage(id: string, places: readonly number[], seed: number
   const planets = plans.map((p) => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0, ...(p.quick ? { quick: p.quick } : {}) })) as Planet[];
   moved(planets, plans, 0); beat(planets, plans, 0);
   plans.forEach((p, i) => { if (p.eight !== undefined) planets[i]!.eight = eightOf(planets, i, p.eight)!; });
-  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, snake: level.snake ? level.snake.links * LINK : NOBODY, hands: (level.clock?.hands ?? []).map(() => 0), wound: (level.clock?.marks ?? []).map(() => 0), balls: ballsOf(laid, laid.places), pressed: laid.switches.map(() => 0), colossus: level.colossus ? { x: (level.colossus.x * sky.width) / SKY.width, y: (level.colossus.y * sky.height) / SKY.height, dx: 0, dy: 0, stunned: 0 } : null, held: {}, far: home };
+  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, snake: level.snake ? level.snake.links * LINK : NOBODY, hands: (level.clock?.hands ?? []).map(() => 0), wound: laid.marks.map(() => 0), seen: [], bright: 0, since: 0, edge: 0, back: 0, balls: ballsOf(laid, laid.places), pressed: laid.switches.map(() => 0), colossus: level.colossus ? { x: (level.colossus.x * sky.width) / SKY.width, y: (level.colossus.y * sky.height) / SKY.height, dx: 0, dy: 0, stunned: 0 } : null, held: {}, far: home };
   const stars = ringOf(planets[home]!, home, places, radius, spin);
   return { map: level.id, mode: 'voyage', sky: { ...sky }, tick: 0, rng: createRng(seed), planets, stars, spheres: hostile(level.id, sky, 0, trip), trip, ...(laid.ends.length && { mouths: endsAt(laid, 0, false) }), rings: [], waves: [], nextRing: Infinity, lastRing: null, next: 0, over: false, reached: NOBODY };
 }
@@ -118,13 +119,19 @@ export function wallAt(world: World, x: number, y: number): { x: number; y: numb
 
 /** What a level has of its own: whoever comes to it changes it */
 function happens(world: World, trip: Trip, alive: readonly Star[], events: Happening[]): void {
-  const laid = laidIn(world.map, world.sky), { level, fragments } = laid, { beacon, barrier, clock, door, hunter, snake } = level, lever = barrier ?? door;
+  const laid = laidIn(world.map, world.sky), { level, fragments } = laid, { beacon, barrier, clock, door, hunter, snake, watch, collapse } = level, { marks } = laid, lever = barrier ?? door;
   const on = (planet: number): Star | undefined => alive.find((s) => s.out === NOBODY && s.hold === planet);
   trip.far = alive.reduce((far, s) => (s.out === NOBODY ? Math.max(far, s.hold) : far), trip.far);
   if (lever) {
     const by = on(lever.planet), { x, y } = world.planets[lever.planet]!;
     if (by && !trip.open) events.push({ type: 'open', star: by.id, x, y });
     trip.open = by ? lever.stays * RATE : Math.max(0, trip.open - 1);
+  }
+  for (const s of alive) if (s.out === NOBODY && s.hold !== NOBODY && !trip.seen.includes(s.hold)) trip.seen = [...trip.seen, s.hold];
+  if (watch) {
+    const by = on(watch.planet), { x, y } = world.planets[watch.planet]!;
+    if (by && !trip.bright) events.push({ type: 'open', star: by.id, x, y });
+    trip.bright = by ? watch.stays * RATE : Math.max(0, trip.bright - 1);
   }
   const first = beacon === undefined || trip.lit ? undefined : on(beacon);
   if (first) {
@@ -143,12 +150,15 @@ function happens(world: World, trip: Trip, alive: readonly Star[], events: Happe
   if (clock) {
     const now = handsNow(laid, trip);
     trip.hands = trip.hands.map((turn, i) => turn + now[i]! / RATE);
+  }
+  if (marks.length) {
     // Whoever lets go too early begins anew
-    trip.wound = trip.wound.map((way, i) => { const by = on(clock.marks[i]!); return trip.got.includes(i) ? 1 : by ? way + quickOf(world.planets[by.hold]!) / by.radius / RATE / (Math.PI * 2) : Math.max(0, way - 2 / RATE); });
-    clock.marks.forEach((planet, i) => {
+    trip.wound = trip.wound.map((way, i) => { const by = on(marks[i]!); return trip.got.includes(i) ? 1 : by ? way + quickOf(world.planets[by.hold]!) / by.radius / RATE / (Math.PI * 2) : Math.max(0, way - 2 / RATE); });
+    marks.forEach((planet, i) => {
       if (trip.wound[i]! < 1 || trip.got.includes(i)) return;
       const { x, y } = world.planets[planet]!;
-      trip.got = [...trip.got, i];
+      trip.got = [...trip.got, i]; trip.since = world.tick;
+      if (collapse) trip.back += collapse.back;
       events.push({ type: 'fragment', star: on(planet)?.id ?? 0, x, y, left: laid.needs - trip.got.length });
     });
   }
@@ -224,7 +234,11 @@ export function stepVoyage(world: World, pressed: readonly number[], events: Hap
   beat(world.planets, plans, world.tick);
   // A field that goes lets go of everybody
   for (const star of alive) if (star.hold !== NOBODY && !world.planets[star.hold]!.field) { letGo(world, star); events.push({ type: 'release', star: star.id }); }
-  for (const star of alive) if (pressed.includes(star.id)) press(world, star, events);
+  for (const star of alive) if (pressed.includes(star.id)) {
+    const p = level.sling && star.hold !== NOBODY ? world.planets[star.hold]! : null, { radius } = star;
+    press(world, star, events);
+    if (p?.pull) star.swift = Math.round(DARK.sling * Math.min(1, Math.max(0, 1 - (radius - p.size - STAR.size) / (p.field - p.size - STAR.size))));
+  }
   for (const star of alive) { if (star.hold !== NOBODY) circle(world, star, events); else fly(world, star, events); rested(star); passStar(world, star, events, VOYAGE.mouth); }
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) if (alive[i]!.out === NOBODY && alive[j]!.out === NOBODY) bump(world, alive[i]!, alive[j]!, events);
   const trip = world.trip!;
@@ -245,6 +259,14 @@ export function stepVoyage(world: World, pressed: readonly number[], events: Hap
   for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && world.spheres.some((s) => s.owner === FOE && hypot(s.x - star.x, s.y - star.y) < both)) goOut(world, star, NOBODY, events);
   const big = trip.colossus && trip.got.length < laid.needs ? trip.colossus : null;
   if (big) for (const star of alive) if (star.out === NOBODY && !star.dash && hypot(big.x - star.x, big.y - star.y) < BALLS.colossus[trip.got.length]! + STAR.size * SPHERE.kill) goOut(world, star, NOBODY, events);
+  if (laid.flares.length) {
+    const flares = flaresAt(laid, world.planets, trip, world.tick), now = trip.open ? laid.walls : laid.shut;
+    for (const f of flares) {
+      if (f.burns === 1) events.push({ type: 'flare', x: f.x, y: f.y });
+      if (f.burns) for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && burnt(f, star, now, world.planets)) goOut(world, star, NOBODY, events);
+    }
+  }
+  if (level.collapse) { closes(trip, laid); for (const star of alive) if (star.out === NOBODY && isOutside(trip, world.sky, star)) goOut(world, star, NOBODY, events); }
   if (laid.beams.length || (level.clock && trip.got.length < laid.needs)) {
     const beams = beamsAt(laid, world.planets, trip.open ? laid.walls : laid.shut, world.tick, trip.hands), near = VOYAGE.beam + STAR.size * SPHERE.kill;
     for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && beams.some((w) => { const at = nearestOn(w, star.x, star.y); return hypot(at.x - star.x, at.y - star.y) < near; })) goOut(world, star, NOBODY, events);
