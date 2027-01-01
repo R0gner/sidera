@@ -34,10 +34,10 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .home .place { flex-wrap: wrap; align-content: center; }
 .home .place.free { color: var(--quiet); }
 .place::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--own); opacity: .45; transform: scaleX(var(--held, 0)); transform-origin: left; }
-.match .place .points, .done .place .points { font-weight: 800; }
-.place.out > * { opacity: .55; }
 .place.away .sign { opacity: .4; }
-.match .strip, .done .strip { pointer-events: none; padding-top: 0; padding-bottom: 0; }
+/* In a match nothing stands in the sky, names and points come after a round. The sign of the menu is painted behind everything that moves, margin() in src/view/atlas.ts, here is only what the finger needs. */
+.match .strip, .done .strip { visibility: hidden; }
+.match:not(.above) .corner .icon, .done:not(.above) .corner .icon { opacity: 0; }
 .corner { position: fixed; right: 2px; top: 2px; width: calc(var(--corner) - 4px); height: calc(var(--corner) - 4px); display: flex; align-items: center; justify-content: center; }
 
 /* What is in the middle */
@@ -46,7 +46,7 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .ends #page { left: 0; right: 0; top: var(--strip); bottom: var(--strip); }
 .sides #page { top: 0; bottom: 0; left: var(--strip); right: var(--strip); }
 .above .strip { visibility: hidden; }
-.above #page { top: 0; right: 0; bottom: 0; left: 0; }
+.match #page, .done #page, .above #page { top: 0; right: 0; bottom: 0; left: 0; }
 
 div.home { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2); width: 100%; padding: 6px calc(var(--u) * .8); }
 .left { flex: 1 1 0; max-width: 24.6em; display: flex; flex-direction: column; gap: calc(var(--u) * .8); }
@@ -82,9 +82,8 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
 .sheet.done .choices { flex-direction: row; }
 .sheet.done .choices .item { position: relative; overflow: hidden; flex: 1 1 0; z-index: 0; }
 .sheet.done .item.on::before { z-index: -1; }
-/* On the frame of the sheet, so that it covers no star and no name */
-.title { align-self: flex-start; margin-top: -.55em; padding: 0 .8em; font-family: var(--head); font-size: 1.35em; line-height: 1.15; background: var(--night); }
-.sides .title { margin-top: 0; }
+/* Where the fewest stars are: titleAt() in layout.ts */
+.title { position: fixed; transform: translate(-50%, -50%); font-family: var(--head); font-size: 1.35em; line-height: 1.15; white-space: nowrap; }
 
 .standing { display: grid; grid-template-columns: 1fr; gap: .15em 2em; width: min(28em, 84vw); }
 .goal { color: var(--quiet); }
@@ -120,8 +119,6 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .home .place .icon { width: 1.1em; height: 1.1em; }
   .home .strip { gap: 4px; padding: 3px 2px; }
   .row .value { width: 6.4em; }
-  .match .place .name, .done .place .name { display: none; }
-  .match .place, .done .place { flex-direction: row; gap: .4em; }
 }
 /* Lying phones: everything close together */
 @media (max-height: 480px) {
@@ -133,8 +130,6 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .how { gap: .2em; line-height: 1.15; }
   .item { min-height: var(--tap); border-width: 1px; }
   .turn { margin: -1px 0; }
-  .sides.match .place, .sides.done .place { flex-wrap: wrap; align-content: center; gap: 0 .4em; }
-  .sides.match .strip .name, .sides.done .strip .name { display: none; }
   .standing { grid-template-columns: 1fr 1fr; width: min(36em, 88vw); }
   .standing .goal { grid-column: 1 / -1; }
   .standing .name { width: 8em; }

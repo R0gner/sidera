@@ -20,7 +20,7 @@ export const FONT = 'Alegreya, serif', HEAD = 'Fell, Alegreya, serif';
 /** By place. Each is told apart by its sign as well, see signs.ts. */
 export const COLORS: readonly string[] = ['#e5644a', '#7cc3ea', '#f5d256', '#35b39b', '#ef9a45', '#b497e0', '#f3b0c3', '#b5d65c'];
 
-/** Parts of the sky, which is 160 wide */
+/** Parts of the sky, which is about 160 wide */
 export const SIZES = {
   /** The points of a star and the corners between them. What touches is smaller, see STAR in the rules. */
   star: 2.3, inner: 1.35,

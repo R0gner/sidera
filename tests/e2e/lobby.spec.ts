@@ -57,7 +57,7 @@ test('people come late, fall asleep and leave in the middle of a match', async (
     await expect(page.getByText(/^Round 1/)).toBeVisible();
     expect(await lobby.join({ name: 'Maximiliane-Zoe', input: 'controller' })).toBe(true);
     await expect(page.locator('.place.taken')).toHaveCount(4);
-    await expect(page.getByText('Maximiliane-Zoe')).toBeVisible();
+    await expect(page.getByText('Maximiliane-Zoe')).toBeAttached();
     await lobby.sleep('Ben');
     await expect(page.locator('.place.away')).toHaveCount(1);
     await lobby.wake('Ben');

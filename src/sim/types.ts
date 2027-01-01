@@ -1,5 +1,5 @@
 /** What the rules know, all of it plain data. Whoever draws or sounds only reads it. */
-import type { Grade, Length } from './numbers.ts';
+import type { Grade, Length, Sky } from './numbers.ts';
 import type { Rng } from './rng.ts';
 
 export const NOBODY = -1;
@@ -34,7 +34,10 @@ export interface Ring { id: number; x: number; y: number; draw: number; stay: nu
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
 export interface World {
-  map: string; tick: number; rng: Rng;
+  map: string;
+  /** It stays like this for the whole round */
+  sky: Sky;
+  tick: number; rng: Rng;
   planets: Planet[]; stars: Star[]; spheres: Sphere[]; rings: Ring[]; waves: Wave[];
   /** Steps until the next ring, they only count while there is room for one. Where the last one was. */
   nextRing: number; lastRing: { x: number; y: number } | null;
@@ -73,6 +76,8 @@ export interface Player {
 export interface Settings { length: Length; /** The id of a map, or null for another one every round */ map: string | null }
 export interface Match {
   settings: Settings; rng: Rng; goal: number;
+  /** Width by height of what it is shown in, for the sky of the next round. Whoever shows the match keeps it up to date. */
+  shape: number;
   players: Player[];
   /** Maps that are still to come before they are shuffled again */
   deck: string[];

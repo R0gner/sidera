@@ -8,7 +8,7 @@ import { colorsOf, Seats } from './seats.ts';
 import { createMatch, GRADES, joinMatch, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
-import { draw, type Looks } from './view/draw.ts';
+import { draw, type Looks, type Margin } from './view/draw.ts';
 import { Scene } from './view/scene.ts';
 
 /** Seconds: held for so long it begins, tapped is less than that. Clicks count this long after a page has come. */
@@ -80,7 +80,18 @@ export class Game {
   /** Seconds since somebody who plays has pressed something */
   get idle(): number { return this.now - this.pressed; }
 
-  private show(): void { this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home'); this.changed(); }
+  /** The sky of a round stays as it is, the next one has the shape the window has then */
+  private show(): void {
+    if (this.match) this.match.shape = innerWidth / innerHeight;
+    this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home', this.match?.world.sky);
+    this.changed();
+  }
+  /** What stands at the edge of the sky, behind everything that moves */
+  private get margin(): Margin {
+    const { layout, match } = this, { width, height, corner } = layout, at = placesAt(layout);
+    const taps = match?.phase === 'ready' ? this.seats.people.filter((s) => s.source.startsWith('tap:')) : [];
+    return { size: Math.max(20, Math.min(height * 0.03, width * 0.022)), menu: this.above ? null : { x: width - corner / 2, y: corner / 2 }, taps: taps.map(({ place }) => ({ ...at[place]!, place })) };
+  }
   private open(page: Page, above: Above = null): void {
     this.page = page; this.above = above; this.chosen = 0; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
     // The next SDK tells the lobby whether something would be lost by leaving
@@ -120,7 +131,7 @@ export class Game {
 
   start(): void {
     if (!this.ready) return;
-    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map }, Math.floor(Math.random() * 2 ** 32));
+    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
     this.result = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.behind = this.still = this.alone = 0;
     this.sound.menu(true);
@@ -242,7 +253,7 @@ export class Game {
     const { match } = this;
     if (match) this.play(match, played);
     this.sound.frame(this.page === 'match' && !this.above ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place));
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;

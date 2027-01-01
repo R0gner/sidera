@@ -1,7 +1,7 @@
 /** One round: presses go in, the next state and what has happened come out. */
 import { atan2, cos, hypot, sin } from './math.ts';
-import { placeOf, planOf, type PlanetPlan } from './maps.ts';
-import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY } from './numbers.ts';
+import { placeOf, planIn, planOf, type PlanetPlan } from './maps.ts';
+import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, type Sky } from './numbers.ts';
 import { between, createRng, random, side, type Rng } from './rng.ts';
 import { pauseOf, stepRings } from './rings.ts';
 import { placeStars } from './starts.ts';
@@ -12,11 +12,10 @@ const TURN = Math.PI * 2;
 /** Where a planet is after so many steps */
 const put = (planet: Planet, plan: PlanetPlan, tick: number): void => { if (plan.path) Object.assign(planet, placeOf(plan, tick)); };
 
-const BELT = { width: SKY.width - 2 * SPHERE.belt, height: SKY.height - 2 * SPHERE.belt } as const;
-export const BELT_LENGTH = 2 * (BELT.width + BELT.height);
+const beltLength = (sky: Sky): number => 2 * (sky.width + sky.height - 4 * SPHERE.belt);
 /** The belt goes along a rectangle */
-export function onBelt(way: number): { x: number; y: number } {
-  const s = ((way % BELT_LENGTH) + BELT_LENGTH) % BELT_LENGTH, { width, height } = BELT, edge = SPHERE.belt;
+function onBelt(way: number, sky: Sky): { x: number; y: number } {
+  const whole = beltLength(sky), s = ((way % whole) + whole) % whole, edge = SPHERE.belt, width = sky.width - 2 * edge, height = sky.height - 2 * edge;
   if (s < width) return { x: edge + s, y: edge };
   if (s < width + height) return { x: edge + width, y: edge + s - width };
   if (s < 2 * width + height) return { x: edge + width - (s - width - height), y: edge + height };
@@ -26,11 +25,11 @@ export function onBelt(way: number): { x: number; y: number } {
 const blank = (id: number): Sphere => ({ id, owner: NOBODY, x: 0, y: 0, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: 0 });
 
 /** A free sphere somewhere, not inside of a planet and not next to a star. After some tries it takes what there is. */
-function drifting(rng: Rng, world: Pick<World, 'planets' | 'stars'>, id: number, room: number): Sphere {
+function drifting(rng: Rng, world: Pick<World, 'sky' | 'planets' | 'stars'>, id: number, room: number): Sphere {
   let x = 0, y = 0;
   for (let tries = 0; tries < 40; tries++) {
-    x = between(rng, 4, SKY.width - 4);
-    y = between(rng, 4, SKY.height - 4);
+    x = between(rng, 4, world.sky.width - 4);
+    y = between(rng, 4, world.sky.height - 4);
     const free = world.planets.every((p) => hypot(p.x - x, p.y - y) > p.size + SPHERE.size + 1)
       && world.stars.every((s) => s.out !== NOBODY || hypot(s.x - x, s.y - y) > room);
     if (free) break;
@@ -39,12 +38,12 @@ function drifting(rng: Rng, world: Pick<World, 'planets' | 'stars'>, id: number,
   return { ...blank(id), x, y, vx: cos(angle) * speed, vy: sin(angle) * speed };
 }
 
-export function createWorld(map: string, places: readonly number[], seed: number): World {
-  const plan = planOf(map), rng = createRng(seed);
-  const planets = plan.planets.map((p): Planet => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0 }));
-  planets.forEach((p, i) => put(p, plan.planets[i]!, 0));
+export function createWorld(map: string, places: readonly number[], seed: number, sky: Sky = SKY): World {
+  const plan = planOf(map), plans = planIn(plan.id, sky), rng = createRng(seed);
+  const planets = plans.map((p): Planet => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0 }));
+  planets.forEach((p, i) => put(p, plans[i]!, 0));
   const world: World = {
-    map: plan.id, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
+    map: plan.id, sky: { ...sky }, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
     rings: [], nextRing: pauseOf(rng, true), lastRing: null,
   };
   world.stars = placeStars(world, places);
@@ -56,8 +55,8 @@ export function createWorld(map: string, places: readonly number[], seed: number
     }
   }
   for (let i = 0; i < (plan.belt ?? 0); i++) {
-    const belt = (i * BELT_LENGTH) / plan.belt!;
-    world.spheres.push({ ...blank(world.next++), belt, ...onBelt(belt) });
+    const belt = (i * beltLength(sky)) / plan.belt!;
+    world.spheres.push({ ...blank(world.next++), belt, ...onBelt(belt, sky) });
   }
   const many = Math.round(SUPPLY.base + SUPPLY.each * places.length);
   while (world.spheres.length < many) world.spheres.push(drifting(rng, world, world.next++, START.sphere));
@@ -142,7 +141,7 @@ function handOn(world: World, events: readonly Happening[]): void {
   for (const { star, x, y } of outs) if (world.spheres.some((s) => s.owner === star) || world.waves.some((w) => w.from === star)) world.waves.push({ id: world.next++, x, y, radius: 0, owner: heirOf(star), from: star });
 }
 
-const inSky = (x: number, y: number, size: number): boolean => x >= size && y >= size && x <= SKY.width - size && y <= SKY.height - size;
+const inSky = (sky: Sky, x: number, y: number, size: number): boolean => x >= size && y >= size && x <= sky.width - size && y <= sky.height - size;
 
 /** On a circle. At the edge of the sky, or where another planet is in the way, it goes round the other way. */
 function circle(world: World, star: Star, events: Happening[]): void {
@@ -152,7 +151,7 @@ function circle(world: World, star: Star, events: Happening[]): void {
   const free = (): boolean => {
     star.x = p.x + cos(star.angle) * star.radius;
     star.y = p.y + sin(star.angle) * star.radius;
-    return inSky(star.x, star.y, STAR.size) && world.planets.every((q) => q === p || hypot(star.x - q.x, star.y - q.y) >= q.size + STAR.size);
+    return inSky(world.sky, star.x, star.y, STAR.size) && world.planets.every((q) => q === p || hypot(star.x - q.x, star.y - q.y) >= q.size + STAR.size);
   };
   if (!free()) {
     star.angle = before;
@@ -187,9 +186,9 @@ function fly(world: World, star: Star, events: Happening[]): void {
     hit = bounce(star, nx, ny) || hit;
   }
   if (star.x < size) { star.x = size; hit = bounce(star, 1, 0) || hit; }
-  if (star.x > SKY.width - size) { star.x = SKY.width - size; hit = bounce(star, -1, 0) || hit; }
+  if (star.x > world.sky.width - size) { star.x = world.sky.width - size; hit = bounce(star, -1, 0) || hit; }
   if (star.y < size) { star.y = size; hit = bounce(star, 0, 1) || hit; }
-  if (star.y > SKY.height - size) { star.y = SKY.height - size; hit = bounce(star, 0, -1) || hit; }
+  if (star.y > world.sky.height - size) { star.y = world.sky.height - size; hit = bounce(star, 0, -1) || hit; }
   if (hit) events.push({ type: 'bounce', star: star.id, x: star.x, y: star.y });
 }
 
@@ -218,10 +217,10 @@ const SLOWER = Math.sqrt(Math.sqrt(Math.sqrt(Math.sqrt(Math.sqrt(Math.sqrt(SUPPL
 
 /** Somewhere at the edge, and straight in from there. Not where somebody is, nor right at them. null: this time there is no such place. */
 function entrance(world: World): Pick<Sphere, 'x' | 'y' | 'vx' | 'vy'> | null {
-  const { rng, planets } = world, { size } = SPHERE, stars = world.stars.filter((s) => s.out === NOBODY);
+  const { rng, planets, sky } = world, { size } = SPHERE, stars = world.stars.filter((s) => s.out === NOBODY);
   for (let tries = 0; tries < 30; tries++) {
-    const s = between(rng, 0, 2 * (SKY.width + SKY.height)), upright = s >= 2 * SKY.width, far = random(rng) < 0.5;
-    const x = upright ? (far ? SKY.width - size : size) : between(rng, 12, SKY.width - 12), y = upright ? between(rng, 12, SKY.height - 12) : far ? SKY.height - size : size;
+    const s = between(rng, 0, 2 * (sky.width + sky.height)), upright = s >= 2 * sky.width, far = random(rng) < 0.5;
+    const x = upright ? (far ? sky.width - size : size) : between(rng, 12, sky.width - 12), y = upright ? between(rng, 12, sky.height - 12) : far ? sky.height - size : size;
     const lean = between(rng, -0.6, 0.6), length = hypot(1, lean), into = (far ? -1 : 1) / length, vx = upright ? into : lean / length, vy = upright ? lean / length : into;
     const free = planets.every((p) => hypot(p.x - x, p.y - y) > p.size + size + 6)
       && stars.every((t) => { const along = (t.x - x) * vx + (t.y - y) * vy; return hypot(t.x - x, t.y - y) > SUPPLY.room && (along < 0 || hypot(x + vx * along - t.x, y + vy * along - t.y) > SUPPLY.way); });
@@ -250,8 +249,8 @@ function drift(world: World, s: Sphere, events: Happening[]): void {
   if (s.young) s.young--;
   const middle = (SPHERE.slow + SPHERE.quick) / 2;
   if (s.belt !== NOBODY) {
-    s.belt = (s.belt + middle / RATE) % BELT_LENGTH;
-    Object.assign(s, onBelt(s.belt));
+    s.belt = (s.belt + middle / RATE) % beltLength(world.sky);
+    Object.assign(s, onBelt(s.belt, world.sky));
     return;
   }
   if (s.around !== NOBODY) {
@@ -274,9 +273,9 @@ function drift(world: World, s: Sphere, events: Happening[]): void {
     if (into < 0) { s.vx -= 2 * into * nx; s.vy -= 2 * into * ny; }
   }
   if (s.x < size) { s.x = size; s.vx = Math.abs(s.vx); }
-  if (s.x > SKY.width - size) { s.x = SKY.width - size; s.vx = -Math.abs(s.vx); }
+  if (s.x > world.sky.width - size) { s.x = world.sky.width - size; s.vx = -Math.abs(s.vx); }
   if (s.y < size) { s.y = size; s.vy = Math.abs(s.vy); }
-  if (s.y > SKY.height - size) { s.y = SKY.height - size; s.vy = -Math.abs(s.vy); }
+  if (s.y > world.sky.height - size) { s.y = world.sky.height - size; s.vy = -Math.abs(s.vy); }
 }
 
 function take(world: World, s: Sphere, star: number, events: Happening[]): void {
@@ -322,8 +321,8 @@ function touch(world: World, alive: readonly Star[], events: Happening[]): void 
 /** pressed: the places of everybody who has pressed their button since the last step */
 export function stepWorld(world: World, pressed: readonly number[], events: Happening[]): void {
   world.tick++;
-  const plan = planOf(world.map), alive = world.stars.filter((s) => s.out === NOBODY);
-  world.planets.forEach((p, i) => put(p, plan.planets[i]!, world.tick));
+  const plans = planIn(world.map, world.sky), alive = world.stars.filter((s) => s.out === NOBODY);
+  world.planets.forEach((p, i) => put(p, plans[i]!, world.tick));
   for (const star of alive) if (pressed.includes(star.id)) press(world, star, events);
   for (const star of alive) {
     if (star.hold !== NOBODY) circle(world, star, events); else fly(world, star, events);

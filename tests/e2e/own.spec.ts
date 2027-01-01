@@ -137,6 +137,28 @@ test.describe('on a phone', () => {
   });
 });
 
+for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone lying on its side', 915, 412]] as const) test(`the sky fills ${name}, and the next round another one`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.keyboard.press('a');
+  await hold(page, 'a');
+  await until(page, 'fly');
+  const look = () => page.evaluate(() => { const g = (window as unknown as Inside).sidera, { sky } = g.layout; return { left: sky.left, top: sky.top, right: innerWidth - sky.left - sky.width * sky.scale, bottom: innerHeight - sky.top - sky.height * sky.scale, sky: { ...g.match!.world.sky } }; });
+  const first = await look();
+  for (const gap of [first.left, first.top, first.right, first.bottom]) expect(Math.abs(gap)).toBeLessThan(1);
+  // In the middle of a round all of the sky is still there, with a margin
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await expect.poll(async () => (await look()).top).toBeGreaterThan(10);
+  const other = await look();
+  expect(other.sky).toEqual(first.sky);
+  for (const gap of [other.left, other.top, other.right, other.bottom]) expect(gap).toBeGreaterThan(-1);
+  await page.evaluate(() => { const g = (window as unknown as Inside).sidera; g.match!.goal = 1e6; });
+  await until(page, 'over');
+  await until(page, 'ready');
+  const next = await look();
+  for (const gap of [next.left, next.top, next.right, next.bottom]) expect(Math.abs(gap)).toBeLessThan(1);
+});
+
 /** Every page at its fullest, in both languages */
 for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['phones', [[915, 412], [360, 560], [560, 360], [412, 915]], true], ['screens', [[1280, 720], [1920, 1080]], false]] as const) {
   test(`nothing is cut off, covered or too small: ${name}, ${locale}`, async ({ browser }) => {
