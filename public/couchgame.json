@@ -1,0 +1,10 @@
+{
+  "contract": 1,
+  "id": "mygame",
+  "name": { "en": "Coins", "de": "Münzen" },
+  "about": { "en": "Whoever has five coins first wins", "de": "Wer zuerst fünf Münzen hat, gewinnt" },
+  "icon": "icon.svg",
+  "players": { "min": 2, "max": 8 },
+  "modes": { "couch": { "inputs": ["controller", "keyboard"] } },
+  "minutes": 2
+}
