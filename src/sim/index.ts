@@ -2,6 +2,6 @@
 export { MAPS, planOf, type MapPlan } from './maps.ts';
 export { createMatch, checkedStanding, joinMatch, resumeMatch, standingOf, type Standing, leaderOf, leaveMatch, stepMatch, type Seat } from './match.ts';
 export { atan2, cos, hypot, sin } from './math.ts';
-export { DASH, GLORY, GRADES, HEIR, landing, LENGTHS, MOST_PLAYERS, PAUSE, RATE, RING, SHAPES, SKY, skyOf, SPHERE, STAR, SUPPLY, TALLY, goalOf, paceOf, type Grade, type Length, type Sky } from './numbers.ts';
+export { BILLIARDS, DASH, GLORY, GRADES, HEIR, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, RATE, RING, SHAPES, SKY, skyOf, SPHERE, STAR, SUPPLY, TALLY, goalOf, paceOf, type Grade, type Length, type Mode, type Sky } from './numbers.ts';
 export { NOBODY, type Happening, type Match, type Mind, type Planet, type Player, type Ring, type Settings, type Sphere, type Star, type Wave, type World } from './types.ts';
 export { createWorld, fieldAt, spinOf, stepWorld, wayOut } from './world.ts';

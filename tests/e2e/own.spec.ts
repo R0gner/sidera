@@ -124,8 +124,7 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   for (const key of LETTERS) await page.keyboard.press(key);
   await expect(people(page)).toHaveCount(8);
   // Another length, with the arrows
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('.row.on .value')).toHaveText(/^Short, to \d+$/);
   await hold(page, 'd');

@@ -6,7 +6,7 @@ import { keep, takeKept, type Kept } from './kept.ts';
 import { Input, type Down, type What } from './input.ts';
 import { FILLS, load, save, type Options } from './options.ts';
 import { colorsOf, Seats, type Sitting } from './seats.ts';
-import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
+import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
 import { anyTail, nextTail, Tails, whoIs } from './tails.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
@@ -165,6 +165,7 @@ export class Game {
     return [
       { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
       { id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) },
+      { id: 'mode', text: t.rows.mode, value: t.modes[o.mode], turn: (by) => this.set({ mode: round(MODES, o.mode, by) }) },
       { id: 'length', text: t.rows.length, value: t.to(t.lengths[o.length], goalOf(Math.max(2, this.lineup.length), o.length)), turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
     ];
@@ -174,7 +175,7 @@ export class Game {
 
   start(): void {
     if (!this.ready) return;
-    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
+    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map, mode: this.options.mode }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
     this.result = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.behind = this.still = this.alone = 0;
     this.sound.menu(true);

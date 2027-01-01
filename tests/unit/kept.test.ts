@@ -6,7 +6,7 @@ import { checkedStanding, createMatch, leaderOf, NOBODY, resumeMatch, standingOf
 
 /** As far as the end of this round */
 function played(rounds: number): Match {
-  const match = createMatch([0, 1, 2, 3].map((place) => ({ place, bot: 'hard' as const })), { length: 'long', map: null }, 7);
+  const match = createMatch([0, 1, 2, 3].map((place) => ({ place, bot: 'hard' as const })), { length: 'long', map: null, mode: 'billiards' }, 7);
   for (let i = 0; i < 1e6 && !(match.phase === 'over' && match.round === rounds); i++) stepMatch(match, []);
   return match;
 }
@@ -30,6 +30,8 @@ test('a standing that makes no sense is none', () => {
   const s = standing(), broken: unknown[] = [null, 3, [], {}, { ...s, goal: 0 }, { ...s, goal: 'x' }, { ...s, round: -1 }, { ...s, round: 1.5 }, { ...s, deck: null }, { ...s, settings: null }, { ...s, settings: { length: 'eternal', map: null } }, { ...s, settings: { length: 'long', map: 'gone' } }, { ...s, players: s.players.slice(0, 1) }, { ...s, players: [s.players[0], s.players[0]] }, { ...s, players: [null, null] }, { ...s, players: s.players.map((p) => ({ ...p, points: NaN })) }, { ...s, players: s.players.map((p) => ({ ...p, bot: 'god' })) }, { ...s, players: s.players.map((p, i) => ({ ...p, points: i ? 0 : 9999 })) }];
   expect(checkedStanding(s)).toEqual(s);
   for (const b of broken) expect(checkedStanding(b)).toBeNull();
+  // Another version may not know how this one is played
+  expect(checkedStanding({ ...s, settings: { ...s.settings, mode: 'chess' } })!.settings.mode).toBe('normal');
   // A map that there is no more is left out
   expect(checkedStanding({ ...s, deck: ['gone', s.deck[0]] })!.deck).toEqual([s.deck[0]]);
 });
