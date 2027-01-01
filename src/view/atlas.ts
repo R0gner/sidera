@@ -177,7 +177,7 @@ export function sky(b: Brush, picture: Picture, { width }: Frame, spheres: Spher
     if (star.won) crown(b, star, picture.time);
     figure(b, star);
   }
-  if (picture.ready) for (const star of picture.stars) b.label(star, width, INK.ink, PAPER);
+  if (picture.ready) for (const star of picture.stars) b.label(star, width, INK.ink, PAPER, picture.voyage && picture.planets[0]);
 }
 
 /** The rays of the sun over the whole window, straight and waving by turns, in real gold */

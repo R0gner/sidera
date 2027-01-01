@@ -32,7 +32,8 @@ export function createVoyage(id: string, places: readonly number[], seed: number
   moved(planets, plans, 0);
   const home = planets[0]!;
   const stars = places.map((place, i): Star => {
-    const angle = Math.PI + (i * Math.PI * 2) / places.length;
+    // Nobody begins right at the side, where their name would lie upon somebody else
+    const angle = Math.PI + ((i + (places.length > 1 ? 0.5 : 0)) * Math.PI * 2) / places.length;
     return { id: place, x: home.x + cos(angle) * radius, y: home.y + sin(angle) * radius, dx: -sin(angle) * spin, dy: cos(angle) * spin, hold: 0, radius, angle, spin, dash: 0, rest: 0, out: NOBODY };
   });
   return { map: level.id, mode: 'voyage', sky: { ...sky }, tick: 0, rng: createRng(seed), planets, stars, spheres: streaming(level.id, sky, 0), rings: [], waves: [], nextRing: Infinity, lastRing: null, next: 0, over: false, reached: NOBODY };

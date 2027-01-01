@@ -13,8 +13,7 @@ test('one alone, by keys: all levels, tried again at once, and what was reached 
   await page.goto('/');
   await page.locator('h1').waitFor();
   await expect(page.getByRole('button', { name: 'Against each other' })).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowDown');
-  await page.evaluate(() => { (window as unknown as Inside).sidera.chosen = 0; });
+  // It is the first that is chosen
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Together' })).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveText(['1: Orbits']);

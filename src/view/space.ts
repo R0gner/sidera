@@ -133,7 +133,7 @@ export function moving(b: Brush, picture: Picture, width: number, spheres: Spher
     if (star.won) winner(b, star, time, ways.flat);
     figure(b, star);
   }
-  if (picture.ready) for (const star of picture.stars) b.label(star, width, b.ink.ink, b.ink.night);
+  if (picture.ready) for (const star of picture.stars) b.label(star, width, b.ink.ink, b.ink.night, picture.voyage && picture.planets[0]);
 }
 /** In pixels of the page: the sign of the menu, and before a round the places of those who tap */
 export function margin(b: Brush, { menu, taps, size }: Margin): void {
