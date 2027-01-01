@@ -22,3 +22,13 @@ test.each(WINDOWS)('%i x %i: the name of a round stands in the window, and hardl
   }
   expect(near / all).toBeLessThan(0.1);
 });
+/** With its lower place at the top the name reached a few pixels into the button, on the maps where that place is the emptiest */
+test.each([...WINDOWS, [1280, 720], [560, 360], [360, 560]] as const)('%i x %i: the name of a round leaves the menu button alone, however long it is', (width, height) => {
+  const layout = layoutOf(width, height, false, skyOf(shapeIn(width, height))), unit = Math.max(16, Math.min(height * 0.027, width * 0.02));
+  for (const letters of [20, 30, 45]) for (const { id } of MAPS) for (let seed = 0; seed < 10; seed++) {
+    const { stars } = createWorld(id, [0, 1, 2, 3, 4, 5, 6, 7], seed, skyOf(shapeIn(width, height))), at = titleAt(layout, stars, letters);
+    const half = Math.min(width * 0.3, unit * 0.4 * letters), tall = unit * (half < width * 0.3 ? 0.78 : 1.55);
+    const over = at.x * width + half > width - layout.corner + 1 && at.y * height - tall < layout.corner - 2;
+    expect(over, `${id} ${seed}, ${letters} letters`).toBe(false);
+  }
+});
