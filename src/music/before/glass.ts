@@ -1,12 +1,13 @@
 /** Glass and felt: a piano with cloth between hammer and string, and glasses that somebody strokes. Single tones and small gestures, when they like. */
-import type { Character } from './make.ts';
+import type { Character } from '../make.ts';
+import type { Kind, Style } from './score.ts';
 
 const FELT = [1, 0.42, 0.16, 0.09, 0.04, 0.02], BOWL = [1, 0.05, 0.1, 0.015];
 /** Each place has its own touch: a little brighter or darker */
 const touchOf = (who: number): number => (who < 0 ? 0.8 : 0.8 + ((who * 3) % 8) * 0.07);
 
-export const glass: Character = {
-  id: 'glass', room: 3.4, dark: 0.35, loud: 0.8,
+export const glass: Character<Kind> & { style: Style } = {
+  id: 'before', room: 3.4, dark: 0.35, loud: 0.8, beside: 1.9,
   style: { key: 38, beat: 0, sparse: 3.4, dense: 1, gesture: 3.4, apart: [0.24, 0.62], length: [3, 5], most: 6, bed: 0.5, tones: 3 },
   bank: {
     bed: { from: 39, to: 79, step: 5, seconds: 7, held: { come: 4, leave: 2.2 } }, drone: { from: 44, to: 64, step: 5, seconds: 5, held: { come: 0.7, leave: 0.8 } },

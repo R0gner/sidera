@@ -1,6 +1,6 @@
 /** On its own address: joining, leaving, and a match with each input alone */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, LETTERS, pad, tight, until, withPad, wrong, type Inside } from './helpers.ts';
+import { listening, hold, LETTERS, pad, tight, until, withPad, wrong, type Inside } from './helpers.ts';
 
 const people = (page: Page) => page.locator('.place.person');
 test('a key joins, every tap brings another tail, and after the last one the place is free again', async ({ page }) => {
@@ -263,19 +263,11 @@ for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['p
 }
 
 test.describe('the music', () => {
-  for (const music of ['glass', 'choir', 'lantern']) {
-    test(`${music} begins with the first press, is off at volume 0 and comes again`, async ({ page }) => {
-      await page.addInitScript(() => {
-        const made: AudioNode[] = [], connect = AudioNode.prototype.connect as (this: AudioNode, ...to: unknown[]) => AudioNode;
-        // Whatever goes to the loudspeakers is measured on its way
-        AudioNode.prototype.connect = function (this: AudioNode, to: unknown, ...more: unknown[]) {
-          if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) { const look = this.context.createAnalyser(); look.fftSize = 32768; connect.call(this, look); made.push(look); }
-          return connect.call(this, to, ...more);
-        } as typeof AudioNode.prototype.connect;
-        Object.assign(window, { strength: () => { const data = new Float32Array(32768); (made[0] as AnalyserNode | undefined)?.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)); } });
-      });
-      const strength = (): Promise<number> => page.evaluate(() => (window as unknown as { strength(): number }).strength());
-      await page.goto(`/?music=${music}`);
+  for (const music of ['before', 'new']) {
+    test(`${music}: it begins with the first press, is off at volume 0 and comes again`, async ({ page }) => {
+      const strength = await listening(page);
+      await page.addInitScript((m) => localStorage.setItem('sidera', JSON.stringify({ music: m })), music);
+      await page.goto('/');
       await page.locator('h1').waitFor();
       expect(await strength()).toBe(0);
       await page.keyboard.press('a', { delay: 30 });

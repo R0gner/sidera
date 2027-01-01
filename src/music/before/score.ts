@@ -2,7 +2,7 @@
  * Which tone comes when: the music of the spheres, without any sound of its own. It reads the match, hears of what happens, and tells
  * somebody who can play (see play.ts) what to play. No clock and no Math.random(): the same round gives the same music.
  */
-import { NOBODY, type Happening, type Match } from '../sim/index.ts';
+import { NOBODY, type Happening, type Match } from '../../sim/index.ts';
 
 /**
  * bed: the chord below everything. drone: a planet that somebody holds on to. voice: a sphere that sounds by itself. touch: somebody has
@@ -18,7 +18,7 @@ export interface Note {
 export interface Held { end(at: number): void; level(at: number, loud: number): void }
 export interface Band { play(note: Note): Held }
 
-/** How a character moves. What it sounds like stands next to it in src/music/. */
+/** How a character moves. What it sounds like stands next to it in this folder. */
 export interface Style {
   /** The lowest D, C ... of the key */
   key: number;

@@ -45,7 +45,7 @@ try {
   // Presses of a script do not count for the music, a real key does
   await ask('POST', `${session}/actions`, { actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: 'x' }, { type: 'keyUp', value: 'x' }] }] });
   await wait(6000);
-  const sound = await run(`const s = sidera.sound, made = s.band && Array.from(s.band.made).map(([k, v]) => k + ' ' + v.size).join(', '); return [s.context?.state, s.context?.currentTime.toFixed(1), made].join(' | ')`);
+  const sound = await run(`const s = sidera.sound, made = s.now && Array.from(s.now.band.made).map(([k, v]) => k + ' ' + v.size).join(', '); return [s.context?.state, s.context?.currentTime.toFixed(1), made].join(' | ')`);
   say(/^running/.test(sound) && / \d/.test(sound), `music: ${sound}`);
 
   const speed = async (what, begin) => {
