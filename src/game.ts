@@ -15,7 +15,7 @@ import { toward, type Spot, type Way } from './ui/ways.ts';
 import type { Update } from './update.ts';
 import { draw, type Looks, type Margin, type Shown } from './view/draw.ts';
 import { TAIL_NAMES } from './view/figure.ts';
-import { COLORS } from './view/look.ts';
+import { COLORS, DESIGNS } from './view/look.ts';
 import { Scene } from './view/scene.ts';
 import { SPHERE_LOOKS } from './view/spheres.ts';
 
@@ -158,6 +158,7 @@ export class Game {
     if (this.above === 'ask') return [{ id: 'on', text: t.goOn, press: () => this.goOn() }, { id: 'stop', text: t.yes, press: () => this.home() }];
     // Everything that can look or sound another way for a while, a row for each
     if (this.above === 'lab') return [
+      { id: 'design', text: t.rows.design, value: t.designs[o.design], turn: (by) => this.set({ design: round(DESIGNS, o.design, by) }) },
       { id: 'spheres', text: t.rows.spheres, value: t.spheres[o.spheres], turn: (by) => this.set({ spheres: round(SPHERE_LOOKS, o.spheres, by) }) },
       { id: 'music', text: t.rows.music, value: t.musics[o.music], turn: (by) => this.set({ music: round(MUSIC_IDS, o.music, by) }) },
       { id: 'back', text: t.back, press: () => this.outOfLab() },
@@ -366,7 +367,7 @@ export class Game {
     if (match) this.play(match, played);
     // In the design lab one hears the music as it would be in the round that waits behind it
     this.sound.frame(this.page === 'match' && (!this.above || (this.above === 'lab' && match?.phase === 'fly')) ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now, this.options.spheres);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now, this.options);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;

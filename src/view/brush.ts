@@ -1,7 +1,7 @@
 /** Simple flat shapes, and nothing that knows what they mean. Lengths are parts of the sky, which is about 160 wide. */
 import type { Looks } from './draw.ts';
 import type { Tail } from './figure.ts';
-import { FONT, SIZES } from './look.ts';
+import { FONT, INK, SIZES, type Ink } from './look.ts';
 import type { SeenStar } from './scene.ts';
 
 export const TURN = Math.PI * 2;
@@ -14,13 +14,18 @@ export const row = (seed: number) => (): number => { seed = (Math.imul(seed, 166
 export class Brush {
   readonly ctx: CanvasRenderingContext2D;
   private readonly who: (place: number) => Looks;
-  constructor(ctx: CanvasRenderingContext2D, who: (place: number) => Looks) { this.ctx = ctx; this.who = who; }
+  /** The colours of the design */
+  readonly ink: Ink;
+  constructor(ctx: CanvasRenderingContext2D, who: (place: number) => Looks, ink: Ink = INK) { this.ctx = ctx; this.who = who; this.ink = ink; }
   color(place: number): string { return this.who(place).color; }
   tail(place: number): Tail { return this.who(place).tail; }
   name(place: number): string { return this.who(place).name; }
 
-  disc(x: number, y: number, r: number, color: string): void { const { ctx } = this; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TURN); ctx.fill(); }
-  ring(x: number, y: number, r: number, color: string, width: number, from = 0, to = TURN): void { const { ctx } = this; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), from, to, to < from); ctx.stroke(); }
+  /** The same on another sheet */
+  on(ctx: CanvasRenderingContext2D): Brush { return new Brush(ctx, this.who, this.ink); }
+
+  disc(x: number, y: number, r: number, color: string | CanvasGradient): void { const { ctx } = this; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TURN); ctx.fill(); }
+  ring(x: number, y: number, r: number, color: string | CanvasGradient, width: number, from = 0, to = TURN): void { const { ctx } = this; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), from, to, to < from); ctx.stroke(); }
   line(points: readonly (readonly [number, number])[], color: string, width: number): void { const { ctx } = this; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke(); }
   /** Lines across a ring, all the way round */
   ticks(x: number, y: number, r: number, count: number, length: (i: number) => number, color: string, width: number, turn = 0): void {

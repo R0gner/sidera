@@ -15,6 +15,21 @@ export const INK = {
   asleep: '#8294ae',
   ink: '#f3ebd3', quiet: '#b8c3d6', line: '#5f7596', lit: '#e9c56c',
 } as const;
+export type Ink = Record<keyof typeof INK, string>;
+
+/** What the game can look like, in the order of the design lab. The first one is as it is above, src/view/looks.ts has what belongs to each. */
+export const DESIGNS = ['chart', 'ship', 'poster', 'glow'] as const;
+export type Design = (typeof DESIGNS)[number];
+/** The same words for the others: print is always what is free, gold what one wants to reach, and night lies behind everything one reads */
+export const INKS: Record<Design, Ink> = {
+  chart: INK,
+  ship: { night: '#05070d', field: '#0d1728', print: '#f4f6fb', gold: '#ffcf7d', dark: '#04060b', hole: '#000000', bright: '#ffffff', asleep: '#8b95a8', ink: '#eef2fa', quiet: '#a8b4c8', line: '#4b5a74', lit: '#ffcf7d' },
+  poster: { night: '#201a2b', field: '#33293f', print: '#fffaf0', gold: '#f9bd4f', dark: '#17121f', hole: '#000000', bright: '#ffffff', asleep: '#8d8496', ink: '#fbf1dc', quiet: '#c3b8cb', line: '#6c5f7e', lit: '#f9bd4f' },
+  glow: { night: '#050a10', field: '#0b1c28', print: '#ffffff', gold: '#ffd88f', dark: '#04080d', hole: '#000000', bright: '#ffffff', asleep: '#7f93a0', ink: '#eaf3f7', quiet: '#9fb5c2', line: '#40586a', lit: '#ffd88f' },
+};
+
+/** Bodies of the spaceship as long as their surface is not there: towards the light, and away from it */
+export const PLAIN = { moon: ['#a3a09a', '#141414'], earth: ['#4b8fd0', '#050c1a'], jupiter: ['#d9b590', '#1c130c'], saturn: ['#e2c795', '#1d170d'], mars: ['#cf7546', '#1c0d07'], neptune: ['#6699dd', '#080f24'], sun: ['#ffc14a', '#f58a1e'] } as const;
 
 /** As in src/ui/style.css */
 export const FONT = 'Alegreya, serif', HEAD = 'Fell, Alegreya, serif';

@@ -1,5 +1,5 @@
 /** The rules. No DOM, no clock, no Math.random(): in go the presses, out come the state and what has happened. */
-export { MAPS, planOf, type MapPlan } from './maps.ts';
+export { MAPS, planOf, type MapPlan, type PlanetPlan } from './maps.ts';
 export { createMatch, checkedStanding, joinMatch, resumeMatch, standingOf, type Standing, leaderOf, leaveMatch, stepMatch, type Seat } from './match.ts';
 export { atan2, cos, hypot, sin } from './math.ts';
 export { BILLIARDS, DASH, GLORY, GRADES, HEIR, landing, LENGTHS, MODES, MOST_PLAYERS, PAUSE, RATE, RING, SHAPES, SKY, skyOf, SPHERE, STAR, SUPPLY, TALLY, goalOf, paceOf, type Grade, type Length, type Mode, type Sky } from './numbers.ts';

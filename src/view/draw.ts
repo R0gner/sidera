@@ -1,9 +1,10 @@
-/** Paints a picture of src/view/scene.ts onto the canvas. What everything looks like is in atlas.ts. */
+/** Paints a picture of src/view/scene.ts onto the canvas. What everything looks like is in the file of its design, looks.ts has them all. */
 import { NOBODY, RATE, SPHERE, STAR } from '../sim/index.ts';
-import { fields, ground, margin, sky } from './atlas.ts';
 import { Brush } from './brush.ts';
 import { figure, onTheSpot, wake, type Tail } from './figure.ts';
-import { COMET, INK, SIZES, TIMES } from './look.ts';
+import { begin, isThere, prepare } from './globe.ts';
+import { COMET, SIZES, TIMES, type Design } from './look.ts';
+import { inkOf, lookOf } from './looks.ts';
 import { soft, type Picture, type SeenSphere } from './scene.ts';
 import { SPHERES, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
@@ -25,23 +26,23 @@ function comet(b: Brush, { place, x, y, wide }: Shown, dense: number, seconds: n
   wake(b, star); figure(b, star);
 }
 /** The same on a small sheet of its own, for a list. It holds still there. */
-export function portrait(canvas: HTMLCanvasElement, place: number, looks: (place: number) => Looks): void {
+export function portrait(canvas: HTMLCanvasElement, place: number, looks: (place: number) => Looks, design: Design): void {
   const { clientWidth: wide, clientHeight: high } = canvas, dense = Math.min(3, devicePixelRatio);
   canvas.width = Math.round(wide * dense); canvas.height = Math.round(high * dense);
-  comet(new Brush(canvas.getContext('2d')!, looks), { place, x: wide / 2, y: high / 2, wide }, dense, 1);
+  comet(new Brush(canvas.getContext('2d')!, looks, inkOf(design)), { place, x: wide / 2, y: high / 2, wide }, dense, 1);
 }
 
 /** Seconds: of the whole sample, when the comet takes the sphere, and how long that one takes to be free again. slow: of the real speed, or nobody would see it at this size. */
 const SAMPLE = { loop: 4.5, take: 0.9, fades: 0.5, slow: 0.35 } as const;
 /** Spheres enlarged, for the design lab: a free one, one that a comet takes again and again, and some that belong to players */
-export function sampler(canvas: HTMLCanvasElement, look: SphereLook, looks: (place: number) => Looks, seconds: number): void {
+export function sampler(canvas: HTMLCanvasElement, design: Design, look: SphereLook, looks: (place: number) => Looks, seconds: number): void {
   const { clientWidth: wide, clientHeight: high } = canvas, dense = Math.min(3, devicePixelRatio), w = Math.round(wide * dense), h = Math.round(high * dense);
   if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const ctx = canvas.getContext('2d')!, b = new Brush(ctx, looks), scale = Math.min(h / 6.4, w / 26), y = h / scale / 2, across = w / scale, t = seconds % SAMPLE.loop, since = t - SAMPLE.take;
-  const ball = (id: number, x: number, owner: number, fill = 1, taken = 1): void => { const s: SeenSphere = { id, owner, x, y, fill: owner === NOBODY ? 0 : fill, taken }; SPHERES[look](b, s, seconds); };
+  const ctx = canvas.getContext('2d')!, b = new Brush(ctx, looks, inkOf(design)), scale = Math.min(h / 6.4, w / 26), y = h / scale / 2, across = w / scale, t = seconds % SAMPLE.loop, since = t - SAMPLE.take;
+  const ball = (id: number, x: number, owner: number, fill = 1, taken = 1): void => { const s: SeenSphere = { id, owner, x, y, fill: owner === NOBODY ? 0 : fill, taken }; lookOf(design).halo?.(b, s); SPHERES[look](b, s, seconds); };
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = INK.night; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = b.ink.night; ctx.fillRect(0, 0, w, h);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const count = across >= 30 ? 4 : 3, gap = (across - 16.8) / (count - 1), at = 8.6;
   ball(1, 2.6, NOBODY);
@@ -62,39 +63,47 @@ export function sampler(canvas: HTMLCanvasElement, look: SphereLook, looks: (pla
 const MOST = 3_800_000;
 /** What does not move is painted once for a window */
 let back: { key: string; paper: HTMLCanvasElement } | null = null;
+/** The design of the last picture */
+let wanted: Design | null = null;
 
-export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null, glory: Triumph | null = null, shown: readonly Shown[] = [], seconds = 0, spheres: SphereLook = 'plain'): void {
+export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null, glory: Triumph | null = null, shown: readonly Shown[] = [], seconds = 0, { design, spheres }: { design: Design; spheres: SphereLook } = { design: 'chart', spheres: 'plain' }): void {
+  const look = lookOf(design), ink = inkOf(design);
+  begin();
+  if (look.needs && wanted !== design) prepare(look.needs);
+  wanted = design;
   const ctx = canvas.getContext('2d', { alpha: false })!, dense = Math.min(3, devicePixelRatio, Math.max(1, Math.sqrt(MOST / (innerWidth * innerHeight)))), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const key = [w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale, frame.width] : [])].join(' ');
+  const key = [design, look.needs?.includes('dust') && isThere('dust'), w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale, frame.width] : [])].join(' ');
   if (back?.key !== key) {
     const paper = document.createElement('canvas'), on = paper.getContext('2d', { alpha: false })!;
     paper.width = w; paper.height = h;
     on.scale(dense, dense);
-    ground(new Brush(on, looks), innerWidth, innerHeight, picture && frame);
+    look.ground(new Brush(on, looks, ink), innerWidth, innerHeight, picture && frame);
     back = { key, paper };
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(back.paper, 0, 0);
   if (!picture) {
-    const brush = new Brush(ctx, looks);
+    const brush = new Brush(ctx, looks, ink);
+    ctx.setTransform(dense, 0, 0, dense, 0, 0);
+    look.home?.(brush, innerWidth, innerHeight, seconds);
     for (const at of shown) comet(brush, at, dense, seconds);
     return;
   }
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
-  const brush = new Brush(ctx, looks);
-  fields(brush, picture);
+  const brush = new Brush(ctx, looks, ink);
+  look.fields(brush, picture);
   ctx.restore();
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
-  if (edge) margin(brush, edge);
+  if (edge) look.margin(brush, edge);
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
-  sky(brush, picture, frame, spheres);
+  look.sky(brush, picture, frame, spheres);
   ctx.restore();
   if (!glory) return;
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
-  triumph(brush, glory);
+  triumph(brush, glory, look);
 }

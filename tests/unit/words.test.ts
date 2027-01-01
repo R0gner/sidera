@@ -18,7 +18,9 @@ test('the rules know no page, no clock and no chance of their own', () => {
   expect(found(sim, /\bMath\.(random|sin|cos|atan2?|hypot|pow|exp|log)\b|\bDate\b|\bperformance\b|\bdocument\b|\bwindow\b|\bset(Timeout|Interval)\b/).filter((f) => !f.endsWith('math.ts') && !f.endsWith('index.ts'))).toEqual([]);
   expect(found(sim, /from '(?!\.\/)/)).toEqual([]);
 });
-test('colours of the picture and of the pages are only in look.ts', () => expect(found(filesIn('src').filter((f) => !f.endsWith('look.ts')), /#[0-9a-f]{3,8}\b(?! )|rgba?\(/i)).toEqual([]));
+/** A painted design has its paints in its own file, so that it goes as a whole if it is not chosen */
+const PAINTED = /\/(look|ship|poster|glow)\.ts$/;
+test('colours of the pages, and of what more than one design has, are only in look.ts', () => expect(found(filesIn('src').filter((f) => !PAINTED.test(f)), /#[0-9a-f]{3,8}\b(?! )|rgba?\(/i)).toEqual([]));
 test('the app on the home screen has the colour of the page', () => {
   const { background_color, theme_color } = JSON.parse(read('public/manifest.json')) as Record<string, string>;
   expect([background_color, theme_color]).toEqual([INK.night, INK.night]);

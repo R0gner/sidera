@@ -7,7 +7,7 @@ import { portrait, sampler } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
 import { button, icon, type PadPlace } from './icons.ts';
-import { make } from './dom.ts';
+import { dress, make } from './dom.ts';
 import { titleAt } from './layout.ts';
 
 const PLACES: readonly PadPlace[] = ['lower', 'right', 'left', 'upper'];
@@ -79,7 +79,7 @@ export class Pages {
     this.moving();
     if (this.game.above === 'lab') this.sampled();
   }
-  private sampled(): void { const { game } = this; sampler(this.sample, game.options.spheres, (i) => game.who(i), game.clock); }
+  private sampled(): void { const { game } = this; sampler(this.sample, game.options.design, game.options.spheres, (i) => game.who(i), game.clock); }
   /** What comes after a round and after a match, in steps of the match */
   private moving(): void {
     const { game } = this, { match, page, past } = game;
@@ -94,7 +94,8 @@ export class Pages {
 
   show(): void {
     const { game } = this, { layout, page, above, match } = game, body = document.body;
-    body.className = [layout.sides ? 'sides' : 'ends', page, above ? 'above' : ''].join(' ').trim();
+    dress(game.options.design);
+    body.className = [layout.sides ? 'sides' : 'ends', page, above ? 'above' : '', game.options.design].join(' ').trim();
     body.style.setProperty('--strip', `${layout.strip}px`);
     body.style.setProperty('--corner', `${layout.corner}px`);
     this.places();
@@ -183,7 +184,7 @@ export class Pages {
   private measure(): void {
     for (const l of this.lines) {
       const bar = l.bar.parentElement!;
-      portrait(l.comet, l.place, (i) => this.game.who(i));
+      portrait(l.comet, l.place, (i) => this.game.who(i), this.game.options.design);
       Object.assign(l, { left: l.line.offsetLeft, top: l.line.offsetTop, from: bar.offsetWidth ? bar.offsetLeft : l.points.offsetLeft, wide: bar.offsetWidth, off: l.coming.offsetLeft + l.coming.offsetWidth / 2 });
     }
   }
