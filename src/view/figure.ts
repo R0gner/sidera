@@ -98,7 +98,7 @@ function flame(b: Brush, way: Way, part: number, wide: number, count: number, sh
   });
 }
 
-/** All of them as long and about as wide as the others, and so transparent that a sphere with its sign can be read through them */
+/** All of them as long and about as wide as the others, and so transparent that a sphere can be read through them */
 export const TAILS = {
   /** Four layers, light next to the head */
   light(b, way) {
@@ -190,7 +190,7 @@ export function wake(b: Brush, star: SeenStar): void {
   const way = wayOf(b, star);
   if (way) b.faint(star.grown, () => TAILS[b.tail(star.place)](b, way));
 }
-/** Above everything else. The disc is exactly what touches, its outline lies around it. */
+/** Above everything else. The disc is exactly what touches, the line lies around it. */
 export function figure(b: Brush, star: SeenStar): void {
   const { x, y, told } = star, { head, rim, edge } = COMET, size = (star.sunk ? 0 : 0.6) + (star.sunk ? 1 : 0.4) * star.grown, color = b.color(star.place), light = lightOf(star);
   // A press that did nothing was heard: the rim becomes wider for a moment

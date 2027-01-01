@@ -5,7 +5,7 @@ import { createRng } from '../../src/sim/rng.ts';
 import { removeStar } from '../../src/sim/world.ts';
 
 const star = (id: number, x: number, y: number, dx = 1, dy = 0): Star => ({ id, x, y, dx, dy, hold: NOBODY, radius: 0, angle: 0, spin: 1, dash: 0, rest: 0, out: NOBODY });
-const sphere = (id: number, owner: number, x: number, y: number, more: Partial<Sphere> = {}): Sphere => ({ id, owner, x, y, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: 0, ...more });
+const sphere = (id: number, owner: number, x: number, y: number, more: Partial<Sphere> = {}): Sphere => ({ id, owner, x, y, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: false, ...more });
 const planet = (x: number, y: number, size = 5, field = 20, pull = 0): Planet => ({ x, y, size, field, pull, vx: 0, vy: 0 });
 /** tick: 1000 is long after the beginning. The second star is far away, otherwise the round would be over. */
 const sky = (stars: Star[], more: Partial<World> = {}): World => ({ map: 'none', sky: SKY, tick: 1000, rng: createRng(1), planets: [], spheres: [], rings: [], nextRing: 1e9, lastRing: null, waves: [], next: 100, over: false, ...more, stars });
@@ -15,7 +15,7 @@ const go = (world: World, steps: number, press: Record<number, number[]> = {}): 
   for (let i = 0; i < steps; i++) stepWorld(world, press[i] ?? [], events);
   return events;
 };
-const types = (events: readonly Happening[]): string[] => events.map((e) => e.type).filter((t) => t !== 'coming' && t !== 'more');
+const types = (events: readonly Happening[]): string[] => events.map((e) => e.type);
 
 test('a star flies at the same speed, and bounces off the edge', () => {
   const s = star(0, 20, 45), world = sky([s, other()]);
@@ -208,26 +208,23 @@ test.each(MAPS.map((m) => [m.id, m.rings] as const))('%s: rings turn up in the f
   expect(seen).toBeGreaterThan(20);
 });
 
-test('new spheres come from the edge one after another, announced, not at somebody, and never disappear', () => {
-  const world = sky([star(0, 30, 45), star(1, 130, 45)], { tick: 0 });
-  let last = 0;
+test('a round begins with a handful of spheres, and new ones drift in unnoticed: from outside, as slowly as all others, not next to somebody', () => {
+  for (const map of MAPS) expect(createWorld(map.id, [0, 1], 1).spheres).toHaveLength(SUPPLY.base);
+  const world = sky([star(0, 30, 45), star(1, 130, 45)], { tick: 0 }), known = new Set<number>(), outside = (s: Sphere): number => Math.max(-s.x, s.x - SKY.width, -s.y, s.y - SKY.height);
   for (let i = 0; i < 60 * RATE && !world.over; i++) {
-    const events = go(world, 1);
-    for (const e of events) {
-      if (e.type !== 'coming' && e.type !== 'more') continue;
-      const s = world.spheres.find((q) => q.id === e.sphere)!;
-      for (const t of world.stars) if (t.out === NOBODY) expect(hypot(t.x - s.x, t.y - s.y)).toBeGreaterThan(e.type === 'coming' ? SUPPLY.room - 1 : SUPPLY.room / 2 - 1);
-      if (e.type === 'coming') { expect(s.coming).toBe(SUPPLY.warning); expect(Math.min(s.x, SKY.width - s.x, s.y, SKY.height - s.y)).toBeCloseTo(SPHERE.size); }
+    go(world, 1);
+    for (const s of world.spheres) {
+      expect(hypot(s.vx, s.vy)).toBeLessThanOrEqual(SPHERE.quick + 1e-6);
+      if (!known.has(s.id)) { expect(outside(s)).toBeGreaterThan(SPHERE.size); for (const t of world.stars) if (t.out === NOBODY) expect(hypot(t.x - s.x, t.y - s.y)).toBeGreaterThan(SUPPLY.room); }
+      if (!s.coming) expect(outside(s)).toBeLessThan(0);
+      known.add(s.id);
     }
-    expect(world.spheres.length).toBeGreaterThanOrEqual(last);
-    last = world.spheres.length;
+    expect(world.spheres.length).toBe(known.size);
   }
-  expect(last).toBeGreaterThanOrEqual(Math.min(8, Math.floor(world.tick / paceOf(2)) - 1));
-  for (const s of world.spheres) if (!s.coming) { expect(s.x).toBeGreaterThanOrEqual(SPHERE.size); expect(s.y).toBeLessThanOrEqual(SKY.height - SPHERE.size); }
+  expect(known.size).toBeGreaterThanOrEqual(Math.min(8, Math.floor(world.tick / paceOf(2)) - 1));
 });
-test('a new sphere slows down until it drifts like the others', () => {
-  const world = sky([star(0, 150, 80), star(1, 150, 10)], { spheres: [sphere(0, NOBODY, 2, 45, { vx: SUPPLY.quick })] });
-  go(world, 2.5 * RATE);
-  expect(hypot(world.spheres[0]!.vx, world.spheres[0]!.vy)).toBeLessThan(SPHERE.quick + 0.5);
-  expect(world.spheres[0]!.vx).toBeGreaterThan(SPHERE.slow);
+test('a sphere that meets a planet on its way in comes in nevertheless', () => {
+  const world = sky([star(0, 150, 80), star(1, 150, 10)], { planets: [planet(4, 45, 2.5, 8)], spheres: [sphere(0, NOBODY, -1.5, 46, { vx: 8, coming: true })] });
+  for (let i = 0; i < 4 * RATE; i++) { go(world, 1); expect(world.spheres[0]!.x).toBeGreaterThan(-4); }
+  expect(world.spheres[0]!.coming).toBe(false);
 });

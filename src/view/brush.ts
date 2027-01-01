@@ -1,9 +1,8 @@
 /** Simple flat shapes, and nothing that knows what they mean. Lengths are parts of the sky, which is about 160 wide. */
 import type { Looks } from './draw.ts';
 import type { Tail } from './figure.ts';
-import { FONT, INK, SIZES } from './look.ts';
+import { FONT, SIZES } from './look.ts';
 import type { SeenStar } from './scene.ts';
-import { SIGNS } from './signs.ts';
 
 export const TURN = Math.PI * 2;
 /** The picture of the first page: in the middle above the title, as in style.css. null: no room, as on a lying phone. */
@@ -11,9 +10,6 @@ export const emblemOf = (width: number, height: number): { x: number; y: number;
 
 /** Always the same row of numbers from 0 to 1 */
 export const row = (seed: number) => (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
-
-let paths: { fill: Path2D | null; line: Path2D | null; width: number }[] | null = null;
-const signs = () => (paths ??= SIGNS.map((s) => ({ fill: s.fill ? new Path2D(s.fill) : null, line: s.line ? new Path2D(s.line) : null, width: s.width ?? 3 })));
 
 export class Brush {
   readonly ctx: CanvasRenderingContext2D;
@@ -36,14 +32,6 @@ export class Brush {
   faint(opacity: number, paint: () => void): void { const { ctx } = this, before = ctx.globalAlpha; ctx.globalAlpha = before * Math.max(0, opacity); paint(); ctx.globalAlpha = before; }
   inside(x: number, y: number, r: number, paint: () => void): void { const { ctx } = this; ctx.save(); ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TURN); ctx.clip(); paint(); ctx.restore(); }
 
-  sign(place: number, x: number, y: number, size: number, color: string = INK.dark): void {
-    const { ctx } = this, { fill, line, width } = signs()[this.who(place).sign]!;
-    ctx.save();
-    ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);
-    if (fill) { ctx.fillStyle = color; ctx.fill(fill, 'evenodd'); }
-    if (line) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(line); }
-    ctx.restore();
-  }
   /** A star as an area. points: how many, inner and outer: how far from the middle. */
   star(x: number, y: number, turn: number, points: number, inner: number, outer: number, color: string, round: number, edge?: string, width = 0): void {
     const { ctx } = this;

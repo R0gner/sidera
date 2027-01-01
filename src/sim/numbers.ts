@@ -61,15 +61,11 @@ export const RING = {
 
 /** Spheres at the beginning of a round, and a new one every so often from then on. So the sky fills up, and the round comes to an end by itself. */
 export const SUPPLY = {
-  base: 15, each: 0,
+  base: 5,
   /** Seconds between two: so many with one star, and with more of them so much less */
-  every: 1.8, less: 0.11,
-  /** It is announced at the edge for so long */
-  warning: seconds(1.2),
-  /** It comes in this quick and slows down until it drifts like the others: so much of what is too quick is left after a second */
-  quick: 24, slows: 0.35,
-  /** No star is so near to the place where it comes in, and none so near to its way */
-  room: 24, way: 9,
+  every: 2, less: 0.11,
+  /** It begins so far outside of the edge that nothing of it is seen yet, and no star is so near to that place */
+  outside: 0.5, room: 24,
   /** Nobody gets that far. It only keeps the state small. */
   most: 120,
 } as const;

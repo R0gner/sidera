@@ -77,11 +77,11 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.page === 'match') this.pause(); });
   }
 
-  /** Name, colour and sign of a place */
+  /** Name, colour and tail of a place */
   who(place: number): Looks { return this.looks[place]!; }
   private named(): void {
     const people = this.seats.all.map((s) => this.lobby?.group.people.find((p) => p.id === s?.person) ?? null), colors = colorsOf(people.map((p) => p?.color ?? null));
-    this.looks = people.map((p, i) => ({ color: colors[i]!, sign: i, name: p?.name ?? this.t.stars[i]!, tail: this.seats.all[i]?.tail ?? this.chance[i]! }));
+    this.looks = people.map((p, i) => ({ color: colors[i]!, name: p?.name ?? this.t.stars[i]!, tail: this.seats.all[i]?.tail ?? this.chance[i]! }));
   }
   private dress(s: Sitting): void { s.tail = this.tails.of(whoIs(s)); }
   /** A tap of their own button: the next tail. After the last one the place is free again, in a lobby nobody leaves here. */

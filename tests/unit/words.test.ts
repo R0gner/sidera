@@ -6,7 +6,6 @@ import { de } from '../../src/i18n/de.ts';
 import { en } from '../../src/i18n/en.ts';
 import { MAPS, MOST_PLAYERS } from '../../src/sim/index.ts';
 import { COLORS, INK } from '../../src/view/look.ts';
-import { SIGNS } from '../../src/view/signs.ts';
 
 const filesIn = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
 const ours = ['src', 'tests', 'tools', 'public'].flatMap(filesIn).concat('index.html', 'README.md', 'AGENTS.md').filter((f) => !/\.(woff2|png)$/.test(f)), read = (file: string): string => readFileSync(file, 'utf8');
@@ -26,8 +25,8 @@ test('the app on the home screen has the colour of the page', () => {
   expect(read('index.html')).toContain(`content="${INK.night}"`);
 });
 test('the address is in one place', () => expect(found([...ours.filter((f) => !f.endsWith('words.test.ts')), ...filesIn('deploy'), ...filesIn('server'), ...filesIn('.github')], new RegExp(new URL(ADDRESS).host.replaceAll('.', '\\.')))).toEqual(['deploy/address.mjs']));
-test('every map, place, colour and sign is there in both languages', () => {
+test('every map, place and colour is there in both languages', () => {
   for (const t of [en, de]) { expect(Object.keys(t.maps).sort()).toEqual(MAPS.map((m) => m.id).sort()); expect(new Set(t.stars).size).toBe(MOST_PLAYERS); expect(t.how).toHaveLength(3); }
-  expect([new Set(COLORS).size, new Set(SIGNS).size]).toEqual([MOST_PLAYERS, MOST_PLAYERS]);
+  expect(new Set(COLORS).size).toBe(MOST_PLAYERS);
   expect(Object.keys(de.keys)).toEqual(Object.keys(en.keys));
 });

@@ -64,18 +64,14 @@ test('a planet is pressed in where somebody hits it, swings out and is round aga
   expect(deep.every((d, i) => !i || Math.abs(d - deep[i - 1]!) < 0.13)).toBe(true);
   expect(deep.slice(Math.ceil(TIMES.wobbles * RATE) + 1).every((d) => d === 0)).toBe(true);
 });
-test('many spheres at once press a planet in no deeper than one may', () => {
-  const seen = setUp('twins', (m) => { const p = m.world.planets[0]!, one = m.world.spheres[0]!; place(m, 0, 20, 80, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 2 * Math.PI, far = p.size + 3; return { ...one, id: 700 + i, owner: NOBODY, belt: NOBODY, around: NOBODY, coming: 0, x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far, vx: -Math.cos(a) * 9, vy: -Math.sin(a) * 9 }; }); }).go(60).map((p) => p.planets[0]!.dents.reduce((sum, d) => sum + Math.abs(d.deep), 0));
-  expect(Math.max(...seen)).toBeGreaterThan(0);
-  expect(Math.max(...seen)).toBeLessThanOrEqual(DENT.most + 1e-9);
-});
-test.each([['left', 5, 45, -1, 0, [1, 0]], ['lower', 60, 86, 0, 1, [0, -1]]] as const)('the %s edge answers where somebody hits it, once', (_, x, y, dx, dy, away) => {
-  const seen = setUp('twins', (m) => { place(m, 0, x, y, dx, dy); place(m, 1, 120, 45, 1, 0); m.world.spheres = []; }).go(70).map((p) => p.edges.find((e) => e.nx === away[0] && e.ny === away[1])), at = seen.findIndex(Boolean);
-  expect(at).toBeGreaterThan(0);
-  const e = seen[at]!;
-  expect(away[0] ? [e.x, e.y] : [e.x]).toEqual(away[0] ? [0, y] : [x]);
-  expect(rises(seen.slice(at).map((s) => s?.far ?? 1))).toBe(true);
-  expect(seen.at(-1)).toBeUndefined();
+test('a giant hardly moves, and a sphere moves no planet at all', () => {
+  const deepest = (size: number, hit: boolean): number[] => {
+    const seen = setUp('twins', (m) => { const p = m.world.planets[0]!, one = m.world.spheres[0]!; p.size = size; place(m, 0, hit ? p.x - size - 6 : 20, hit ? p.y : 80, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = hit ? [] : [{ ...one, belt: NOBODY, around: NOBODY, x: p.x + size + 2, y: p.y, vx: -9, vy: 0 }]; }).go(60);
+    return seen.map((p) => Math.max(0, ...p.planets[0]!.dents.map((d) => d.deep)));
+  };
+  // A length, whatever the size
+  expect(Math.max(...deepest(3, true))).toBeCloseTo(Math.max(...deepest(9, true)), 1);
+  expect(Math.max(...deepest(3, false))).toBe(0);
 });
 test('the head of a comet is exactly what touches', () => expect(COMET.head).toBe(STAR.size));
 test('a dash is counted, and once the next one is ready that is told', () => {
@@ -101,7 +97,7 @@ test('the first picture of a round has nothing left of the one before', () => {
   for (let i = 0; i < 9000; i++) {
     scene.before(match); scene.happened(stepMatch(match, []), match);
     const seen = scene.picture(match, 0.5, 1 / RATE);
-    if (match.round !== round) { round = match.round; changed++; expect([seen.rings, seen.waves, seen.edges]).toEqual([[], [], []]); }
+    if (match.round !== round) { round = match.round; changed++; expect([seen.rings, seen.waves]).toEqual([[], []]); }
   }
   expect(changed).toBeGreaterThan(2);
 });

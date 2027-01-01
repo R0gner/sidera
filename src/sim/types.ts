@@ -25,8 +25,8 @@ export interface Sphere {
   around: number; radius: number; angle: number; spin: 1 | -1;
   /** How far it is along the belt, or NOBODY */
   belt: number;
-  /** Steps in which it does nothing yet, and steps until it comes in from the edge */
-  young: number; coming: number;
+  /** Steps in which it does nothing yet, and whether it is still on its way in over the edge */
+  young: number; coming: boolean;
 }
 /** draw: steps until it is whole and can be used. stay: steps until it goes by itself. */
 export interface Ring { id: number; x: number; y: number; draw: number; stay: number }
@@ -53,8 +53,6 @@ export type Happening =
   | { type: 'release' | 'dash' | 'refused' | 'win'; star: number }
   /** planet: what it bounced off, NOBODY for the edge of the sky */
   | { type: 'bounce'; star: number; planet: number; x: number; y: number }
-  /** A sphere that drifts has bounced off a planet */
-  | { type: 'knock'; sphere: number; planet: number; x: number; y: number }
   | { type: 'bump'; star: number; other: number; x: number; y: number }
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
@@ -62,8 +60,6 @@ export type Happening =
   | { type: 'ring'; star: number; ring: number; x: number; y: number }
   /** It has drawn itself, from now on it can be used */
   | { type: 'whole'; ring: number }
-  /** coming: it is announced at the edge. more: there it is. */
-  | { type: 'coming' | 'more'; sphere: number }
   /** After a round points arrive, the first, the second ... of everybody at once */
   | { type: 'count'; n: number }
   /** table: after the celebration there is something to choose */

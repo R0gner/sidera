@@ -52,7 +52,7 @@ test.each(ALL)('%s, %s: a round is played to its end, and nothing leaves the sky
   for (let i = 0; i < 180 * RATE && match.phase !== 'over'; i++) {
     stepMatch(match, []);
     for (const s of world.stars) if (Math.min(s.x, s.y, sky.width - s.x, sky.height - s.y) < STAR.size - 1e-6) expect.fail(`star ${s.id} at ${s.x}, ${s.y}`);
-    for (const s of world.spheres) if (s.around < 0 && Math.min(s.x, s.y, sky.width - s.x, sky.height - s.y) < SPHERE.size - 1e-6) expect.fail(`sphere ${s.id} at ${s.x}, ${s.y}`);
+    for (const s of world.spheres) if (s.around < 0 && !s.coming && Math.min(s.x, s.y, sky.width - s.x, sky.height - s.y) < SPHERE.size - 1e-6) expect.fail(`sphere ${s.id} at ${s.x}, ${s.y}`);
     if (match.phase !== 'fly' || i % 10) continue;
     for (const s of world.stars) {
       const old = was.get(s.id);

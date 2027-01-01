@@ -3,9 +3,10 @@ import { kindOfPad } from 'couchgames-sdk';
 import type { Game, Item } from '../game.ts';
 import type { Device, Label } from '../input.ts';
 import { GLORY, leaderOf, RATE, type Match } from '../sim/index.ts';
+import { portrait } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
-import { button, icon, sign, type PadPlace } from './icons.ts';
+import { button, icon, type PadPlace } from './icons.ts';
 import { make } from './dom.ts';
 import { titleAt } from './layout.ts';
 
@@ -22,7 +23,7 @@ export class Pages {
   private readonly outs: HTMLButtonElement[];
   private readonly corner: HTMLButtonElement;
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
-  private lines: { line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
+  private lines: { place: number; comet: HTMLCanvasElement; line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
 
   constructor(game: Game, places: HTMLElement, page: HTMLElement) {
     this.game = game;
@@ -114,7 +115,7 @@ export class Pages {
       const name = make('span.name', {}, look.name);
       // In a match they are not seen, only read aloud
       if (page !== 'home') { card.replaceChildren(name); return; }
-      card.replaceChildren(make('span.comet'), make('span.who', {}, sign(look.sign), name), own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
+      card.replaceChildren(make('span.comet'), name, own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
     });
   }
 
@@ -161,9 +162,9 @@ export class Pages {
     const { game } = this, { t } = game;
     this.lines = rowsOf(match, this.past(match), match.phase === 'done' ? match.winner : leaderOf(match)).map(({ place }) => {
       const look = game.who(place), { won } = match.players.find((p) => p.place === place)!, dots = match.phase === 'over' ? Array.from({ length: won }, () => make('i.dot')) : [], sparks = match.phase === 'over' && place === leaderOf(match) ? Array.from({ length: 10 }, () => make('span.spark', {}, icon('near'))) : [];
-      const bar = make('i'), mark = make('span.near', { ariaLabel: t.near }, icon('near')), coming = make('span.won'), points = make('b'), line = make('div.line', {}, sign(look.sign), make('span.name', {}, look.name), make('span.bar', {}, bar), mark, coming, points, ...dots, ...sparks);
+      const comet = make('canvas.comet', { ariaHidden: 'true' }), bar = make('i'), mark = make('span.near', { ariaLabel: t.near }, icon('near')), coming = make('span.won'), points = make('b'), line = make('div.line', {}, comet, make('span.name', {}, look.name), make('span.bar', {}, bar), mark, coming, points, ...dots, ...sparks);
       line.style.setProperty('--own', look.color);
-      return { line, bar, mark, coming, points, dots, sparks, left: 0, top: 0, from: 0, wide: 0, off: 0 };
+      return { place, comet, line, bar, mark, coming, points, dots, sparks, left: 0, top: 0, from: 0, wide: 0, off: 0 };
     });
     const table = make('div.standing', {}, make('p.goal', {}, t.goal(match.goal)), ...this.lines.map((l) => l.line));
     table.style.setProperty('--rows', `${Math.ceil(this.lines.length / 2)}`);
@@ -174,6 +175,7 @@ export class Pages {
   private measure(): void {
     for (const l of this.lines) {
       const bar = l.bar.parentElement!;
+      portrait(l.comet, l.place, (i) => this.game.who(i));
       Object.assign(l, { left: l.line.offsetLeft, top: l.line.offsetTop, from: bar.offsetWidth ? bar.offsetLeft : l.points.offsetLeft, wide: bar.offsetWidth, off: l.coming.offsetLeft + l.coming.offsetWidth / 2 });
     }
   }

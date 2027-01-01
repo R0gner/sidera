@@ -8,13 +8,26 @@ import { triumph, type Triumph } from './triumph.ts';
 
 /** Where the sky is in the window, in pixels of the page */
 export interface Frame { left: number; top: number; scale: number; /** Of the sky, in its own lengths */ width: number; height: number }
-/** How somebody looks: their colour, which sign, what stands at their star before a round */
-export interface Looks { color: string; sign: number; name: string; tail: Tail }
-/** A comet on the first page, in pixels of the page. wide: of the head and its tail together. */
+/** How somebody looks: their colour, their tail, what stands at their star before a round */
+export interface Looks { color: string; name: string; tail: Tail }
+/** A comet of the pages, in pixels of the page. wide: of the head and its tail together. */
 export interface Shown { place: number; x: number; y: number; wide: number }
 
-/** What stands at the edge of the window, in pixels of the page. Names and points do not: they are seen after every round. size: of a sign. */
+/** What stands at the edge of the window, in pixels of the page. Names and points do not: they are seen after every round. size: of the sign of the menu. */
 export interface Margin { size: number; menu: { x: number; y: number } | null; /** Whoever shares a touch screen with others, where they tap */ taps: { x: number; y: number; place: number }[] }
+
+/** Somebody's comet beside their name */
+function comet(b: Brush, { place, x, y, wide }: Shown, dense: number, seconds: number): void {
+  const scale = (wide / (COMET.long.full + 2 * (COMET.head + COMET.edge))) * dense, star = onTheSpot(place, 0, 0, 0, seconds);
+  b.ctx.setTransform(scale, 0, 0, scale, (x + wide / 2) * dense - scale * (COMET.head + COMET.edge), y * dense);
+  wake(b, star); figure(b, star);
+}
+/** The same on a small sheet of its own, for a list. It holds still there. */
+export function portrait(canvas: HTMLCanvasElement, place: number, looks: (place: number) => Looks): void {
+  const { clientWidth: wide, clientHeight: high } = canvas, dense = Math.min(3, devicePixelRatio);
+  canvas.width = Math.round(wide * dense); canvas.height = Math.round(high * dense);
+  comet(new Brush(canvas.getContext('2d')!, looks), { place, x: wide / 2, y: high / 2, wide }, dense, 1);
+}
 
 /** As fine as the screen is, but no more points than a phone or a television can fill every time */
 const MOST = 3_800_000;
@@ -36,11 +49,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   ctx.drawImage(back.paper, 0, 0);
   if (!picture) {
     const brush = new Brush(ctx, looks);
-    for (const { place, x, y, wide } of shown) {
-      const scale = (wide / (COMET.long.full + 2 * (COMET.head + COMET.edge))) * dense, star = onTheSpot(place, 0, 0, 0, seconds);
-      ctx.setTransform(scale, 0, 0, scale, (x + wide / 2) * dense - scale * (COMET.head + COMET.edge), y * dense);
-      wake(brush, star); figure(brush, star);
-    }
+    for (const at of shown) comet(brush, at, dense, seconds);
     return;
   }
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);

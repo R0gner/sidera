@@ -70,7 +70,7 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
     dash -= STRIDE;
     for (let i = 0; i < spheres.length; i++) {
       const s = spheres[i]!, wrong = off[i]!;
-      if (s.owner === star.id || s.coming || left.has(s.owner) || wrong !== wrong) continue;
+      if (s.owner === star.id || left.has(s.owner) || wrong !== wrong) continue;
       let sx: number, sy: number;
       if (s.around !== NOBODY) {
         const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
