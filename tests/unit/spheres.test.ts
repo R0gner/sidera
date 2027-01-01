@@ -41,6 +41,6 @@ test.each(SPHERE_LOOKS)('%s: while one does nothing yet it is white underneath, 
 test('the look is kept with the options, and only one that there is', () => {
   expect(SPHERE_LOOKS).toEqual(['plain', 'moons', 'globes', 'satellites']);
   expect(checked({ spheres: 'globes' }).spheres).toBe('globes');
-  for (const spheres of [undefined, 3, 'pearls', 'toString']) expect(checked({ spheres }).spheres).toBe('plain');
+  for (const spheres of [undefined, 3, 'pearls', 'toString']) expect(checked({ spheres }).spheres).toBe('moons');
   expect(checkedKept({ at: 0, options: { spheres: 'moons' } }, 1)!.options.spheres).toBe('moons');
 });

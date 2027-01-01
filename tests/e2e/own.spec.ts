@@ -155,8 +155,8 @@ test('with one controller alone, also two people at it', async ({ page }) => {
   await expect(people(page).nth(1).locator('kbd')).toHaveText('RB 1');
   await pad(page, 2);
   await expect(people(page)).toHaveCount(1);
-  // Up from the first row is the last one
-  await pad(page, 12);
+  // Up from the first row is the last one, and above that the difficulty
+  await pad(page, 12); await pad(page, 12);
   await pad(page, 15);
   await expect(page.locator('.row.on .value')).toHaveText('Hard');
   await pad(page, 0, 900);
@@ -231,7 +231,7 @@ for (const [design, locale] of [['chart', 'en-US'], ['chart', 'de-DE'], ['ship',
       for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); all.push(await wrong(page, `${what} ${width}`, small), ...(await tight(page)).map((t) => `${what}, little room: ${t}`)); }
       await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     };
-    await page.addInitScript((d) => localStorage.setItem('sidera', JSON.stringify({ design: d })), design);
+    await page.addInitScript((d) => localStorage.setItem('sidera', JSON.stringify({ form: 2, design: d })), design);
     await page.goto('/');
     await look('the empty first page');
     if (small) for (let i = 0; i < 8; i++) await page.locator('.place').nth(i).tap();

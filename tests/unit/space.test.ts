@@ -40,8 +40,8 @@ test('every surface is worked out in small steps, and is whole', () => {
   }
 }, 60_000);
 test('the design is kept with the options, and only one that there is', () => {
-  for (const design of DESIGNS) expect(checked({ design }).design).toBe(design);
-  for (const design of [undefined, 1, 'atlas', 'toString']) expect(checked({ design }).design).toBe('chart');
+  for (const design of DESIGNS) expect(checked({ form: 2, design }).design).toBe(design);
+  for (const design of [undefined, 1, 'atlas', 'toString']) expect(checked({ design }).design).toBe('poster');
 });
 /** As WCAG counts it */
 function contrast(a: string, b: string): number {

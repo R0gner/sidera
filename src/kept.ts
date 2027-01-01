@@ -3,7 +3,7 @@
  * and the maps that are still to come. Never the sky of a round, so that it fits other versions. It is checked as if anybody had written it.
  */
 import { canPlay, type Label } from './input.ts';
-import { checked as checkedOptions, type Options } from './options.ts';
+import { checked as checkedOptions, written, type Options } from './options.ts';
 import type { Sitting } from './seats.ts';
 import { COLORS } from './view/look.ts';
 import { checkedStanding, MOST_PLAYERS, type Standing } from './sim/index.ts';
@@ -61,7 +61,7 @@ export function checkedKept(from: unknown, now: number): Kept | null {
 }
 
 export function keep(kept: Kept): boolean {
-  try { sessionStorage.setItem(KEY, JSON.stringify({ ...kept, at: Date.now() })); return true; } catch { return false; }
+  try { sessionStorage.setItem(KEY, JSON.stringify({ ...kept, options: written(kept.options), at: Date.now() })); return true; } catch { return false; }
 }
 /** Only once: whoever loads the page again after that begins from the beginning */
 export function takeKept(): Kept | null {
