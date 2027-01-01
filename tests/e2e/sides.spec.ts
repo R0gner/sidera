@@ -10,7 +10,7 @@ test('the switch stays where it is, whichever side is chosen', async ({ page }) 
     await page.goto('/');
     await page.locator('.switch').waitFor();
     // In the small one that lies the rows take as much width as their words need
-    const where = (by: 1 | -1): Promise<number[][]> => page.evaluate((to) => { (window as unknown as Inside).sidera.click('sides', to); return Array.from(document.querySelectorAll('.switch, .half, .into, .go'), (e) => { const r = e.getBoundingClientRect(); return (innerHeight === 360 ? [r.y, r.height] : [r.x, r.y, r.width, r.height]).map(Math.round); }); }, by);
+    const where = (by: 1 | -1): Promise<number[][]> => page.evaluate((to) => { (window as unknown as Inside).sidera.click('sides', to); return Array.from(document.querySelectorAll('.switch, .half, .more .into, .go'), (e) => { const r = e.getBoundingClientRect(); return (innerHeight === 360 ? [r.y, r.height] : [r.x, r.y, r.width, r.height]).map(Math.round); }); }, by);
     expect(await where(1), `${width}`).toEqual(await where(-1));
   }
 });

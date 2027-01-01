@@ -41,6 +41,7 @@ const SUBJECT: Subject = {
         const levelOf = (p: Picture): string => (p.voyage ? ` of ${p.voyage.level}` : ''), at = (s: { x: number; y: number }, by: { x: number; y: number } | null | undefined): readonly [number, number] => [s.x + (by?.x ?? 0), s.y + (by?.y ?? 0)];
         const bodies = (p: Picture, by: { x: number; y: number; opacity: number } | null | undefined, level: string, run: string): Thing[] => [
           ...p.planets.map((q, i): Thing => ({ id: `planet ${i}${level}`, kind: 'planet', at: at(q, by), size: q.size * 2, opacity: by?.opacity ?? 1 })),
+          ...p.mouths.map((m, i): Thing => ({ id: `mouth ${i}${level}`, kind: 'mouth', at: at(m, by), size: 8.4, opacity: (m.there ?? 1) * (by?.opacity ?? 1) })),
           // The rows of the storm come slowly through the edge, and a sky that slides on leaves it
           ...p.spheres.map((s): Thing => ({ id: `sphere ${s.id} ${s.trips ?? 0}${s.id === 1 ? level : run}`, kind: 'sphere', at: at(s, by), size: 2.8, opacity: Math.min(1, (s.grown ?? 1) * 2, s.id < 10_000 ? 1 : Math.max(0, (s.x + 2) / 2.8)) * (by?.opacity ?? 1), ...(s.id < 10_000 && !by && { screen: inPicture(s.x, s.y) }) })),
         ];
@@ -52,7 +53,6 @@ const SUBJECT: Subject = {
           ...[0, 1, 2, 3].flatMap((side) => Array.from({ length: Math.floor(edge.lengthOf(side) / 10) }, (_, i): Thing => { const [x, y] = edge.along(side, i * 10 + 5, i * 10 + 5, 0)[0]!; return { id: `wall ${side} ${i}`, kind: 'wall', at: [x, y], size: 10 }; })),
           ...bodies(seen, voyage?.slide, level, run),
           ...(before ? bodies(before.picture, before, was!.level, was!.run) : []),
-          ...seen.mouths.map((m) => ({ id: `mouth ${m.end}`, kind: 'mouth', at: [m.x, m.y] as const, size: 8.4 })),
           ...seen.rings.map((r) => ({ id: `ring ${r.id}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2, opacity: Math.min(r.drawn, r.opacity, 1 - r.used) })),
           ...[...seen.leaving, ...seen.stars].filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place} ${s.trips ?? 0}`, kind: 'star', at: at(s, voyage?.slide), size: 3.5, opacity: s.grown, screen: inPicture(...at(s, voyage?.slide)) })),
           ...seen.waves.map((w) => ({ id: `wave ${w.id}`, kind: 'wave', at: [w.x, w.y], size: Math.max(0.1, w.radius * 2), opacity: w.opacity })),
@@ -61,7 +61,7 @@ const SUBJECT: Subject = {
       },
     };
   },
-  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }], ['wormhole', { players: 8, map: 'wormhole' }], ['shortcut', { players: 8, map: 'shortcut', mode: 'billiards' }], ['neutron', { players: 8, map: 'neutron' }], ['eight', { players: 8, map: 'eight' }], ['eights', { players: 8, map: 'eights', mode: 'billiards' }], ['voyage', { players: 3, map: 'streams', mode: 'voyage' }], ['ferries', { players: 3, map: 'ferries', mode: 'voyage' }], ['beacon', { players: 3, map: 'beacon', mode: 'voyage' }], ['barrier', { players: 3, map: 'barrier', mode: 'voyage' }], ['hunter', { players: 3, map: 'hunter', mode: 'voyage' }], ['storm', { players: 3, map: 'storm', mode: 'voyage' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
+  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }], ['wormhole', { players: 8, map: 'wormhole' }], ['shortcut', { players: 8, map: 'shortcut', mode: 'billiards' }], ['neutron', { players: 8, map: 'neutron' }], ['eight', { players: 8, map: 'eight' }], ['eights', { players: 8, map: 'eights', mode: 'billiards' }], ['voyage', { players: 3, map: 'streams', mode: 'voyage' }], ['ferries', { players: 3, map: 'ferries', mode: 'voyage' }], ['beacon', { players: 3, map: 'beacon', mode: 'voyage' }], ['barrier', { players: 3, map: 'barrier', mode: 'voyage' }], ['hunter', { players: 3, map: 'hunter', mode: 'voyage' }], ['storm', { players: 3, map: 'storm', mode: 'voyage' }], ['counter', { players: 3, map: 'counter', mode: 'voyage' }], ['drifting', { players: 3, map: 'drifting', mode: 'voyage' }], ['hold', { players: 3, map: 'hold', mode: 'voyage' }], ['follows', { players: 3, map: 'follows', mode: 'voyage' }], ['snake', { players: 3, map: 'snake', mode: 'voyage' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
   kinds: { wall: {}, planet: {}, mouth: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
   // The storm is the most of all: six rows of it
   counts: { spheres: 170 },

@@ -6,22 +6,22 @@ import { hypot } from './math.ts';
 import { MOUTH } from './numbers.ts';
 import { NOBODY, type Happening, type Mouth, type Sphere, type Star, type World } from './types.ts';
 
-/** dx, dy: of length 1. null: it does not go through. */
-export function through(mouths: readonly Mouth[], x: number, y: number, dx: number, dy: number): { mouth: number; x: number; y: number } | null {
+/** Two after each other are the ends of one. dx, dy: of length 1. null: it does not go through. */
+export function through(mouths: readonly Mouth[], x: number, y: number, dx: number, dy: number, reach: number = MOUTH.reach): { mouth: number; x: number; y: number } | null {
   for (let i = 0; i < mouths.length; i++) {
     const ox = x - mouths[i]!.x, oy = y - mouths[i]!.y, along = ox * dx + oy * dy;
-    if (along >= 0 || ox * ox + oy * oy >= MOUTH.reach * MOUTH.reach) continue;
-    const to = mouths[1 - i]!;
+    if (along >= 0 || ox * ox + oy * oy >= reach * reach) continue;
+    const to = mouths[i ^ 1]!;
     return { mouth: i, x: to.x + ox - 2 * along * dx, y: to.y + oy - 2 * along * dy };
   }
   return null;
 }
 
 /** Nobody is put out by what they come out into: for a moment nothing hurts them, and a sphere that comes out hurts nobody */
-export function passStar({ mouths }: World, star: Star, events: Happening[]): void {
+export function passStar({ mouths }: World, star: Star, events: Happening[], reach?: number): void {
   if (star.safe) star.safe--;
   if (!mouths || star.hold !== NOBODY || star.out !== NOBODY) return;
-  const to = through(mouths, star.x, star.y, star.dx, star.dy);
+  const to = through(mouths, star.x, star.y, star.dx, star.dy, reach);
   if (!to) return;
   events.push({ type: 'through', star: star.id, mouth: to.mouth, x: star.x, y: star.y, toX: to.x, toY: to.y });
   star.x = to.x; star.y = to.y; star.safe = MOUTH.safe;

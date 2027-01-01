@@ -3,7 +3,7 @@
  * that is the same in ship.ts, poster.ts and glow.ts but for its colours. By the size of its field one sees what one gets: a small grey one is
  * that of a moon, a blue one of a planet, a large yellow one of a sun. Its edge is a thin line, exactly where it ends.
  */
-import { FOE, MOUTH, NOBODY, type PlanetPlan } from '../sim/index.ts';
+import { MOUTH, NOBODY, type PlanetPlan } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
@@ -134,16 +134,30 @@ export function lighthouse(b: Brush, { x, y, size }: SeenPlanet, time: number, c
 }
 /** What goes into an end of a wormhole or comes out of it is felt at both: a circle goes out, as from a drop */
 export function stir(b: Brush, { x, y, stirred }: SeenMouth, color: string): void { if (stirred < 1) b.faint(0.7 * (1 - stirred), () => b.ring(x, y, MOUTH.size + 4 * soft(stirred), color, 0.25)); }
+/** One end, as much of it as is there. The second wormhole of a level has one more ring around it, with pearls on it: whoever does not see its colour knows it by that. */
+export function end(b: Brush, m: SeenMouth, paint: () => void): void {
+  const { x, y, second, there = 1 } = m, { ctx } = b, color = m.end ? b.ink.orange : b.ink.green;
+  if (there <= 0.01) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(there, there); ctx.translate(-x, -y);
+  b.faint(there, () => {
+    paint();
+    if (!second) return;
+    const r = MOUTH.size + 0.9;
+    b.ring(x, y, r, color, 0.2);
+    for (let i = 0; i < 6; i++) { const a = (i * TURN) / 6; b.disc(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.42, color); }
+  });
+  ctx.restore();
+}
 /** Everything that moves, in the order in which it lies above each other */
 export function moving(b: Brush, picture: Picture, width: number, spheres: SphereLook, ways: Ways): void {
   const { time } = picture;
-  for (const m of picture.mouths) ways.mouth(b, m, time);
+  for (const m of picture.mouths) end(b, m, () => ways.mouth(b, m, time));
   for (const r of picture.rings) ways.ring(b, r, time);
   for (const w of picture.waves) if (w.radius > 0) wave(b, w, ways.flat);
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.leaving) { wake(b, star); figure(b, star); }
   for (const star of picture.stars) wake(b, star);
-  if (ways.halo) for (const s of picture.spheres) if (s.owner !== FOE) ways.halo(b, s);
+  if (ways.halo) for (const s of picture.spheres) if (s.owner >= NOBODY) ways.halo(b, s);
   for (const s of picture.spheres) sphere(b, spheres, s, time);
   for (const star of picture.stars) {
     if (!star.grown) continue;

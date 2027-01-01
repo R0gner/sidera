@@ -2,7 +2,7 @@
 import { kindOfPad } from 'couchgames-sdk';
 import type { Game, Item } from '../game.ts';
 import type { Device, Label } from '../input.ts';
-import { GLORY, laidIn, leaderOf, LEVELS, NOBODY, RATE, type Match } from '../sim/index.ts';
+import { GLORY, laidIn, leaderOf, LEVELS, NOBODY, RATE, WORLD, type Match } from '../sim/index.ts';
 import { portrait, sampler } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
@@ -143,13 +143,14 @@ export class Pages {
       const turn = (by: 1 | -1) => make('button.turn', { type: 'button', ariaLabel: `${item.text}: ${by === 1 ? t.more : t.less}`, onclick: () => game.click(item.id, by) }, icon(by === 1 ? 'more' : 'less'));
       return make('div', { className: `${cls} row` }, make('span.label', {}, item.text, ...(item.note ? [make('span.note', {}, item.note)] : [])), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
     }
-    if (item.into) return make('button', { type: 'button', className: `${cls} row into`, onclick: () => game.click(item.id) }, make('span.label', {}, item.text), make('span.turn', {}, icon('more')));
+    if (item.into) return make('button', { type: 'button', className: `${cls} row into`, onclick: () => game.click(item.id) }, make('span.label', {}, item.text), ...(item.id === 'levels' ? this.marks(game.options.level) : []), make('span.turn', {}, icon('more')));
     return make('button', { type: 'button', className: cls, onclick: () => game.click(item.id) }, item.text);
   }
 
   private content(match: Match | null): Node[] {
     const { game } = this, { t } = game;
     if (game.above === 'comets') return [this.comets()];
+    if (game.above === 'levels') return [this.levels()];
     if (game.above) return [this.menu()];
     switch (game.page) {
       case 'home': return [this.home()];
@@ -181,14 +182,33 @@ export class Pages {
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
     const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), ...game.items.flatMap((it, i) => (it.halves ? [this.row(it, i)] : [])), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into || it.halves ? [] : [this.row(it, i)])), ...this.rooms()), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into ? [this.row(it, i)] : []))));
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), ...game.items.flatMap((it, i) => (it.halves ? [this.row(it, i)] : [])), make('div.right', {}, ...game.items.flatMap((it, i) => (it.into || it.halves ? [] : [this.row(it, i)])), ...this.rooms()), make('div.more', {}, ...game.items.flatMap((it, i) => (it.into && it.id !== 'levels' ? [this.row(it, i)] : []))));
   }
 
-  /** What is not there keeps its place, so that nothing moves: five rows, whatever is played. Of the voyage one sees how far one has got. */
+  /** A mark for each level of the world one is in, and it leads to all of them */
+  private marks(level: string): Node[] {
+    const { done } = this.game.options, from = Math.floor(LEVELS.findIndex((l) => l.id === level) / WORLD) * WORLD;
+    return LEVELS.slice(from, from + WORLD).map((l) => make('i', { className: ['mark', done.includes(l.id) ? 'done' : '', l.id === level ? 'at' : ''].join(' ').trim() }));
+  }
+  /** Every world is a row of its levels, and the last one of each is larger. Above them stands which one is chosen. */
+  private levels(): HTMLElement {
+    const { game } = this, { t, items, chosen } = game, finger = game.input.device.kind === 'finger', { done, level } = game.options, at = items[finger ? items.findIndex((it) => it.id === level) : chosen];
+    const one = (id: string, n: number): HTMLElement => {
+      const i = items.findIndex((it) => it.id === id), boss = n % WORLD === 0 ? ' boss' : '';
+      if (i < 0) return make('span', { className: `level${boss}`, ariaHidden: 'true' }, make('i.mark'));
+      const e = make('button', { type: 'button', className: `item level${boss}${done.includes(id) ? ' done' : ''}${id === level ? ' at' : ''}${!finger && i === chosen ? ' on' : ''}`, onclick: () => game.click(id) }, make('b', {}, `${n}`));
+      e.ariaLabel = items[i]!.text;
+      return e;
+    };
+    const worlds = t.worlds.map((name, w) => make('div.world', {}, make('span.name', {}, name), make('div.ten', {}, ...LEVELS.slice(w * WORLD, (w + 1) * WORLD).map((l, k) => one(l.id, w * WORLD + k + 1)))));
+    return make('div.levels', {}, make('h2', {}, at && at.id !== 'back' ? at.text : t.rows.level), ...worlds, ...items.flatMap((it, i) => (it.id === 'back' ? [this.row(it, i)] : [])));
+  }
+
+  /** What is not there keeps its place, so that nothing moves: five rows, whatever is played. Of the voyage one sees how far one has got, and comes to all of its levels. */
   private rooms(): HTMLElement[] {
-    const { game } = this, { together, done, level } = game.options, room = (...inside: Node[]): HTMLElement => make('div.room', { ariaHidden: 'true' }, ...inside);
+    const { game } = this, { together } = game.options, room = (...inside: Node[]): HTMLElement => make('div.room', { ariaHidden: 'true' }, ...inside);
     if (!together) return game.items.some((it) => it.id === 'grade') ? [] : [room()];
-    return [room(...LEVELS.map((l) => make('i', { className: ['mark', done.includes(l.id) ? 'done' : '', l.id === level ? 'at' : ''].join(' ').trim() }))), room(), room(), room()];
+    return [...game.items.flatMap((it, i) => (it.id === 'levels' ? [this.row(it, i)] : [])), room(), room(), room()];
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */

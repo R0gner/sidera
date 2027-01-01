@@ -6,7 +6,7 @@ Everybody is a small star that never stops. Inside the field of a planet the but
 
 **Collision course** is the harder mode, in the first row of the first page: everything bounces off everything. Spheres knock each other away, and whoever flies into one that is free or their own bounces off it and sends it flying. Those of others still put you out.
 
-**The voyage** is for everybody together, also for one alone: choose Together on the first page. From one side of the sky to the goal on the other, ten levels, and each of them has something of its own: streams, planets that move, a beacon that brings everybody back, a barrier, a hunter, a storm. All spheres are hostile there, and one at the goal is enough. If all are out the level begins again at once.
+**The voyage** is for everybody together, also for one alone: choose Together on the first page. From one side of the sky to the goal on the other, level by level, ten in each world, and every level has something of its own: streams, planets that move, a beacon that brings everybody back, a hunter, a storm. In the second world it goes through wormholes, and at its end a snake waits whose last link one has to catch three times. All spheres are hostile there, and one at the goal is enough. If all are out the level begins again at once.
 
 ```
 npm install

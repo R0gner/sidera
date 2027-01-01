@@ -3,7 +3,8 @@ import type { Grade, Length, Mode, Sky } from './numbers.ts';
 import type { Rng } from './rng.ts';
 
 /** FOE: whose spheres those of a voyage are, hostile for everybody */
-export const NOBODY = -1, FOE = -2;
+/** GOLD: the last link of the snake, which everybody wants to touch */
+export const NOBODY = -1, FOE = -2, GOLD = -3;
 
 export interface Planet { x: number; y: number; size: number; field: number; pull: number; /** Lengths in a second */ vx: number; vy: number; /** One circles so many times as quick as elsewhere */ quick?: number; /** Half of an eight: the other planet of it, and how large the two circles are that touch in the middle */ eight?: { other: number; radius: number } }
 /** One end of a wormhole. The first one is green, the second one orange. */
@@ -38,8 +39,8 @@ export interface Ring { id: number; x: number; y: number; draw: number; stay: nu
 /** Runs outwards, and whatever it reaches belongs to that star. from: only what was theirs, NOBODY: everything, as from a ring. */
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
-/** What has happened in this try of a level. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. far: the last planet of the way that somebody has held on to. */
-export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; far: number }
+/** What has happened in this try of a level. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. far: the last planet of the way that somebody has held on to. */
+export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; far: number }
 
 export interface World {
   /** Only in a voyage */
@@ -48,7 +49,7 @@ export interface World {
   /** It stays like this for the whole round */
   sky: Sky;
   tick: number; rng: Rng;
-  /** Only where there is a wormhole, both ends of it */
+  /** Only where there are wormholes, both ends of each after one another */
   mouths?: readonly Mouth[];
   planets: Planet[]; stars: Star[]; spheres: Sphere[]; rings: Ring[]; waves: Wave[];
   /** Steps until the next ring, they only count while there is room for one. Where the last one was. */

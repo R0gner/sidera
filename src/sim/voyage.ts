@@ -2,12 +2,13 @@
  * The voyage: together from one side of the sky to the goal on the other, and one is enough. The button does what it always does. All
  * spheres are hostile, nobody collects any, and a dash protects as always. Nothing of this runs in the other modes.
  */
-import { laidIn, LEVELS, type Laid, type Wall } from './levels.ts';
+import { endsAt, laidIn, LEVELS, STEP, type Laid, type Stream, type Wall } from './levels.ts';
 import { planIn } from './maps.ts';
 import { cos, hypot, sin } from './math.ts';
+import { passStar } from './mouths.ts';
 import { RATE, SKY, SPHERE, STAR, VOYAGE, type Sky } from './numbers.ts';
 import { createRng } from './rng.ts';
-import { FOE, NOBODY, type Happening, type Planet, type Sphere, type Star, type Trip, type World } from './types.ts';
+import { FOE, GOLD, NOBODY, type Happening, type Mouth, type Planet, type Sphere, type Star, type Trip, type World } from './types.ts';
 import { bump, circle, fly, goOut, moved, press, rested } from './world.ts';
 
 /** Where all hostile spheres of the streams are in this step. One that begins again is another one. */
@@ -18,11 +19,18 @@ function streaming(id: string, sky: Sky, tick: number): Sphere[] {
   if (last?.laid !== laid || last.tick !== tick) last = { laid, tick, spheres: spheresOf(laid, tick) };
   return last.spheres;
 }
-function spheresOf({ streams }: Laid, tick: number): Sphere[] {
-  return streams.flatMap((s, i) => s.at.map((at, k): Sphere => {
+/** How far on its way a stream goes into the wormhole, 0 to 1, and from there how far beside its line it goes on */
+function holeOf(s: Stream, ends: readonly Mouth[]): { at: number; x: number; y: number } | null {
+  if (s.hole === undefined) return null;
+  const from = ends[s.hole]!, to = ends[s.hole ^ 1]!;
+  return { at: hypot(from.x - s.x0, from.y - s.y0) / hypot(s.x1 - s.x0, s.y1 - s.y0), x: to.x - from.x, y: to.y - from.y };
+}
+function spheresOf({ streams, ends }: Laid, tick: number): Sphere[] {
+  return streams.flatMap((s, i) => { const hole = holeOf(s, ends); return s.at.map((at, k): Sphere => {
     const way = s.seconds ? at + tick / (s.seconds * RATE) : at, part = s.seconds ? way % 1 : way, vx = s.seconds && (s.x1 - s.x0) / s.seconds, vy = s.seconds && (s.y1 - s.y0) / s.seconds;
-    return { id: 1000 * (i + 1) + k + 100 * (Math.floor(way) % 9), owner: FOE, x: s.x0 + (s.x1 - s.x0) * part, y: s.y0 + (s.y1 - s.y0) * part, vx, vy, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: true };
-  }));
+    const beside = hole && part >= hole.at ? hole : { x: 0, y: 0 };
+    return { id: 1000 * (i + 1) + k + 100 * (Math.floor(way) % 9), owner: FOE, x: s.x0 + (s.x1 - s.x0) * part + beside.x, y: s.y0 + (s.y1 - s.y0) * part + beside.y, vx, vy, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: true };
+  }); });
 }
 
 /** They circle around this planet, with the same room between all of them */
@@ -34,14 +42,26 @@ const ringOf = (planet: Planet, hold: number, places: readonly number[], radius:
 const ball = (id: number, x: number, y: number, vx = 0): Sphere => ({ id, owner: FOE, x, y, vx, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: true });
 /** Where its first row waits, rows one behind the other, so deep that no dash leads through, and how far apart */
 const STORM = { from: 1, rows: 6, apart: 4.6 } as const;
-/** The id of the sphere that hunts */
-export const HUNTER = 1;
+/** The id of the sphere that hunts, and that of the head of the snake. Its links follow. */
+export const HUNTER = 1, SNAKE = 500;
+/** How far apart they are */
+const LINK = 2.7;
+/** How many links it still has */
+const linksOf = ({ level: { snake }, needs }: Laid, { got }: Trip): number => (snake ? Math.round((snake.links * (needs - got.length)) / needs) : 0);
+function snakeOf(laid: Laid, trip: Trip): Sphere[] {
+  const { way } = laid, many = linksOf(laid, trip);
+  return Array.from({ length: many }, (_, i) => { const { x, y } = way[placeOn(way.length, trip.snake - i * LINK)]!; return { ...ball(SNAKE + i, x, y), ...(i === many - 1 && { owner: GOLD }) }; });
+}
+const placeOn = (length: number, far: number): number => ((Math.floor(far / STEP) % length) + length) % length;
 /** Those of the streams, whoever hunts, and the storm */
-function hostile(id: string, sky: Sky, tick: number, { woken, hunter }: Trip): Sphere[] {
-  const spheres = streaming(id, sky, tick), { storm } = laidIn(id, sky).level;
-  if (!hunter && !storm) return spheres;
+function hostile(id: string, sky: Sky, tick: number, trip: Trip): Sphere[] {
+  const { woken, hunter } = trip, laid = laidIn(id, sky), flowing = streaming(id, sky, tick),
+    // A stream that goes through a wormhole has a part of its line outside of the sky
+    spheres = laid.ends.length ? flowing.filter((s) => s.x > -3.01 && s.y > -3.01 * (sky.height / SKY.height) && s.x < sky.width + 3.01 && s.y < sky.height + 3.01 * (sky.height / SKY.height)) : flowing, { storm, snake } = laid.level;
+  if (!hunter && !storm && !snake) return spheres;
   const all = spheres.slice();
   if (hunter) all.push(ball(HUNTER, hunter.x, hunter.y));
+  if (snake) all.push(...snakeOf(laid, trip));
   if (storm) {
     // Everybody sees it before it comes
     const on = woken === NOBODY ? 0 : Math.max(0, (tick - woken) / RATE - storm.waits), grows = storm.speed / storm.quicker, speed = Math.min(on, grows) * storm.quicker;
@@ -54,12 +74,12 @@ function hostile(id: string, sky: Sky, tick: number, { woken, hunter }: Trip): S
 /** Everybody already circles around the first planet, with the same room between all of them: nothing happens until somebody lets go */
 /** lit: the beacon of this level was reached in a try before, so it begins there */
 export function createVoyage(id: string, places: readonly number[], seed: number, sky: Sky = SKY, lit = false): World {
-  const { level } = laidIn(id, sky), plans = planIn(level.id, sky), { radius, spin } = level.start;
+  const laid = laidIn(id, sky), { level } = laid, plans = planIn(level.id, sky), { radius, spin } = level.start;
   const planets = plans.map((p) => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0 }));
   moved(planets, plans, 0);
-  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, far: home };
+  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, snake: level.snake ? level.snake.links * LINK : NOBODY, far: home };
   const stars = ringOf(planets[home]!, home, places, radius, spin);
-  return { map: level.id, mode: 'voyage', sky: { ...sky }, tick: 0, rng: createRng(seed), planets, stars, spheres: hostile(level.id, sky, 0, trip), trip, rings: [], waves: [], nextRing: Infinity, lastRing: null, next: 0, over: false, reached: NOBODY };
+  return { map: level.id, mode: 'voyage', sky: { ...sky }, tick: 0, rng: createRng(seed), planets, stars, spheres: hostile(level.id, sky, 0, trip), trip, ...(laid.ends.length && { mouths: endsAt(laid, 0, false) }), rings: [], waves: [], nextRing: Infinity, lastRing: null, next: 0, over: false, reached: NOBODY };
 }
 
 /** The place on a wall that is nearest */
@@ -82,13 +102,13 @@ export function wallAt(world: World, x: number, y: number): { x: number; y: numb
 
 /** What a level has of its own: whoever comes to it changes it */
 function happens(world: World, trip: Trip, alive: readonly Star[], events: Happening[]): void {
-  const { level, fragments } = laidIn(world.map, world.sky), { beacon, barrier, hunter } = level;
+  const laid = laidIn(world.map, world.sky), { level, fragments } = laid, { beacon, barrier, door, hunter, snake } = level, lever = barrier ?? door;
   const on = (planet: number): Star | undefined => alive.find((s) => s.out === NOBODY && s.hold === planet);
   trip.far = alive.reduce((far, s) => (s.out === NOBODY ? Math.max(far, s.hold) : far), trip.far);
-  if (barrier) {
-    const by = on(barrier.planet), { x, y } = world.planets[barrier.planet]!;
+  if (lever) {
+    const by = on(lever.planet), { x, y } = world.planets[lever.planet]!;
     if (by && !trip.open) events.push({ type: 'open', star: by.id, x, y });
-    trip.open = by ? barrier.stays * RATE : Math.max(0, trip.open - 1);
+    trip.open = by ? lever.stays * RATE : Math.max(0, trip.open - 1);
   }
   const first = beacon === undefined || trip.lit ? undefined : on(beacon);
   if (first) {
@@ -104,33 +124,70 @@ function happens(world: World, trip: Trip, alive: readonly Star[], events: Happe
     trip.got = [...trip.got, i];
     events.push({ type: 'fragment', star: by.id, x: f.x, y: f.y, left: fragments.length - trip.got.length });
   });
-  if (hunter && trip.hunter && trip.woken !== NOBODY) {
-    const at = trip.hunter, far = (s: Star): number => hypot(s.x - at.x, s.y - at.y), prey = alive.filter((s) => s.out === NOBODY).reduce<Star | null>((best, s) => (!best || far(s) < far(best) ? s : best), null), way = hunter.speed / RATE;
-    if (prey && far(prey) > way) trip.hunter = { x: at.x + ((prey.x - at.x) * way) / far(prey), y: at.y + ((prey.y - at.y) * way) / far(prey) };
+  if (hunter && trip.hunter && trip.woken !== NOBODY) trip.hunter = hunting(world, trip.hunter, hunter.speed / RATE, alive, events);
+  if (snake && trip.got.length < laid.needs) {
+    const { way } = laid, before = trip.snake, gold = world.spheres.find((s) => s.owner === GOLD), by = gold && alive.find((s) => s.out === NOBODY && hypot(s.x - gold.x, s.y - gold.y) < VOYAGE.catches);
+    trip.snake += snake.speeds[trip.got.length]! / RATE;
+    // Whoever looks on sees each link go in on one side and come out on the other
+    for (let i = linksOf(laid, trip) - 1; i >= 0; i--) for (let at = placeOn(way.length, before - i * LINK), to = placeOn(way.length, trip.snake - i * LINK); at !== to;) {
+      const from = way[at]!;
+      at = (at + 1) % way.length;
+      const { jump, x, y } = way[at]!;
+      if (jump !== undefined) events.push({ type: 'carried', sphere: SNAKE + i, mouth: jump ^ 1, x: from.x, y: from.y, toX: x, toY: y });
+    }
+    if (by) { trip.got = [...trip.got, trip.got.length]; events.push({ type: 'fragment', star: by.id, x: gold!.x, y: gold!.y, left: laid.needs - trip.got.length }); }
+  }
+}
+/** Straight to whoever is nearest. Wormholes lead there as well, for it as for everybody, and through a wall without a gap nothing else does. */
+function hunting({ map, sky, mouths = [] }: World, at: Mouth, way: number, alive: readonly Star[], events: Happening[]): Mouth {
+  const { walls } = laidIn(map, sky);
+  let best = Infinity, to: Mouth | null = null, into = NOBODY;
+  const look = (far: number, where: Mouth, mouth: number): void => { if (far < best) { best = far; to = where; into = mouth; } }, far = (a: Mouth, b: Mouth): number => hypot(a.x - b.x, a.y - b.y);
+  for (const s of alive) if (s.out === NOBODY) { if (!walls.some((w) => w.y0 < 0 && w.y1 > sky.height && (w.x0 - at.x) * (w.x0 - s.x) < 0)) look(far(at, s), s, NOBODY); mouths.forEach((m, i) => look(far(at, m) + far(mouths[i ^ 1]!, s), m, i)); }
+  const goal = to as Mouth | null, left = goal ? far(at, goal) : 0;
+  if (!goal || left <= way) {
+    if (!goal || into === NOBODY) return at;
+    const { x, y } = mouths[into ^ 1]!;
+    events.push({ type: 'carried', sphere: HUNTER, mouth: into, x: at.x, y: at.y, toX: x, toY: y });
+    return { x, y };
+  }
+  return { x: at.x + ((goal.x - at.x) * way) / left, y: at.y + ((goal.y - at.y) * way) / left };
+}
+/** What of the streams goes through a wormhole in this step */
+function carries({ streams, ends }: Laid, tick: number, spheres: readonly Sphere[], events: Happening[]): void {
+  let n = 0;
+  for (const s of streams) {
+    const hole = holeOf(s, ends);
+    for (const at of s.at) {
+      const sphere = spheres[n++]!, step = 1 / (s.seconds * RATE), part = (at + tick * step) % 1;
+      if (hole && part >= hole.at && part - step < hole.at) events.push({ type: 'carried', sphere: sphere.id, mouth: s.hole!, x: sphere.x - hole.x, y: sphere.y - hole.y, toX: sphere.x, toY: sphere.y });
+    }
   }
 }
 
 export function stepVoyage(world: World, pressed: readonly number[], events: Happening[]): void {
   world.tick++;
-  const alive = world.stars.filter((s) => s.out === NOBODY), { goal } = laidIn(world.map, world.sky);
+  const alive = world.stars.filter((s) => s.out === NOBODY), laid = laidIn(world.map, world.sky), { goal } = laid;
   moved(world.planets, planIn(world.map, world.sky), world.tick);
   for (const star of alive) if (pressed.includes(star.id)) press(world, star, events);
-  for (const star of alive) { if (star.hold !== NOBODY) circle(world, star, events); else fly(world, star, events); rested(star); }
+  for (const star of alive) { if (star.hold !== NOBODY) circle(world, star, events); else fly(world, star, events); rested(star); passStar(world, star, events, VOYAGE.mouth); }
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) if (alive[i]!.out === NOBODY && alive[j]!.out === NOBODY) bump(world, alive[i]!, alive[j]!, events);
   const trip = world.trip!;
   if (trip.woken === NOBODY && events.some((e) => e.type === 'release')) trip.woken = world.tick;
   if (!world.over) happens(world, trip, alive, events);
+  if (world.mouths) world.mouths = endsAt(laid, world.tick, trip.open > 0);
   world.spheres = hostile(world.map, world.sky, world.tick, trip);
+  if (world.mouths) carries(laid, world.tick, streaming(world.map, world.sky, world.tick), events);
   if (world.over) return;
   // Whoever is through is through, also if something touches them in the same step
-  const isOpen = trip.got.length === laidIn(world.map, world.sky).fragments.length, first = alive.find((s) => isOpen && s.out === NOBODY && hypot(s.x - goal.x, s.y - goal.y) < VOYAGE.goal);
+  const isOpen = trip.got.length === laid.needs, first = alive.find((s) => isOpen && s.out === NOBODY && hypot(s.x - goal.x, s.y - goal.y) < VOYAGE.goal);
   if (first) {
     world.over = true; world.reached = first.id;
     events.push({ type: 'reach', star: first.id, x: goal.x, y: goal.y });
     return;
   }
   const both = (STAR.size + SPHERE.size) * SPHERE.kill;
-  for (const star of alive) if (star.out === NOBODY && !star.dash && world.spheres.some((s) => hypot(s.x - star.x, s.y - star.y) < both)) goOut(world, star, NOBODY, events);
+  for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && world.spheres.some((s) => s.owner === FOE && hypot(s.x - star.x, s.y - star.y) < both)) goOut(world, star, NOBODY, events);
   world.over = alive.every((s) => s.out !== NOBODY);
 }
 export const FIRST_LEVEL = LEVELS[0]!.id;

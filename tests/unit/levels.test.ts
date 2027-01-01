@@ -1,6 +1,6 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
-import { createMatch, createVoyage, DASH, FOE, HUNTER, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
@@ -47,6 +47,8 @@ test('one at the goal is enough, then comes the next level, and after the last o
   expect([match.world.map, match.tries]).toEqual([LEVELS.at(-1)!.id, 1]);
   expect(match.world.stars.every((s) => s.out === NOBODY)).toBe(true);
   until(match, 'fly');
+  // A boss is at the end, and the goal waits for it
+  match.world.trip!.got = Array.from({ length: laidIn(match.world.map, match.world.sky).needs }, (_, i) => i);
   Object.assign(match.world.stars[0]!, { ...laidIn(match.world.map, match.world.sky).goal, hold: NOBODY });
   until(match, 'done');
   expect(match.winner).toBe(0);
@@ -180,6 +182,77 @@ test('whoever the beacon brings back grows there, and is not drawn across the sk
   }
   expect(grown[0]).toBeLessThan(0.2); expect(grown.at(-1)).toBe(1);
   expect(grown).toEqual([...grown].sort((a, b) => a - b));
+});
+
+// The second world
+test('wormholes lead to their own other end, and whoever has just come out is safe', () => {
+  const world = createVoyage('pairs', [0], 1), ends = world.mouths!;
+  for (const [i, e] of ends.entries()) {
+    sent(world, 0, { x: e.x - 3, y: e.y, out: NOBODY });
+    const through = stepped(world, 12).find((h) => h.type === 'through'), star = world.stars[0]!, to = ends[i ^ 1]!;
+    expect(through, `${i}`).toMatchObject({ mouth: i });
+    expect(hypot(star.x - to.x, star.y - to.y)).toBeLessThan(10);
+    expect(star.dx).toBe(1);
+    // Into something hostile
+    const foe = world.spheres[0]!;
+    Object.assign(star, { x: foe.x, y: foe.y, safe: 5 });
+    expect(stepped(world).some((h) => h.type === 'out')).toBe(false);
+  }
+});
+test('a stream goes through as well, and is hostile on both sides', () => {
+  const world = createVoyage('counter', [0], 1), [a, b] = world.mouths!, carried = stepped(world, 16 * RATE).filter((e) => e.type === 'carried');
+  expect(carried.length).toBe(laidIn('counter', world.sky).level.streams!.find((s) => s.hole)!.at.length);
+  for (const e of carried) { expect(hypot(e.x - b!.x, e.y - b!.y)).toBeLessThan(0.2); expect(hypot(e.toX - a!.x, e.toY - a!.y)).toBeLessThan(0.2); }
+});
+test('the door: the end lies there while somebody holds on, and for a while after that', () => {
+  const world = createVoyage('hold', [0], 1), { level, there } = laidIn('hold', world.sky), { planet, end, stays } = level.door!, lever = world.planets[planet]!, home = world.mouths![end]!;
+  sent(world, 0, { hold: planet, radius: 7, angle: 0, x: lever.x + 7, y: lever.y });
+  // As long as one likes
+  stepped(world, 20 * RATE);
+  expect(world.over).toBe(false);
+  expect(world.mouths![end]).toEqual(there);
+  sent(world, 0, { hold: 0, radius: 9, angle: 0, x: world.planets[0]!.x + 9, y: world.planets[0]!.y });
+  stepped(world, stays * RATE - 1);
+  expect(world.mouths![end]).toEqual(there);
+  stepped(world, 2);
+  expect(world.mouths![end]).toEqual(home);
+});
+test('whoever hunts comes through the wormhole, and not through a wall without a gap', () => {
+  const world = createVoyage('follows', [0], 1), p = world.planets[2]!, wall = laidIn('follows', world.sky).walls[0]!, all: Happening[] = [];
+  world.trip!.woken = 0;
+  let x = world.trip!.hunter!.x;
+  for (let i = 0; i < 20 * RATE && !all.some((e) => e.type === 'carried' && e.sphere === HUNTER); i++) {
+    Object.assign(world.stars[0]!, { hold: 2, radius: 9, x: p.x + 9, y: p.y, out: NOBODY });
+    stepVoyage(world, [], all);
+    if (!all.some((e) => e.type === 'carried' && e.sphere === HUNTER)) x = world.trip!.hunter!.x;
+    expect(x).toBeLessThan(wall.x0);
+  }
+  expect(world.trip!.hunter!.x).toBeGreaterThan(wall.x0);
+});
+test('the snake: its last link is no danger, each time it is caught it is shorter and quicker, and after three times the goal opens', () => {
+  const world = createVoyage('snake', [0, 1], 1), { needs, goal } = laidIn('snake', world.sky), links = (): World['spheres'] => world.spheres.filter((s) => s.id >= SNAKE && s.id < SNAKE + 100), long = [links().length], way: number[] = [];
+  for (let i = 0; i < needs; i++) {
+    sent(world, 1, { ...goal, dash: 10 });
+    expect(stepped(world).map((e) => e.type)).not.toContain('reach');
+    const from = world.trip!.snake;
+    stepped(world, RATE);
+    way.push(world.trip!.snake - from);
+    const gold = world.spheres.find((s) => s.owner === GOLD)!;
+    expect(gold.id).toBe(SNAKE + links().length - 1);
+    sent(world, 0, { x: gold.x, y: gold.y, safe: 0, out: NOBODY });
+    sent(world, 1, { hold: 0, radius: 9, angle: 0 });
+    const events = stepped(world);
+    expect(events.filter((e) => e.type === 'fragment')).toMatchObject([{ star: 0, left: needs - 1 - i }]);
+    expect(events.some((e) => e.type === 'out' && e.star === 0)).toBe(false);
+    sent(world, 0, { hold: 0, radius: 9, angle: 3 });
+    long.push(links().length);
+  }
+  expect(long).toEqual([27, 18, 9, 0]);
+  expect(way[0]! < way[1]! && way[1]! < way[2]!).toBe(true);
+  // Somebody who flies catches up with it
+  expect(Math.max(...way)).toBeLessThan(STAR.speed);
+  sent(world, 1, { ...goal, dash: 10 });
+  expect(stepped(world).map((e) => e.type)).toContain('reach');
 });
 
 test('nobody ever stands still: from the first step of a level everybody circles, and a press on the way there counts once they arrive', () => {
