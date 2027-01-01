@@ -6,7 +6,7 @@ import { hold, pad, withPad, wrong, type Inside } from './helpers.ts';
 const title = (page: Page) => page.locator('.title'), rows = (page: Page) => page.locator('.home .row:not(.into) .value');
 /** Puts somebody into the goal, or everybody out. Waiting is skipped. */
 const fly = (page: Page): Promise<void> => page.evaluate(() => { const g = (window as unknown as Inside).sidera; for (let i = 0; i < 2000 && g.match && g.match.phase !== 'fly'; i++) g.skip(1); });
-const through = (page: Page): Promise<void> => page.evaluate(() => { const g = (window as unknown as Inside).sidera, { world } = g.match!; g.still = 1e6; Object.assign(world.stars[0]!, { ...g.scene.picture(g.match!, 1, 0).voyage!.goal, hold: -1, dash: 0 }); g.skip(1); });
+const through = (page: Page): Promise<void> => page.evaluate(() => { const g = (window as unknown as Inside).sidera, { world } = g.match!; g.still = 1e6; world.trip!.got = g.scene.picture(g.match!, 1, 0).voyage!.fragments.map((_, i) => i); Object.assign(world.stars[0]!, { ...g.scene.picture(g.match!, 1, 0).voyage!.goal, hold: -1, dash: 0 }); g.skip(1); });
 const allOut = (page: Page): Promise<void> => page.evaluate(() => { const g = (window as unknown as Inside).sidera; for (const s of g.match!.world.stars) s.out = 1; g.still = 1e6; g.skip(1); });
 
 test('one alone, by keys: all levels, tried again at once, and what was reached stays on this device', async ({ page }) => {
@@ -93,7 +93,7 @@ test('from the lobby: whoever leaves does not end it, and everybody has won', as
     expect(surfaceText(await lobby.surface())).toBe('');
     await frame.evaluate(() => {
       const g = (window as unknown as Inside).sidera;
-      for (let i = 0; i < 90_000 && g.match!.phase !== 'done'; i++) { if (g.match!.phase === 'fly') Object.assign(g.match!.world.stars[0]!, { ...g.scene.picture(g.match!, 1, 0).voyage!.goal, hold: -1 }); g.skip(1); }
+      for (let i = 0; i < 90_000 && g.match!.phase !== 'done'; i++) { if (g.match!.phase === 'fly') { const seen = g.scene.picture(g.match!, 1, 0).voyage!; g.match!.world.trip!.got = seen.fragments.map((_, k) => k); Object.assign(g.match!.world.stars[0]!, { ...seen.goal, hold: -1 }); } g.skip(1); }
     });
     await expect(page.getByText('Die Reise ist geschafft!')).toBeVisible();
     await expect.poll(() => lobby.results.length).toBe(1);

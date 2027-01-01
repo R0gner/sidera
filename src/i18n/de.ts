@@ -20,7 +20,7 @@ export const de: Texts = {
     crown: 'Krone', twins: 'Zwillinge', moons: 'Drei Monde', stones: 'Trittsteine', rings: 'Drei Ringe', hole: 'Schwarzes Loch', gate: 'Das Tor', wanderers: 'Wanderer', belt: 'Der Gürtel', unequal: 'Zwerg und Riese',
     chain: 'Die Kette', carousel: 'Karussell', earth: 'Erde und Mond',
   },
-  levels: { orbits: 'Umlaufbahnen', streams: 'Ströme', walls: 'Mauern' },
+  levels: { orbits: 'Umlaufbahnen', streams: 'Ströme', walls: 'Mauern', ferries: 'Fähren', beacon: 'Leuchtfeuer', pull: 'Der Sog', barrier: 'Schranke', fragments: 'Bruchstücke', hunter: 'Jäger', storm: 'Sturm' },
   atLevel: (n, name) => `${n}: ${name}`, level: (n, name) => `Level ${n}: ${name}`, tries: (n) => `Versuch ${n}`, through: (tries) => (tries > 1 ? `Geschafft im ${tries}. Versuch!` : 'Auf Anhieb geschafft!'), home: 'Die Reise ist geschafft!',
   tails: { light: 'Lichtschweif', flames: 'Flammen', sparks: 'Funken', engraving: 'Kupferstich', fire: 'Feuer', ribbon: 'Band', stars: 'Sternbild', hoops: 'Reifen' },
   comets: 'Kometen', signKey: 'Deine Taste tippen: anderes Zeichen', signTap: 'Deinen Kometen antippen: anderes Zeichen',

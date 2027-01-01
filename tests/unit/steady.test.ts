@@ -23,7 +23,7 @@ const subject: Subject = {
   step: 1000 / RATE,
   begin({ seed, setup }) {
     const { players, map, mode = 'normal' } = setup as Setup, scene = new Scene(), match = createMatch(Array.from({ length: players }, (_, place) => ({ place, bot: mode === 'voyage' ? null : 'hard' })), { length: 'long', map, mode }, seed);
-    let behind = 0, happened: Happening[] = [], round = 0;
+    let behind = 0, happened: Happening[] = [], round = '';
     // In a voyage somebody flies to the goal, the others stay at their planet or are out soon
     const way = (proof as Record<string, Record<string, number[]>>)[map]?.['16:9'], pressed = (): number[] => { const tick = match.world.tick + 1; return mode !== 'voyage' || match.phase !== 'fly' ? [] : [...(way?.includes(tick) ? [0] : []), ...(tick === 200 ? [1] : [])]; };
     const step = (): void => { scene.before(match); const events = stepMatch(match, pressed()); scene.happened(events, match); happened.push(...events); };
@@ -33,8 +33,8 @@ const subject: Subject = {
       picture(seconds) {
         behind += seconds * RATE;
         while (behind >= 1) { behind--; step(); }
-        const seen = scene.picture(match, behind, seconds), cut = match.round !== round, events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e) }));
-        round = match.round;
+        const seen = scene.picture(match, behind, seconds), now = `${match.round} ${match.tries}`, cut = now !== round, events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e) }));
+        round = now;
         happened = [];
         const edge = new Wall(match.world.sky, seen.walls);
         const things: Thing[] = [
@@ -50,9 +50,10 @@ const subject: Subject = {
       },
     };
   },
-  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }], ['voyage', { players: 3, map: 'streams', mode: 'voyage' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
+  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }], ['earth', { players: 4, map: 'earth' }], ['voyage', { players: 3, map: 'streams', mode: 'voyage' }], ['ferries', { players: 3, map: 'ferries', mode: 'voyage' }], ['beacon', { players: 3, map: 'beacon', mode: 'voyage' }], ['barrier', { players: 3, map: 'barrier', mode: 'voyage' }], ['hunter', { players: 3, map: 'hunter', mode: 'voyage' }], ['storm', { players: 3, map: 'storm', mode: 'voyage' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
   kinds: { wall: {}, planet: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
-  counts: { spheres: 120 },
+  // The storm is the most of all: five rows of it
+  counts: { spheres: 150 },
   exceptions: [],
 };
 

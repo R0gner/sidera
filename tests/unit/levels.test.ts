@@ -1,6 +1,7 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
-import { createMatch, createVoyage, FOE, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, type Happening, type Match } from '../../src/sim/index.ts';
+import { createMatch, createVoyage, DASH, FOE, HUNTER, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
 
@@ -58,4 +59,110 @@ test('all out: the same level again within a second, and the tries are counted',
   do { stepMatch(match, []); steps++; } while (match.phase !== 'fly');
   expect(steps).toBeLessThanOrEqual(RATE);
   expect([match.world.map, match.tries]).toEqual(['streams', 2]);
+});
+
+// What the later levels have of their own. Sent somewhere: as if they had flown there.
+const sent = (world: World, place: number, to: Partial<Star>): void => { Object.assign(world.stars[place]!, { hold: NOBODY, dx: 1, dy: 0, dash: 0, ...to }); };
+const stepped = (world: World, steps = 1): Happening[] => { const all: Happening[] = []; for (let i = 0; i < steps; i++) stepVoyage(world, [], all); return all; };
+
+test('the beacon brings back whoever is out, once, and the next try begins there', () => {
+  const match = begin(3, 'beacon'), { beacon } = laidIn('beacon', match.world.sky).level;
+  until(match, 'fly');
+  const { world } = match, planet = world.planets[beacon!]!;
+  for (const i of [1, 2]) world.stars[i]!.out = 1;
+  sent(world, 0, { hold: beacon!, radius: 9, angle: 0, x: planet.x + 9, y: planet.y });
+  expect(stepMatch(match, []).filter((e) => e.type === 'beacon')).toHaveLength(1);
+  expect(world.stars.every((s) => s.out === NOBODY && s.hold === beacon)).toBe(true);
+  world.stars[1]!.out = 1;
+  expect(stepMatch(match, []).filter((e) => e.type === 'beacon')).toHaveLength(0);
+  expect(world.stars[1]!.out).not.toBe(NOBODY);
+  for (const s of world.stars) s.out = 1;
+  until(match, 'ready');
+  expect(match.world.trip!.lit).toBe(true);
+  expect(match.world.stars.every((s) => s.hold === beacon)).toBe(true);
+});
+test('a new voyage begins at the first planet again, whatever was lit before', () => {
+  expect(begin(2, 'beacon').world.stars.every((s) => s.hold === 0)).toBe(true);
+});
+test('the barrier is away while somebody holds on, and for a while after that', () => {
+  const world = createVoyage('barrier', [0, 1], 1), { planet, stays, wall } = laidIn('barrier', world.sky).level.barrier!, lever = world.planets[planet]!, at = [wall.x0, (wall.y0 + wall.y1) / 2] as const;
+  expect(wallAt(world, ...at)).not.toBeNull();
+  sent(world, 0, { hold: planet, radius: 9, angle: 0, x: lever.x + 9, y: lever.y });
+  expect(stepped(world, 5 * RATE).filter((e) => e.type === 'open')).toHaveLength(1);
+  expect(wallAt(world, ...at)).toBeNull();
+  sent(world, 0, { hold: 0, radius: 9, angle: 0, x: world.planets[0]!.x + 9, y: world.planets[0]!.y });
+  stepped(world, stays * RATE - 1);
+  expect(wallAt(world, ...at)).toBeNull();
+  stepped(world, 1);
+  expect(wallAt(world, ...at)).not.toBeNull();
+});
+test('the goal is shut until every fragment is found, by whomever', () => {
+  const world = createVoyage('fragments', [0, 1, 2, 3], 1), { goal, fragments } = laidIn('fragments', world.sky);
+  sent(world, 3, { ...goal, dash: 10 });
+  expect(stepped(world).map((e) => e.type)).not.toContain('reach');
+  world.stars[3]!.out = 1;
+  const left: number[] = [];
+  fragments.forEach((f, i) => { sent(world, i, { ...f, dash: 10 }); for (const e of stepped(world)) if (e.type === 'fragment') left.push(e.left); });
+  expect(left).toEqual([2, 1, 0]);
+  sent(world, 0, { ...goal, dash: 10 });
+  expect(stepped(world).map((e) => e.type)).toContain('reach');
+  expect(world.reached).toBe(0);
+});
+test('whoever hunts waits until somebody lets go, and then comes nearer to whoever is nearest', () => {
+  const world = createVoyage('hunter', [0, 1], 1), far = (): number => { const h = world.spheres.find((s) => s.id === HUNTER)!; return Math.min(...world.stars.filter((s) => s.out === NOBODY).map((s) => hypot(s.x - h.x, s.y - h.y))); }, { speed } = laidIn('hunter', world.sky).level.hunter!;
+  const before = { ...world.trip!.hunter! };
+  stepped(world, RATE);
+  expect(world.trip!.hunter).toEqual(before);
+  stepVoyage(world, [0], []);
+  const from = far();
+  world.stars[0]!.out = 1;
+  stepped(world, 4 * RATE);
+  // The one who is left circles around its planet
+  expect(from - far()).toBeGreaterThan(speed * 4 - 20);
+  // It is not quicker than somebody who flies
+  expect(speed).toBeLessThan(STAR.speed);
+});
+test('the storm waits as well, then nobody can stay, and no dash leads through it', () => {
+  const world = createVoyage('storm', [0], 1), { speed } = laidIn('storm', world.sky).level.storm!, rows = world.spheres.filter((s) => s.id >= 10_000);
+  expect(rows.length).toBeGreaterThan(10);
+  stepped(world, 20 * RATE);
+  expect(world.stars[0]!.out).toBe(NOBODY);
+  world.trip!.woken = world.tick;
+  let steps = 0;
+  for (; steps < 20 * RATE && !world.over; steps++) stepped(world);
+  expect(world.over).toBe(true);
+  expect(steps / RATE).toBeLessThan((world.planets[0]!.x + 9) / speed + 1);
+  // In the middle of it, between any two: a dash is over before it is through
+  const again = createVoyage('storm', [0], 1);
+  again.trip!.woken = -6 * RATE;
+  stepped(again);
+  const front = Math.max(...again.spheres.filter((s) => s.id >= 10_000).map((s) => s.x));
+  for (let y = 20; y < 30; y++) { const one: World = structuredClone(again); sent(one, 0, { x: front + 4, y, dx: -1, dash: DASH.steps }); stepped(one, DASH.steps + 30); expect(one.over, `${y}`).toBe(true); }
+});
+test('the way is known from planet to planet, for the music', () => {
+  const world = createVoyage('walls', [0, 1], 1);
+  stepped(world);
+  expect(world.trip!.far).toBe(0);
+  const p = world.planets[2]!;
+  sent(world, 1, { hold: 2, radius: 9, angle: 0, x: p.x + 9, y: p.y });
+  stepped(world);
+  world.stars[1]!.out = 1;
+  stepped(world);
+  expect(world.trip!.far).toBe(2);
+});
+test('whoever the beacon brings back grows there, and is not drawn across the sky', () => {
+  const match = begin(2, 'beacon'), scene = new Scene(), { beacon } = laidIn('beacon', match.world.sky).level;
+  until(match, 'fly');
+  const { world } = match, planet = world.planets[beacon!]!, step = (): void => { scene.before(match); scene.happened(stepMatch(match, []), match); };
+  for (let i = 0; i < 30; i++) step();
+  world.stars[1]!.out = world.tick;
+  for (let i = 0; i < 5; i++) step();
+  sent(world, 0, { hold: beacon!, radius: 9, angle: 0, x: planet.x + 9, y: planet.y });
+  const grown: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    step();
+    for (const part of [0, 0.5]) { const s = scene.picture(match, part, 0).stars[1]!; grown.push(s.grown); for (const at of [s, ...s.trail]) expect(hypot(at.x - planet.x, at.y - planet.y)).toBeLessThan(11); }
+  }
+  expect(grown[0]).toBeLessThan(0.2); expect(grown.at(-1)).toBe(1);
+  expect(grown).toEqual([...grown].sort((a, b) => a - b));
 });

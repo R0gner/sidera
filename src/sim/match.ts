@@ -70,9 +70,10 @@ function nextRound(match: Match): void {
 
 /** A level, from its beginning. again: the same one once more, and that goes quickly. */
 function arrive(match: Match, level: number, again = false): void {
+  const lit = again && !!match.world.trip?.lit;
   match.round = level + 1;
   match.tries = again ? match.tries! + 1 : 1;
-  match.world = createVoyage(LEVELS[level]!.id, match.players.map((p) => p.place), 1, skyOf(match.shape));
+  match.world = createVoyage(LEVELS[level]!.id, match.players.map((p) => p.place), 1, skyOf(match.shape), lit);
   match.phase = 'ready'; match.left = again ? VOYAGE.again : VOYAGE.ready; match.past = 0;
 }
 /** All out: the level begins again. Somebody at the goal: the next one, and after the last one it is celebrated. */

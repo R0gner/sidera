@@ -82,6 +82,8 @@ export const VOYAGE = {
   wall: 0.8,
   /** The goal is as large as this, and so near is enough */
   goal: 5.5,
+  /** So near is enough for a fragment */
+  fragment: 3.2,
   /** Until everybody can let go: in a new level, and when it is tried again. What one sees after nobody is left, and after the goal. */
   ready: seconds(1.9), again: seconds(0.25), lost: seconds(0.7), won: seconds(3),
 } as const;
