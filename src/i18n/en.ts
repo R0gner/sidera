@@ -20,7 +20,10 @@ export const en = {
     chain: 'The chain', carousel: 'Carousel', earth: 'Earth and moon',
     wormhole: 'The wormhole', shortcut: 'The shortcut', neutron: 'The neutron star', lighthouses: 'Two lighthouses', eight: 'The eight', eights: 'Two eights',
   } as Record<string, string>,
-  levels: { orbits: 'Orbits', streams: 'Streams', walls: 'Walls', ferries: 'Ferries', beacon: 'Beacon', pull: 'The pull', barrier: 'Barrier', fragments: 'Fragments', hunter: 'Hunter', storm: 'Storm' } as Record<string, string>,
+  /** Ten levels each */
+  worlds: ['Setting out', 'Wormholes'],
+  levels: { orbits: 'Orbits', streams: 'Streams', walls: 'Walls', ferries: 'Ferries', beacon: 'Beacon', pull: 'The pull', barrier: 'Barrier', fragments: 'Fragments', hunter: 'Hunter', storm: 'Storm',
+    through: 'Through', sideways: 'Sideways', counter: 'Counter-flow', pairs: 'Two pairs', drifting: 'Drifting end', twice: 'Twice', crossroads: 'Crossroads', hold: 'Hold the door', follows: 'It comes too', snake: 'The snake' } as Record<string, string>,
   atLevel: (n: number, name: string) => `${n}: ${name}`, level: (n: number, name: string) => `Level ${n}: ${name}`, tries: (n: number) => `Try ${n}`, through: (tries: number) => (tries > 1 ? `Through at try ${tries}!` : 'Through at once!'), home: 'The voyage is done!',
   tails: { light: 'Tail of light', flames: 'Flames', sparks: 'Sparks', engraving: 'Engraving', fire: 'Fire', ribbon: 'Ribbon', stars: 'Constellation', hoops: 'Hoops' },
   comets: 'Comets', signKey: 'Tap your button: another sign', signTap: 'Tap your comet: another sign',

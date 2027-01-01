@@ -7,7 +7,7 @@ import { figure, wake } from './figure.ts';
 import { INK } from './look.ts';
 import { soft, type Picture, type SeenMouth, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
 import { sphere, type SphereLook } from './spheres.ts';
-import { stir } from './space.ts';
+import { end, stir } from './space.ts';
 import type { Wall } from './wall.ts';
 
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
@@ -189,7 +189,7 @@ export function sky(b: Brush, picture: Picture, { width }: Frame, spheres: Spher
     if (p.hole) pressed(b, p, () => hole(b, p, picture.time));
   }
   picture.planets.forEach((p, i) => { if (!p.hole) pressed(b, p, () => engraved(b, p, i)); });
-  for (const m of picture.mouths) mouth(b, m, picture.time);
+  for (const m of picture.mouths) end(b, m, () => mouth(b, m, picture.time));
   for (const r of picture.rings) compass(b, r, picture.time);
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
   for (const star of picture.stars) gone(b, star);

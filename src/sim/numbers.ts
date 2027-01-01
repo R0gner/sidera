@@ -95,6 +95,10 @@ export const VOYAGE = {
   goal: 5.5,
   /** So near is enough for a fragment */
   fragment: 3.2,
+  /** Whoever touches an end of a wormhole is through: it is the way on, and not one of many things in the sky */
+  mouth: 4.2,
+  /** And for the last link of the snake */
+  catches: 2.8,
   /** How long the name of a new level stands there, or which try it is: everybody flies already. What one sees after nobody is left, and after the goal. */
   ready: seconds(1.9), again: seconds(0.9), lost: seconds(0.35), won: seconds(1.7),
   /** The way of everybody into the first circle: from one level to the next, and back when it is tried again */

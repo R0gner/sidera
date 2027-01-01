@@ -3,7 +3,7 @@
  * and exactly what touches, whatever lies around it is thin and faint. White is free, a colour is a player, and while one that was just
  * taken does nothing yet (`fill`) some white is left. Calm: what turns does so slowly, and nothing is remembered here.
  */
-import { FOE, NOBODY, SPHERE } from '../sim/index.ts';
+import { NOBODY, SPHERE } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import { SIZES } from './look.ts';
 import { soft, type SeenSphere } from './scene.ts';
@@ -83,9 +83,9 @@ export type SphereLook = keyof typeof SPHERES;
 export const SPHERE_LOOKS = Object.keys(SPHERES) as SphereLook[];
 /** One of them, as it was chosen. Those of a voyage always look the same. */
 export const sphere = (b: Brush, look: SphereLook, s: SeenSphere, time: number): void => {
-  if (s.grown === undefined || s.grown === 1) { if (s.owner === FOE) foe(b, s, time); else SPHERES[look](b, s, time); return; }
+  if (s.grown === undefined || s.grown === 1) { if (s.owner < NOBODY) foe(b, s, time); else SPHERES[look](b, s, time); return; }
   const { ctx } = b, { x, y, grown } = s;
   ctx.save(); ctx.translate(x, y); ctx.scale(grown, grown); ctx.translate(-x, -y);
-  b.faint(Math.min(1, grown * 2), () => { if (s.owner === FOE) foe(b, s, time); else SPHERES[look](b, s, time); });
+  b.faint(Math.min(1, grown * 2), () => { if (s.owner < NOBODY) foe(b, s, time); else SPHERES[look](b, s, time); });
   ctx.restore();
 };

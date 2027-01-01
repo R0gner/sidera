@@ -7,7 +7,7 @@ import { Input, type Down, type What } from './input.ts';
 import { MUSIC_IDS } from './music/musics.ts';
 import { FILLS, load, openLevels, save, type Options } from './options.ts';
 import { colorsOf, Seats, type Sitting } from './seats.ts';
-import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, LEVELS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
+import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, LEVELS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, WORLD, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import { another, type Said } from './said.ts';
 import type { Sound } from './sound.ts';
 import { anyTail, nextSign, nextTail, signHabits, tailHabits, whoIs } from './tails.ts';
@@ -29,7 +29,7 @@ const AGAIN = 0.8, LEFT = 1.6;
 const QUIET = 1.5, NEWS = 5;
 
 export type Page = 'home' | 'match' | 'done';
-export type Above = 'menu' | 'lab' | 'comets' | 'ask' | null;
+export type Above = 'menu' | 'lab' | 'comets' | 'levels' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
 export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; /** Two things that are both always to be seen, left and right, and which one it is */ halves?: { texts: readonly string[]; at: 0 | 1 }; press?: () => void; turn?: (by: 1 | -1) => void; /** A way to another page, on a page where presses belong to whoever plays: right leads there as well */ into?: true }
 
@@ -161,7 +161,7 @@ export class Game {
     return { size: Math.max(20, Math.min(height * 0.03, width * 0.022)), menu: this.above ? null : { x: width - corner / 2, y: corner / 2 }, taps: taps.map(({ place }) => ({ ...at[place]!, place })) };
   }
   private open(page: Page, above: Above = null): void {
-    this.page = page; this.above = above; this.chosen = 0; this.rows = []; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
+    this.page = page; this.above = above; this.chosen = above === 'levels' ? openLevels(this.options.done).indexOf(this.options.level) : 0; this.rows = []; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
     // The next SDK tells the lobby whether something would be lost by leaving
     (this.lobby as { playing?(on: boolean): void } | null)?.playing?.(page === 'match');
     this.show();
@@ -182,6 +182,8 @@ export class Game {
       { id: 'music', text: t.rows.music, value: t.musics[o.music], turn: (by) => this.set({ music: round(MUSIC_IDS, o.music, by) }) },
       { id: 'back', text: t.back, press: () => this.backTo('lab') },
     ];
+    // All that can be chosen, and then the way back
+    if (this.above === 'levels') return [...openLevels(o.done).map((id): Item => ({ id, text: t.atLevel(LEVELS.findIndex((l) => l.id === id) + 1, t.levels[id]!), press: () => { this.set({ level: id }); this.backTo('levels'); } })), { id: 'back', text: t.back, press: () => this.backTo('levels') }];
     if (this.above === 'comets') return [{ id: 'back', text: t.back, press: () => this.backTo('comets') }];
     if (this.above === 'menu') {
       const full = this.screen.can && !this.lobby && this.input.device.kind !== 'pad';
@@ -201,7 +203,7 @@ export class Game {
     const maps: (string | null)[] = [null, ...MAPS.map((m) => m.id)];
     const sides: Item = { id: 'sides', text: t.sides.join(', '), halves: { texts: t.sides, at: o.together ? 1 : 0 }, turn: (by) => { this.set({ together: by === 1 }); this.named(); } };
     const ways: Item[] = [{ id: 'comets', text: t.comets, press: () => { this.from = this.above; this.open(this.page, 'comets'); }, into: true }, { id: 'lab', text: t.lab, press: () => this.intoLab(), into: true }];
-    if (o.together) return [sides, { id: 'level', text: t.rows.level, value: t.atLevel(LEVELS.findIndex((l) => l.id === o.level) + 1, t.levels[o.level]!), note: t.about.voyage, turn: (by) => this.set({ level: round(openLevels(o.done), o.level, by) }) }, ...ways];
+    if (o.together) return [sides, { id: 'level', text: t.rows.level, value: t.atLevel(LEVELS.findIndex((l) => l.id === o.level) + 1, t.levels[o.level]!), note: t.about.voyage, turn: (by) => this.set({ level: round(openLevels(o.done), o.level, by) }) }, { id: 'levels', text: t.worlds[Math.floor(LEVELS.findIndex((l) => l.id === o.level) / WORLD)]!, press: () => { this.from = null; this.open(this.page, 'levels'); }, into: true }, ...ways];
     return [
       sides,
       // How one plays comes first. The difficulty is the last row, and only there while a computer player is, so nothing moves when it comes or goes.
@@ -255,7 +257,7 @@ export class Game {
   pause(): void { if (this.above) return; this.open(this.page, 'menu'); }
   private intoLab(): void { this.from = this.above; this.sound.ready(); allLetters(); this.open(this.page, 'lab'); }
   /** Back to where one has come from */
-  private backTo(id: 'lab' | 'comets'): void { this.open(this.page, this.from); this.chosen = this.items.findIndex((it) => it.id === id); this.show(); }
+  private backTo(id: 'lab' | 'comets' | 'levels'): void { this.open(this.page, this.from); this.chosen = this.items.findIndex((it) => it.id === id); this.show(); }
   goOn(): void { this.still = AGAIN; this.open(this.page); }
 
   /** Somebody has come or left in the lobby */
@@ -315,7 +317,7 @@ export class Game {
       case 'up': case 'down': if (items.length) this.choose(what); break;
       case 'left': case 'right': if (what === 'right' && item?.into) { this.does('ok'); return; } if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
       case 'ok': if (item?.press) { this.sound.menu(true); item.press(); } break;
-      case 'back': case 'menu': if (this.above === 'lab' || this.above === 'comets') { this.backTo(this.above); return; } if (this.above) this.goOn(); else this.pause(); return;
+      case 'back': case 'menu': if (this.above === 'lab' || this.above === 'comets' || this.above === 'levels') { this.backTo(this.above); return; } if (this.above) this.goOn(); else this.pause(); return;
     }
     this.show();
   }
