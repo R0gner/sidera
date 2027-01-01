@@ -23,7 +23,7 @@ try {
   await run(`window.wrong = []; addEventListener('error', (e) => wrong.push(e.message)); addEventListener('unhandledrejection', (e) => wrong.push(String(e.reason))); const old = console.error; console.error = (...a) => { wrong.push(a.join(' ')); old(...a); }; while (!window.sidera) await new Promise((r) => setTimeout(r, 50));`);
   console.log(opened.capabilities.browserVersion, await run('return [innerWidth, innerHeight, devicePixelRatio].join(" ")'));
   const fonts = await run(`return Array.from(document.fonts).map((f) => f.family + ' ' + f.status).join(', ')`);
-  say(/Alegreya loaded.*Fell loaded/.test(fonts), `letters: ${fonts}`);
+  say(/Jost loaded/.test(fonts), `letters: ${fonts}`);
 
   // Four controllers as Firefox gives them when it does not know them: triggers and a stick rest at other places than 0
   await run(`const pad = (index, id, buttons, axes) => ({ index, id, mapping: '', connected: true, timestamp: 0, axes, buttons: Array.from({ length: buttons }, () => ({ pressed: false, touched: false, value: 0 })) });
