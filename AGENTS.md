@@ -14,6 +14,8 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 - Numbers of the rules only in `src/sim/numbers.ts`, maps only in `src/sim/maps.ts`, colours and sizes of the picture only in `src/view/look.ts` (the pages get them as variables).
 - Visible text only in `src/i18n/`, English and German from the start. As short as possible.
 - `src/view/scene.ts` says what is to be seen, blended between two steps, `src/view/draw.ts` only paints it. Whatever moves belongs into the first, then `tests/unit/steady.test.ts` can look at it.
+- Nothing shows where somebody would fly to or which circle they would get: seeing that is what the game is about.
+- Rings turn up by chance (`src/sim/rings.ts`), best as a race, and are used once. A map only says how many there can be at the same time.
 - A sphere that is drawn full is dangerous, anything less does nothing. Whatever changes that changes both the rule and the picture.
 - No emojis and no symbol characters, icons as SVG in `src/ui/icons.ts`. No `else if`: tables, `switch` or early returns.
 - On the first page and after a match a press belongs to whoever plays: it joins, and held it begins. So only arrows, stick, mouse, finger and Escape or Start choose something there. In the menu the usual buttons count.
@@ -21,7 +23,7 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 
 ## Look
 - A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand. Strictly flat: lines, hatching and plain colour, no gradients, no glow, no shadows. Frames are the double line of old sheets, and as few as possible. Titles are in Fell, everything else in Alegreya.
-- `src/view/atlas.ts` paints it, `brush.ts` has the plain shapes, `look.ts` all colours and sizes. What does not move belongs into `ground()`: it is painted once for a window.
+- `src/view/atlas.ts` paints it, `figure.ts` what one plays and its way, and nobody else paints it, `brush.ts` has the plain shapes, `look.ts` all colours and sizes. What does not move belongs into `ground()`: it is painted once for a window.
 - Everybody gets one of the eight colours of the chart, in a lobby the one nearest to their own: `colorsOf()` in `src/seats.ts`.
 - Moments are soft and come from the chart: a circle as from a drop where a sphere is taken, a compass that swings round, a small fixed star where somebody went out, the rays of the sun for whoever is left. How far each of them is says `scene.ts`, in steps of the round and not by the clock, so that it waits in a pause.
 - `tools/looks/pages.mjs` makes a picture of every page in four windows, `tools/looks/moments.mjs` a sheet of every moment, enlarged. `npm run firefox` plays the finished game in the real Firefox, with controllers it does not know.

@@ -40,10 +40,15 @@ test('a black hole draws in whoever it gets, and the other one wins', () => {
   expect(seen[at]!.stars[1]!.won).toBeLessThan(0.05);
   expect(seen.at(-1)!.stars[1]!.won).toBe(1);
 });
-test('a ring that somebody flies through loses its gold slowly', () => {
-  const seen = setUp('rings', (m) => { const r = m.world.rings[0]!; place(m, 0, r.x - 7, r.y, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = []; }).go(120).map((p) => p.rings[0]!), at = seen.findIndex((r) => r.open < 1);
-  expect(at).toBeGreaterThan(0);
-  expect(seen[at]!.used).toBeLessThan(0.1);
-  expect(rises(seen.slice(at).map((r) => r.used))).toBe(true);
-  expect(seen.at(-1)!.used).toBe(1);
+test('a ring draws itself, and goes when somebody flies through or nobody comes', () => {
+  const rings = (stay: number, x: number) => setUp('rings', (m) => { place(m, 0, x, 45, 1, 0); place(m, 1, 150, 86, 0, 1); m.world.spheres = []; m.world.nextRing = 1e9; m.world.rings = [{ id: 50, x: 30 + x, y: 45, draw: 30, stay }]; for (const p of m.world.planets) Object.assign(p, { x: 80, y: 20 }); }).go(200).map((p) => p.rings[0]);
+  const used = rings(900, 50), at = used.findIndex((r) => r && r.used > 0);
+  expect(rises(used.slice(0, 30).map((r) => r!.drawn))).toBe(true);
+  expect(used.slice(31, at).every((r) => r!.drawn === 1 && r!.opacity === 1)).toBe(true);
+  expect(at).toBeGreaterThan(31);
+  expect(used[at]!.used).toBeLessThan(0.1);
+  expect(used.at(-1)).toBeUndefined();
+  const left = rings(150, 110).slice(31).map((r) => r?.opacity ?? 0);
+  expect(rises(left.map((o) => -o))).toBe(true);
+  expect(left.at(-1)).toBe(0);
 });

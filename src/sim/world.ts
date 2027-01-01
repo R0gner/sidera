@@ -1,25 +1,16 @@
 /** One round: presses go in, the next state and what has happened come out. */
 import { atan2, cos, hypot, sin } from './math.ts';
-import { MAPS, type MapPlan, type PlanetPlan } from './maps.ts';
-import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, SUPPLY } from './numbers.ts';
+import { placeOf, planOf, type PlanetPlan } from './maps.ts';
+import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY } from './numbers.ts';
 import { between, createRng, random, side, type Rng } from './rng.ts';
+import { pauseOf, stepRings } from './rings.ts';
 import { placeStars } from './starts.ts';
 import { NOBODY, type Happening, type Planet, type Sphere, type Star, type World } from './types.ts';
 
 const TURN = Math.PI * 2;
 
-export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
-
 /** Where a planet is after so many steps */
-function put(planet: Planet, plan: PlanetPlan, tick: number): void {
-  const { path } = plan;
-  if (!path) return;
-  const speed = TURN / path.seconds, angle = path.at * TURN + (tick / RATE) * speed;
-  planet.x = plan.x + path.x * cos(angle);
-  planet.y = plan.y + path.y * sin(angle);
-  planet.vx = -path.x * sin(angle) * speed;
-  planet.vy = path.y * cos(angle) * speed;
-}
+const put = (planet: Planet, plan: PlanetPlan, tick: number): void => { if (plan.path) Object.assign(planet, placeOf(plan, tick)); };
 
 const BELT = { width: SKY.width - 2 * SPHERE.belt, height: SKY.height - 2 * SPHERE.belt } as const;
 export const BELT_LENGTH = 2 * (BELT.width + BELT.height);
@@ -54,7 +45,7 @@ export function createWorld(map: string, places: readonly number[], seed: number
   planets.forEach((p, i) => put(p, plan.planets[i]!, 0));
   const world: World = {
     map: plan.id, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
-    rings: plan.rings.map(({ x, y }) => ({ x, y, rest: 0 })),
+    rings: [], nextRing: pauseOf(rng, true), lastRing: null,
   };
   world.stars = placeStars(world, places);
   for (const { planet, count, radius } of plan.circling ?? []) {
@@ -69,7 +60,7 @@ export function createWorld(map: string, places: readonly number[], seed: number
     world.spheres.push({ ...blank(world.next++), belt, ...onBelt(belt) });
   }
   const many = Math.round(SUPPLY.base + SUPPLY.each * places.length);
-  while (world.spheres.length < many) world.spheres.push(drifting(rng, world, world.next++, RING.size + 8.5));
+  while (world.spheres.length < many) world.spheres.push(drifting(rng, world, world.next++, START.sphere));
   return world;
 }
 
@@ -312,17 +303,6 @@ function waves(world: World, events: Happening[]): void {
   world.waves = world.waves.filter((w) => (w.from === NOBODY ? w.radius < RING.reach && w.owner !== NOBODY : world.spheres.some((s) => s.owner === w.from) || world.waves.some((v) => v.owner === w.from)));
 }
 
-function rings(world: World, alive: readonly Star[], events: Happening[]): void {
-  world.rings.forEach((ring, i) => {
-    if (ring.rest) { ring.rest--; return; }
-    const by = alive.find((s) => s.out === NOBODY && hypot(s.x - ring.x, s.y - ring.y) < RING.size);
-    if (!by) return;
-    ring.rest = RING.rest;
-    world.waves.push({ id: world.next++, x: ring.x, y: ring.y, radius: RING.size, owner: by.id, from: NOBODY });
-    events.push({ type: 'ring', star: by.id, ring: i });
-  });
-}
-
 /** All that touch in the same step are out in the same moment, so nobody is first because of their place */
 function touch(world: World, alive: readonly Star[], events: Happening[]): void {
   const both = STAR.size + SPHERE.size, near = (both * SPHERE.take) ** 2, deadly = (both * SPHERE.kill) ** 2, out: [Star, number][] = [], isIn = new Set(alive.filter((s) => s.out === NOBODY).map((s) => s.id));
@@ -354,7 +334,7 @@ export function stepWorld(world: World, pressed: readonly number[], events: Happ
   for (const s of world.spheres) drift(world, s, events);
   waves(world, events);
   if (world.over) return;
-  rings(world, alive, events);
+  stepRings(world, alive, events);
   touch(world, alive, events);
   supply(world, events);
   handOn(world, events);

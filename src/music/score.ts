@@ -152,7 +152,7 @@ export class Score {
     }
     for (const planet of held) {
       if (this.drones.has(planet) || this.drones.size >= DRONES) continue;
-      const pitch = this.near(this.style.key + 12 + Math.max(-7, Math.min(14, 12 - 9 * Math.log2(planets[planet]!.size / 2.5))) );
+      const pitch = this.near(this.style.key + 12 + Math.max(-7, Math.min(14, 12 - 9 * Math.log2(planets[planet]!.size / 1.25))) );
       // The same tone twice only gets louder
       if ([...this.drones.values()].some((d) => d.pitch === pitch)) continue;
       this.drones.set(planet, { held: this.play('drone', at, pitch, 0.8 * this.room(0.42), NOBODY, Infinity, Math.max(-0.6, Math.min(0.6, planets[planet]!.x / 80 - 1))), pitch, left: Infinity });
@@ -232,6 +232,8 @@ export class Score {
         }
         case 'refused': this.play('key', at, this.near(this.style.key + 12), 0.35, e.star, 0.3); break;
         case 'bump': this.touch(at, e.star, this.near(this.style.key + 14), 0.6, 0.8); break;
+        // There it is, for whoever is quick
+        case 'whole': this.play('ring', at, this.near(this.style.key + 26), 0.3, NOBODY, 3, 0); break;
         // The whole chord opens, from below
         case 'ring': for (let i = 0; i < 4; i++) this.play('ring', at + i * 0.13, this.near(this.style.key + 21 + i * 6), 0.6 - i * 0.07, e.star, 3, -0.45 + i * 0.3); break;
         // Three tones downwards in the voice of whoever it was, a low one below, and the bed holds its breath

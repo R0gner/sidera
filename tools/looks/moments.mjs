@@ -24,12 +24,12 @@ await Promise.all(Object.entries(MOMENTS).filter(([n]) => !only || n === only).m
     g.options = { ...g.options, fill: 0, map: m.map };
     g.start(); while (g.match.phase !== 'fly') g.skip(1);
     g.still = 1e9; g.frame = () => {};
-    const { world } = g.match, ring = world.rings[0], hole = world.planets.find((p) => p.pull), blank = world.spheres[0];
+    const { world } = g.match, ring = { id: 800, x: 80, y: 45, draw: 0, stay: 900 }, hole = world.planets.find((p) => p.pull), blank = world.spheres[0];
     const places = { ring: () => ({ x: ring.x - 7, y: ring.y, dx: 1, dy: 0 }), hole: () => ({ x: hole.x - hole.size - 21, y: hole.y + 1, dx: 1, dy: 0 }) };
     world.stars.forEach((s, i) => { const at = m.stars[i]; Object.assign(s, { hold: -1, dash: 0, rest: 0 }, at ? places[at]?.() ?? at : { x: 150 - i * 4, y: 86, dx: 0, dy: 1 }); });
     const spheres = m.spheres[0] === 'around' ? [[-12, -8], [10, 9], [18, -6], [-6, 14], [4, -17]].map(([x, y], i) => ({ x: ring.x + x, y: ring.y + y, owner: i % 3 - 1 })) : m.spheres;
     world.spheres = spheres.map((s, i) => ({ ...blank, id: 900 + i, vx: 1, vy: 0, young: 0, coming: 0, belt: -1, around: -1, ...s }));
-    world.tick = 1201;
+    world.tick = 1201; world.nextRing = 1e9; world.rings = m.map === 'rings' ? [ring] : [];
     if (m.over) world.stars.forEach((s, i) => { if (i) s.out = 1100; });
     const [x, y, wide] = typeof m.look[0] === 'string' ? [...(m.look[0] === 'ring' ? [ring.x, ring.y] : [hole.x, hole.y]), m.look[1]] : m.look, sheet = document.createElement('canvas'), on = sheet.getContext('2d'), { left, top, scale } = g.layout.sky, side = 620;
     sheet.width = side * 3; sheet.height = side * 2;

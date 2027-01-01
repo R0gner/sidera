@@ -1,7 +1,7 @@
 /** Simple flat shapes, and nothing that knows what they mean. Lengths are parts of the sky, which is 160 wide. */
 import type { Looks } from './draw.ts';
 import { FONT, INK, SIZES } from './look.ts';
-import { aimLength, type Picture, type SeenStar } from './scene.ts';
+import type { SeenStar } from './scene.ts';
 import { SIGNS } from './signs.ts';
 
 export const TURN = Math.PI * 2;
@@ -63,27 +63,11 @@ export class Brush {
     }
     this.faint(opacity, () => { ctx.fillStyle = color; ctx.beginPath(); [...left, ...right].forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); ctx.fill(); });
   }
-  /** Where it would fly to, and the circle it would get */
-  ahead(star: SeenStar, picture: Picture, width: number, dash: number[], color: string): void {
-    if (!star.aim) return;
-    const { ctx } = this, { gap } = SIZES, far = aimLength(star, star.aim, picture.planets), { x, y, aim, ghost } = star;
-    ctx.save();
-    ctx.lineCap = 'round'; ctx.setLineDash(dash);
-    if (far > gap + 1) this.line([[x + aim.x * gap, y + aim.y * gap], [x + aim.x * far, y + aim.y * far]], color, width);
-    if (ghost) {
-      ctx.setLineDash([0.01, width * 2.6]);
-      const from = ghost.angle + (ghost.spin * gap) / ghost.radius;
-      ctx.strokeStyle = color; ctx.lineWidth = width * 1.25; ctx.beginPath(); ctx.arc(ghost.x, ghost.y, ghost.radius, from, from + ghost.spin * Math.max(1.4, 12 / ghost.radius), ghost.spin < 0); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  /** The next dash: an arc around the star that closes */
-  rest(star: SeenStar, r: number, color: string, width: number): void { if (star.ready < 1 && star.aim) this.ring(star.x, star.y, r, color, width * (1 + star.heard), -TURN / 4, -TURN / 4 + TURN * star.ready); }
   label(star: SeenStar, color: string, edge: string): void {
     const { ctx } = this, text = this.name(star.place);
-    this.ring(star.x, star.y, 5.6, this.color(star.place), 0.45);
+    this.ring(star.x, star.y, 3.5, this.color(star.place), 0.35);
     ctx.font = `700 ${SIZES.name}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const half = ctx.measureText(text).width / 2 + 1, x = Math.min(160 - half, Math.max(half, star.x)), y = star.y + (star.y < 16 ? 9 : -9);
+    const half = ctx.measureText(text).width / 2 + 1, x = Math.min(160 - half, Math.max(half, star.x)), y = star.y + (star.y < 16 ? 7 : -7);
     ctx.strokeStyle = edge; ctx.lineWidth = 1.2; ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
   }
 }

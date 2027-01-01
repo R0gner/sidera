@@ -1,6 +1,7 @@
 /** A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand */
 import { NOBODY, SPHERE } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
+import { figure, wake } from './figure.ts';
 import { INK, SIZES } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenStar } from './scene.ts';
 
@@ -15,7 +16,7 @@ function chart(b: Brush, x: number, y: number, unit: number, far: number): void 
   ctx.stroke();
 }
 function engraved(b: Brush, p: SeenPlanet, i: number): void {
-  const { ctx } = b, { x, y, size } = p, thin = Math.max(0.16, size * 0.028), kind = size > 7 ? 0 : 1 + (i % 4);
+  const { ctx } = b, { x, y, size } = p, thin = Math.max(0.1, size * 0.028), kind = size > 3.5 ? 0 : 1 + (i % 4);
   b.disc(x, y, size, PRINT);
   b.inside(x, y, size, () => {
     switch (kind) {
@@ -77,25 +78,25 @@ function hole(b: Brush, { x, y, size, field }: SeenPlanet, time: number): void {
   b.faint(0.3, () => {
     for (let arm = 0; arm < 12; arm++) b.line(Array.from({ length: 15 }, (_, i) => { const r = size + (field - 1 - size) * (1 - i / 14), a = (arm * TURN) / 12 + time * 0.08 + 1.5 * (i / 14) ** 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const; }), PRINT, 0.13);
   });
-  b.disc(x, y, size + 0.9, INK.hole);
-  b.ticks(x, y, size + 0.9, 36, () => 0.6, GOLD, 0.16, time * 0.08);
-  b.ring(x, y, size + 0.9, GOLD, 0.3); b.ring(x, y, size, GOLD, 0.16);
+  b.disc(x, y, size + 0.5, INK.hole);
+  b.ticks(x, y, size + 0.5, 30, () => 0.4, GOLD, 0.12, time * 0.08);
+  b.ring(x, y, size + 0.5, GOLD, 0.25); b.ring(x, y, size - 0.1, GOLD, 0.12);
 }
 /** Whoever is out fades, and six sparks leave them slowly. A small fixed star of the chart stays where it was, until the next round. */
 function gone(b: Brush, star: SeenStar): void {
-  if (star.aim || star.sunk) return;
+  if (star.in || star.sunk) return;
   const { x, y, place } = star, away = 1 - star.grown, color = b.color(place);
-  b.faint(0.7 * soft(away), () => { b.star(x, y, -TURN / 4, 6, 0.32, 1.5, color, 0.05); b.sign(place, x, y + 2.9, 1.9, color); });
-  if (away < 1) b.faint(0.8 * star.grown, () => { for (let i = 0; i < 6; i++) { const a = (i * TURN) / 6 + TURN / 12, r = 3 + 5.5 * soft(away); b.star(x + Math.cos(a) * r, y + Math.sin(a) * r, a, 4, 0.2, 0.9 * (1 - away * 0.5), color, 0.05); } });
+  b.faint(0.7 * soft(away), () => { b.star(x, y, -TURN / 4, 6, 0.22, 1, color, 0.05); b.sign(place, x, y + 2.1, 1.5, color); });
+  if (away < 1) b.faint(0.8 * star.grown, () => { for (let i = 0; i < 6; i++) { const a = (i * TURN) / 6 + TURN / 12, r = 1.6 + 3 * soft(away); b.star(x + Math.cos(a) * r, y + Math.sin(a) * r, a, 4, 0.12, 0.55 * (1 - away * 0.5), color, 0.05); } });
 }
 /** The last one gets the rays of the sun, straight and waving by turns */
 function crown(b: Brush, { x, y, won }: SeenStar, time: number): void {
-  const { ctx } = b, long = 3.6 * soft(won);
+  const { ctx } = b, long = 2 * soft(won);
   b.faint(Math.min(1, won * 2), () => {
-    b.ring(x, y, 5.5, GOLD, 0.25);
-    ctx.fillStyle = GOLD; ctx.strokeStyle = GOLD; ctx.lineWidth = 0.28; ctx.lineCap = 'round';
+    b.ring(x, y, 3, GOLD, 0.2);
+    ctx.fillStyle = GOLD; ctx.strokeStyle = GOLD; ctx.lineWidth = 0.18; ctx.lineCap = 'round';
     for (let i = 0; i < 24; i++) {
-      const a = (i * TURN) / 24 + time * 0.1, at = (part: number, off: number): [number, number] => { const r = 6.1 + long * part; return [x + Math.cos(a + off) * r, y + Math.sin(a + off) * r]; };
+      const a = (i * TURN) / 24 + time * 0.1, at = (part: number, off: number): [number, number] => { const r = 3.35 + long * part; return [x + Math.cos(a + off) * r, y + Math.sin(a + off) * r]; };
       ctx.beginPath();
       if (i % 2) { ctx.moveTo(...at(0, 0)); ctx.bezierCurveTo(...at(0.35, 0.07), ...at(0.5, -0.07), ...at(0.8, 0)); ctx.stroke(); } else { ctx.moveTo(...at(0, -0.06)); ctx.lineTo(...at(1, 0)); ctx.lineTo(...at(0, 0.06)); ctx.fill(); }
     }
@@ -116,30 +117,28 @@ export function sky(b: Brush, picture: Picture): void {
     if (p.hole) hole(b, p, picture.time);
   }
   picture.planets.forEach((p, i) => { if (!p.hole) engraved(b, p, i); });
-  // A ring is a small compass: gold when it is open
+  // A ring is a small compass: it draws itself, is gold when it can be used, and goes with its wave
   for (const r of picture.rings) {
-    // Its needle swings half round when somebody flies through, and the gold goes and comes slowly
+    // Its needle swings half round when somebody flies through
     const compass = (color: string): void => {
-      b.ring(r.x, r.y, 4, color, 0.3);
-      b.ring(r.x, r.y, 3.2, color, 0.15);
-      b.star(r.x, r.y, picture.time * 0.2 + (TURN / 2) * soft(r.used), 4, 0.5, 2.7, color, 0.05);
-      b.ticks(r.x, r.y, 5, 8, () => 0.9, color, 0.25);
+      const to = -TURN / 4 + TURN * r.drawn;
+      b.ring(r.x, r.y, 4, color, 0.3, -TURN / 4, to);
+      b.ring(r.x, r.y, 3.2, color, 0.15, -TURN / 4, to);
+      b.star(r.x, r.y, picture.time * 0.2 + (TURN / 2) * soft(r.used), 4, 0.5 * r.drawn, 2.7 * r.drawn, color, 0.05);
+      b.ticks(r.x, r.y, 5, 8, (i) => (((i + 2) % 8) / 8 < r.drawn ? 0.9 : 0), color, 0.25);
     };
-    const gilded = Math.max(1 - r.used, (r.open - 0.94) / 0.06);
-    if (gilded < 1) compass(INK.asleep);
-    if (gilded > 0) b.faint(gilded, () => compass(GOLD));
-    if (r.open < 1) b.ring(r.x, r.y, 4, GOLD, 0.6, -TURN / 4, -TURN / 4 + TURN * r.open);
+    b.faint(r.opacity * (1 - r.used), () => compass(r.drawn < 1 ? INK.asleep : GOLD));
   }
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
   for (const star of picture.stars) gone(b, star);
-  for (const star of picture.stars) { for (const across of [-1.3, 0, 1.3]) b.trail(star, across ? 0.5 : 0.8, across, 0.75, b.color(star.place)); b.ahead(star, picture, 0.35, [1.5, 1], b.color(star.place)); }
+  for (const star of picture.stars) wake(b, star);
   for (const s of picture.spheres) {
     const r = SPHERE.size + SIZES.more;
     if (s.coming < 1) { b.faint(0.6 * s.coming, () => b.ring(s.x, s.y, r * (3.5 - 2.5 * s.coming), PRINT, 0.25)); continue; }
     if (s.owner === NOBODY) { b.disc(s.x, s.y, r, PAPER); b.ring(s.x, s.y, r - 0.15, PRINT, 0.38); continue; }
     const color = b.color(s.owner);
     // Whoever gets it: a circle goes out from it, as from a drop
-    if (s.taken < 1) { const wide = r + 2.6 * soft(s.taken); b.faint(0.8 * (1 - s.taken), () => { b.ring(s.x, s.y, wide, color, 0.3); b.ticks(s.x, s.y, wide + 0.9, 8, () => 0.6, color, 0.25, TURN / 16); }); }
+    if (s.taken < 1) { const wide = r + 2.1 * soft(s.taken); b.faint(0.8 * (1 - s.taken), () => { b.ring(s.x, s.y, wide, color, 0.3); b.ticks(s.x, s.y, wide + 0.9, 8, () => 0.6, color, 0.25, TURN / 16); }); }
     b.disc(s.x, s.y, r + 0.3, PAPER); b.disc(s.x, s.y, r, s.fill === 1 ? color : PAPER);
     if (s.fill < 1) { b.disc(s.x, s.y, r * s.fill, color); b.ring(s.x, s.y, r - 0.15, color, 0.35); }
     // Its sign is dark where the colour has come already
@@ -151,14 +150,7 @@ export function sky(b: Brush, picture: Picture): void {
   for (const star of picture.stars) {
     if (!star.grown) continue;
     if (star.won) crown(b, star, picture.time);
-    const size = (star.sunk ? 0 : 0.6) + (star.sunk ? 1 : 0.4) * star.grown, color = b.color(star.place);
-    b.faint(star.grown, () => {
-      // Six points, as the fixed stars of the chart have them
-      b.star(star.x, star.y, star.turn * 0.6, 6, SIZES.inner * size, SIZES.star * size, color, 0.2, star.dash ? INK.bright : DEEP, star.dash ? 0.3 : 0.45);
-      b.disc(star.x, star.y, 2.6 * size, star.dash ? INK.bright : color);
-      b.sign(star.place, star.x, star.y, SIZES.sign * size);
-      b.rest(star, 5.3, PRINT, 0.35);
-    });
+    figure(b, star);
   }
   if (picture.ready) for (const star of picture.stars) b.label(star, INK.ink, PAPER);
   // The frame of the sheet with its degrees

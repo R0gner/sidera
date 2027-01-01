@@ -1,6 +1,6 @@
 /** Every rule of a round, each in a sky that is made for it */
 import { expect, test } from 'vitest';
-import { DASH, hypot, NOBODY, paceOf, RATE, RING, SKY, SPHERE, STAR, stepWorld, SUPPLY, type Happening, type Planet, type Sphere, type Star, type World } from '../../src/sim/index.ts';
+import { createWorld, DASH, hypot, MAPS, NOBODY, paceOf, RATE, RING, SKY, SPHERE, STAR, stepWorld, SUPPLY, type Happening, type Planet, type Ring, type Sphere, type Star, type World } from '../../src/sim/index.ts';
 import { createRng } from '../../src/sim/rng.ts';
 import { removeStar } from '../../src/sim/world.ts';
 
@@ -8,7 +8,7 @@ const star = (id: number, x: number, y: number, dx = 1, dy = 0): Star => ({ id, 
 const sphere = (id: number, owner: number, x: number, y: number, more: Partial<Sphere> = {}): Sphere => ({ id, owner, x, y, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: 0, ...more });
 const planet = (x: number, y: number, size = 5, field = 20, pull = 0): Planet => ({ x, y, size, field, pull, vx: 0, vy: 0 });
 /** tick: 1000 is long after the beginning. The second star is far away, otherwise the round would be over. */
-const sky = (stars: Star[], more: Partial<World> = {}): World => ({ map: 'none', tick: 1000, rng: createRng(1), planets: [], spheres: [], rings: [], waves: [], next: 100, over: false, ...more, stars });
+const sky = (stars: Star[], more: Partial<World> = {}): World => ({ map: 'none', tick: 1000, rng: createRng(1), planets: [], spheres: [], rings: [], nextRing: 1e9, lastRing: null, waves: [], next: 100, over: false, ...more, stars });
 const other = (): Star => star(9, 80, 85);
 const go = (world: World, steps: number, press: Record<number, number[]> = {}): Happening[] => {
   const events: Happening[] = [];
@@ -160,15 +160,52 @@ test('somebody who leaves has nobody to hand on to, so theirs become free', () =
   expect(world.spheres[0]!.owner).toBe(NOBODY);
 });
 
-test('a ring takes what is around it, free or not, when the wave gets there, and rests', () => {
-  const world = sky([star(0, 40, 45), star(1, 80, 85)], { rings: [{ x: 48, y: 45, rest: 0 }], spheres: [sphere(0, NOBODY, 48, 52), sphere(1, 1, 48, 68), sphere(2, NOBODY, 48 + RING.reach + 3, 45)] });
+const ring = (x: number, y: number, more: Partial<Ring> = {}): Ring => ({ id: 50, x, y, draw: 0, stay: RING.stay, ...more });
+test('a ring takes what is around it, free or not, when the wave gets there, and is gone', () => {
+  const world = sky([star(0, 40, 45), star(1, 80, 85)], { rings: [ring(48, 45)], spheres: [sphere(0, NOBODY, 48, 52), sphere(1, 1, 48, 68), sphere(2, NOBODY, 48 + RING.reach + 3, 45)] });
   const events = go(world, 10);
   expect(types(events)).toContain('ring');
+  expect(world.rings).toEqual([]);
   expect(world.spheres.slice(0, 3).map((s) => s.owner)).toEqual([0, 1, NOBODY]);
   go(world, 30);
   expect(world.spheres.slice(0, 3).map((s) => s.owner)).toEqual([0, 0, NOBODY]);
-  expect(world.rings[0]!.rest).toBeGreaterThan(0);
   expect(go(world, 60).filter((e) => e.type === 'ring')).toEqual([]);
+});
+test('while a ring draws itself it does nothing, and if nobody comes it goes', () => {
+  const world = sky([star(0, 48, 45, 0.01, 0), other()], { rings: [ring(48, 45, { draw: 20 })] });
+  expect(types(go(world, 19))).toEqual([]);
+  expect(types(go(world, 2))).toEqual(['whole', 'ring']);
+  const alone = sky([star(0, 20, 20), other()], { rings: [ring(120, 20)] });
+  Object.assign(alone.stars[0]!, { dx: 0, dy: 1 }); Object.assign(alone.stars[1]!, { dx: 0, dy: 1 });
+  go(alone, RING.stay - 1);
+  expect(alone.rings).toHaveLength(1);
+  go(alone, 1);
+  expect(alone.rings).toEqual([]);
+});
+test.each(MAPS.map((m) => [m.id, m.rings] as const))('%s: rings turn up in the free sky, as a race, and no more than %i', (map, most) => {
+  let seen = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const world = createWorld(map, [0, 1, 2, 3], seed);
+    let last: { x: number; y: number } | null = null;
+    // The same four fly on, and nobody is ever out
+    for (let i = 0; i < 40 * RATE; i++) {
+      const before = new Set(world.rings.map((r) => r.id));
+      world.spheres = [];
+      go(world, 1, i % 50 ? {} : { 0: [i % 4] });
+      expect(world.rings.length).toBeLessThanOrEqual(most);
+      for (const r of world.rings) {
+        if (before.has(r.id)) continue;
+        seen++;
+        expect(Math.min(r.x, r.y, SKY.width - r.x, SKY.height - r.y)).toBeGreaterThanOrEqual(RING.edge);
+        for (const p of world.planets) expect(hypot(p.x - r.x, p.y - r.y)).toBeGreaterThan(p.field);
+        for (const s of world.stars) if (s.out === NOBODY) expect(hypot(s.x - r.x, s.y - r.y)).toBeGreaterThanOrEqual(RING.room);
+        if (last) expect(hypot(last.x - r.x, last.y - r.y)).toBeGreaterThanOrEqual(RING.apart);
+        last = { x: r.x, y: r.y };
+      }
+    }
+  }
+  // On every map there is room for them
+  expect(seen).toBeGreaterThan(20);
 });
 
 test('new spheres come from the edge one after another, announced, not at somebody, and never disappear', () => {

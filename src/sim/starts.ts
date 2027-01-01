@@ -1,4 +1,4 @@
-/** Fair starts, drawn anew every round: far from each other, no ring next to them, and a field ahead of everybody. */
+/** Fair starts, drawn anew every round: far from each other, and a field ahead of everybody. */
 import { cos, hypot, sin } from './math.ts';
 import { MOST_PLAYERS, SKY, START, STAR } from './numbers.ts';
 import { between, shuffled, side, whole } from './rng.ts';
@@ -20,11 +20,11 @@ function aim(x: number, y: number, p: Planet, way: 1 | -1, planets: readonly Pla
 
 const least = (spots: readonly Spot[], s: Spot): number => spots.reduce((m, q) => Math.min(m, hypot(q.x - s.x, q.y - s.y)), Infinity);
 
-export function placeStars(world: Pick<World, 'planets' | 'rings' | 'rng'>, places: readonly number[]): Star[] {
-  const { planets, rings, rng } = world, spots: Spot[] = [], SAMPLES = 260;
+export function placeStars(world: Pick<World, 'planets' | 'rng'>, places: readonly number[]): Star[] {
+  const { planets, rng } = world, spots: Spot[] = [], SAMPLES = 260;
   for (let i = 0; i < SAMPLES; i++) {
     const x = between(rng, START.edge, SKY.width - START.edge), y = between(rng, START.edge, SKY.height - START.edge);
-    if (rings.some((r) => hypot(r.x - x, r.y - y) < START.ring) || planets.some((p) => hypot(p.x - x, p.y - y) < p.size + STAR.size + 3)) continue;
+    if (planets.some((p) => hypot(p.x - x, p.y - y) < p.size + STAR.size + 3)) continue;
     // The next planet that can be reached, a black hole only if there is no other
     const near = planets.slice().sort((a, b) => Number(a.pull > 0) - Number(b.pull > 0) || hypot(a.x - x, a.y - y) - a.field - hypot(b.x - x, b.y - y) + b.field), way = side(rng);
     for (const p of near) {

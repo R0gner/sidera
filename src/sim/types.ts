@@ -28,14 +28,17 @@ export interface Sphere {
   /** Steps in which it does nothing yet, and steps until it comes in from the edge */
   young: number; coming: number;
 }
-export interface Ring { x: number; y: number; /** Steps until it is open again */ rest: number }
+/** draw: steps until it is whole and can be used. stay: steps until it goes by itself. */
+export interface Ring { id: number; x: number; y: number; draw: number; stay: number }
 /** Runs outwards, and whatever it reaches belongs to that star. from: only what was theirs, NOBODY: everything, as from a ring. */
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
 export interface World {
   map: string; tick: number; rng: Rng;
   planets: Planet[]; stars: Star[]; spheres: Sphere[]; rings: Ring[]; waves: Wave[];
-  /** Number of the next sphere or wave */
+  /** Steps until the next ring, they only count while there is room for one. Where the last one was. */
+  nextRing: number; lastRing: { x: number; y: number } | null;
+  /** Number of the next sphere, ring or wave */
   next: number;
   /** One star is left, or none. Nothing hurts from here on. */
   over: boolean;
@@ -50,7 +53,9 @@ export type Happening =
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
   | { type: 'out'; star: number; by: number; x: number; y: number }
-  | { type: 'ring'; star: number; ring: number }
+  | { type: 'ring'; star: number; ring: number; x: number; y: number }
+  /** It has drawn itself, from now on it can be used */
+  | { type: 'whole'; ring: number }
   /** coming: it is announced at the edge. more: there it is. */
   | { type: 'coming' | 'more'; sphere: number }
   | { type: 'ready' | 'go' | 'over' | 'done' };
