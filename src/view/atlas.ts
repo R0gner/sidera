@@ -1,6 +1,7 @@
 /** A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand */
 import { NOBODY, SPHERE } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
+import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
 import { INK, SIZES } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenStar } from './scene.ts';
@@ -46,7 +47,7 @@ function engraved(b: Brush, p: SeenPlanet, i: number): void {
 }
 
 /** Everything behind the sky, in pixels of the page. sky: where it is, null on the first page. It stays as it is as long as the window does. */
-export function ground(b: Brush, width: number, height: number, sky: { left: number; top: number; scale: number } | null): void {
+export function ground(b: Brush, width: number, height: number, sky: Frame | null): void {
   const { ctx } = b;
   ctx.fillStyle = PAPER; ctx.fillRect(0, 0, width, height);
   if (!sky) {
@@ -61,13 +62,14 @@ export function ground(b: Brush, width: number, height: number, sky: { left: num
     return;
   }
   ctx.save(); ctx.translate(sky.left, sky.top); ctx.scale(sky.scale, sky.scale);
-  ctx.beginPath(); ctx.rect(0, 0, 160, 90); ctx.clip();
-  b.faint(0.1, () => chart(b, 80, -62, 24, 260));
+  ctx.beginPath(); ctx.rect(0, 0, sky.width, sky.height); ctx.clip();
+  const wide = sky.width / 160, high = sky.height / 90;
+  b.faint(0.1, () => chart(b, sky.width / 2, -62, 24, 280));
   // Small fixed stars, a few of them joined into figures
   const next = row(11);
   b.faint(0.34, () => {
-    for (let i = 0; i < 46; i++) { const r = 0.16 + 0.2 * next() ** 2; b.disc(3 + next() * 154, 3 + next() * 84, r, PRINT); }
-    for (const figure of [[[57, 8], [63, 13.5], [70, 12], [75, 17], [70, 22], [63, 13.500]], [[96, 76], [103, 80], [109, 76.500], [117, 82]], [[7, 41], [12, 46], [10, 52], [16, 55]], [[146, 39], [151, 44], [145, 49], [152, 53]]] as [number, number][][]) { b.line(figure, PRINT, 0.13); for (const [x, y] of figure) b.star(x, y, -Math.PI / 2, 6, 0.28, 0.75, PRINT, 0.05); }
+    for (let i = 0; i < 46; i++) { const r = 0.16 + 0.2 * next() ** 2; b.disc(3 + next() * (sky.width - 6), 3 + next() * (sky.height - 6), r, PRINT); }
+    for (const figure of [[[57, 8], [63, 13.5], [70, 12], [75, 17], [70, 22], [63, 13.500]], [[96, 76], [103, 80], [109, 76.500], [117, 82]], [[7, 41], [12, 46], [10, 52], [16, 55]], [[146, 39], [151, 44], [145, 49], [152, 53]]] as [number, number][][]) { for (const spot of figure) { spot[0] *= wide; spot[1] *= high; } b.line(figure, PRINT, 0.13); for (const [x, y] of figure) b.star(x, y, -Math.PI / 2, 6, 0.28, 0.75, PRINT, 0.05); }
   });
   ctx.restore();
 }
@@ -103,10 +105,18 @@ function crown(b: Brush, { x, y, won }: SeenStar, time: number): void {
   });
 }
 
+/** Under everything else */
+export function fields(b: Brush, { planets }: Picture): void { for (const p of planets) b.disc(p.x, p.y, p.field, FIELD); }
+/** In pixels of the page: the sign of the menu, and before a round the places of those who tap. Everything that moves goes over them. */
+export function margin(b: Brush, { menu, taps, size }: Margin): void {
+  b.faint(0.55, () => {
+    if (menu) for (const line of [-1, 0, 1]) b.line([[menu.x - size / 2, menu.y + line * size * 0.32], [menu.x + size / 2, menu.y + line * size * 0.32]], INK.ink, size * 0.1);
+    for (const { x, y, place } of taps) { b.ring(x, y, size * 1.15, b.color(place), size * 0.09); b.sign(place, x, y, size * 1.25, b.color(place)); }
+  });
+}
+
 /** Everything in the sky */
-export function sky(b: Brush, picture: Picture): void {
-  const { ctx } = b;
-  for (const p of picture.planets) b.disc(p.x, p.y, p.field, FIELD);
+export function sky(b: Brush, picture: Picture, { left, top, width, height }: Frame): void {
   for (const p of picture.planets) {
     b.faint(0.6, () => {
       b.ring(p.x, p.y, p.field, PRINT, 0.2);
@@ -152,12 +162,7 @@ export function sky(b: Brush, picture: Picture): void {
     if (star.won) crown(b, star, picture.time);
     figure(b, star);
   }
-  if (picture.ready) for (const star of picture.stars) b.label(star, INK.ink, PAPER);
-  // The frame of the sheet with its degrees
-  b.ring(0, 0, 0, PRINT, 0);
-  ctx.strokeStyle = PRINT; ctx.globalAlpha = 0.75; ctx.lineWidth = 0.2; ctx.strokeRect(0.1, 0.1, 159.8, 89.8); ctx.strokeRect(1, 1, 158, 88);
-  ctx.fillStyle = PRINT;
-  for (let i = 0; i < 32; i += 2) { ctx.fillRect(i * 5, 0.1, 5, 0.45); ctx.fillRect(i * 5 + 5, 89.45, 5, 0.45); }
-  for (let i = 0; i < 18; i += 2) { ctx.fillRect(0.1, i * 5, 0.45, 5); ctx.fillRect(159.45, i * 5 + 5, 0.45, 5); }
-  ctx.globalAlpha = 1;
+  if (picture.ready) for (const star of picture.stars) b.label(star, width, INK.ink, PAPER);
+  // Where the window does not end with the sky a line says where one bounces off
+  if (left > 1 || top > 1) b.faint(0.75, () => b.line([[0.1, 0.1], [width - 0.1, 0.1], [width - 0.1, height - 0.1], [0.1, height - 0.1], [0.1, 0]], PRINT, 0.25));
 }

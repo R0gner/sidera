@@ -14,10 +14,13 @@ await Promise.all(Object.entries(SIZES).filter(([n]) => !only || n === only).map
   await page.evaluate(() => { const g = window.sidera; for (const k of 'asdfjklp') g.seats.join(`key:${k}`, { kind: 'key', code: `Key${k.toUpperCase()}`, text: k }); g.resized(); });
   await shot('home');
   await page.evaluate((m) => { const g = window.sidera; g.start(); g.still = 1e9; g.resized(); }, moment); await shot('ready');
-  await page.evaluate((m) => { const g = window.sidera; Object.assign(g.match, m); g.skip(60); g.still = 1e9; g.behind = 1; g.resized(); }, moment); await shot('match');
+  await page.evaluate((m) => { const g = window.sidera, { sky } = g.match.world;
+    // The moment was kept in 16:9, here it is stretched into this window
+    for (const list of [m.world.planets, m.world.stars, m.world.spheres, m.world.rings]) for (const o of list) { o.x *= sky.width / 160; o.y *= sky.height / 90; }
+    Object.assign(g.match, m); m.world.sky = sky; g.skip(60); g.still = 1e9; g.behind = 1; g.resized(); }, moment); await shot('match');
   await page.evaluate(() => { const g = window.sidera; g.pause(); g.resized(); }); await shot('pause');
   await page.evaluate(() => { const g = window.sidera; g.above = 'ask'; g.resized(); }); await shot('ask');
-  await page.evaluate(() => { const g = window.sidera; g.goOn(); while (g.match.phase !== 'over') g.skip(1); g.still = 1e9; g.resized(); }); await shot('over');
+  await page.evaluate(() => { const g = window.sidera; g.goOn(); while (g.match.phase !== 'over') g.skip(1); g.still = 1e9; g.resized(); }); await page.waitForTimeout(1200); await shot('over');
   await page.evaluate(() => { const g = window.sidera; g.match.players[3].points = 99; g.match.left = 1; g.skip(1); g.resized(); }); await shot('done');
 }));
 await browser.close();

@@ -1,7 +1,7 @@
 /** Rings turn up by chance, where nobody has an advantage, are used once and are gone. */
 import { hypot } from './math.ts';
-import { placeOf, planOf } from './maps.ts';
-import { RATE, RING, SKY } from './numbers.ts';
+import { placeOf, planIn, planOf } from './maps.ts';
+import { RATE, RING } from './numbers.ts';
 import { between, whole, type Rng } from './rng.ts';
 import { NOBODY, type Happening, type Ring, type Star, type World } from './types.ts';
 
@@ -11,8 +11,8 @@ export const pauseOf = (rng: Rng, first = false): number => { const [from, to] =
 /** No field is there, and no planet comes by for as long as the ring could stay */
 function isFree(world: World, x: number, y: number): boolean {
   if (world.planets.some((p) => hypot(p.x - x, p.y - y) < p.field + RING.beside)) return false;
-  const { planets } = planOf(world.map);
-  for (let tick = 0; tick <= RING.draw + RING.stay; tick += RATE / 2) for (const plan of planets) {
+  const plans = planIn(world.map, world.sky);
+  for (let tick = 0; tick <= RING.draw + RING.stay; tick += RATE / 2) for (const plan of plans) {
     if (!plan.path) continue;
     const at = placeOf(plan, world.tick + tick);
     if (hypot(at.x - x, at.y - y) < plan.size + RING.size + RING.beside) return false;
@@ -25,7 +25,7 @@ export function ringPlace(world: World): { x: number; y: number } | null {
   const { rng } = world, alive = world.stars.filter((s) => s.out === NOBODY);
   let best: { x: number; y: number } | null = null, least = Infinity, found = 0;
   for (let tries = 0; tries < 60 && found < 6; tries++) {
-    const x = between(rng, RING.edge, SKY.width - RING.edge), y = between(rng, RING.edge, SKY.height - RING.edge);
+    const x = between(rng, RING.edge, world.sky.width - RING.edge), y = between(rng, RING.edge, world.sky.height - RING.edge);
     if (world.rings.some((r) => hypot(r.x - x, r.y - y) < RING.apart) || (world.lastRing && hypot(world.lastRing.x - x, world.lastRing.y - y) < RING.apart)) continue;
     const ways = alive.map((s) => hypot(s.x - x, s.y - y)).sort((a, b) => a - b), near = ways[0] ?? RING.way;
     if (near < RING.room || !isFree(world, x, y)) continue;

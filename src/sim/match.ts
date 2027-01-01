@@ -1,7 +1,7 @@
 /** Rounds one after another until somebody has enough points. */
 import { newMind, think } from './bot.ts';
 import { MAPS } from './maps.ts';
-import { goalOf, MOST_PLAYERS, PAUSE, type Grade } from './numbers.ts';
+import { goalOf, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade } from './numbers.ts';
 import { createRng, seedOf, shuffled } from './rng.ts';
 import { NOBODY, type Happening, type Match, type Player, type Settings, type World } from './types.ts';
 import { createWorld, removeStar, stepWorld } from './world.ts';
@@ -10,10 +10,10 @@ export interface Seat { place: number; bot: Grade | null }
 
 const playerOf = ({ place, bot }: Seat): Player => ({ place, bot, points: 0, won: 0, share: 0 });
 
-export function createMatch(seats: readonly Seat[], settings: Settings, seed: number): Match {
+export function createMatch(seats: readonly Seat[], settings: Settings, seed: number, shape: number = SKY.width / SKY.height): Match {
   const rng = createRng(seed);
   const match: Match = {
-    settings, rng, goal: goalOf(seats.length, settings.length), players: seats.map(playerOf), deck: [], round: 0, phase: 'ready', left: 0,
+    settings, rng, shape, goal: goalOf(seats.length, settings.length), players: seats.map(playerOf), deck: [], round: 0, phase: 'ready', left: 0,
     world: null as unknown as World, winner: NOBODY, minds: [],
   };
   nextRound(match);
@@ -34,7 +34,7 @@ function draw(match: Match): string {
 
 function nextRound(match: Match): void {
   match.round++;
-  match.world = createWorld(draw(match), match.players.map((p) => p.place), seedOf(match.rng));
+  match.world = createWorld(draw(match), match.players.map((p) => p.place), seedOf(match.rng), skyOf(match.shape));
   match.minds = match.players.filter((p) => p.bot).map((p) => newMind(p.place, seedOf(match.rng)));
   match.phase = 'ready';
   match.left = PAUSE.ready;

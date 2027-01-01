@@ -1,9 +1,10 @@
 /**
  * The maps, as data: a new one is a few lines here and a name in src/i18n/. The sky is 160 wide and 90 high, 0, 0 is at the top left.
+ * On a screen of another shape their places move apart or together (planIn), sizes and fields stay.
  * Fields stay inside of the sky, unless a map says `beyond`: there whoever circles turns round at the edge.
  */
 import { cos, sin } from './math.ts';
-import { RATE } from './numbers.ts';
+import { RATE, SKY, type Sky } from './numbers.ts';
 
 export interface PlanetPlan {
   x: number; y: number; size: number; field: number;
@@ -43,7 +44,7 @@ export const MAPS: readonly MapPlan[] = [
   // A planet with moons that have fields of their own
   {
     id: 'moons',
-    planets: [{ x: 80, y: 45, size: 4, field: 19 }, { ...circle(80, 45, 33, 26, 0), size: 1.25, field: 10 }, { ...circle(80, 45, 33, 26, 1 / 3), size: 1.25, field: 10 }, { ...circle(80, 45, 33, 26, 2 / 3), size: 1.25, field: 10 }, { x: 17, y: 45, size: 2, field: 13 }, { x: 143, y: 45, size: 2, field: 13 }],
+    planets: [{ x: 80, y: 45, size: 4, field: 19 }, { ...circle(80, 45, 34, 26, 0), size: 1.25, field: 10 }, { ...circle(80, 45, 34, 26, 1 / 3), size: 1.25, field: 10 }, { ...circle(80, 45, 34, 26, 2 / 3), size: 1.25, field: 10 }, { x: 17, y: 45, size: 2, field: 13 }, { x: 143, y: 45, size: 2, field: 13 }],
     rings: 1,
   },
   // Many small ones like stepping stones, nowhere much room for a dash
@@ -67,7 +68,7 @@ export const MAPS: readonly MapPlan[] = [
   // Two halves with a gate between them: two giants, whose bodies reach the edge and whose fields nearly meet
   {
     id: 'gate',
-    planets: [{ x: 80, y: 12, size: 16.5, field: 29 }, { x: 80, y: 78, size: 16.5, field: 29 }, { x: 28, y: 26, size: 2, field: 15 }, { x: 28, y: 66, size: 2, field: 15 }, { x: 132, y: 26, size: 2, field: 15 }, { x: 132, y: 66, size: 2, field: 15 }],
+    planets: [{ x: 80, y: 11.5, size: 16.5, field: 29 }, { x: 80, y: 78.5, size: 16.5, field: 29 }, { x: 28, y: 26, size: 2, field: 15 }, { x: 28, y: 66, size: 2, field: 15 }, { x: 132, y: 26, size: 2, field: 15 }, { x: 132, y: 66, size: 2, field: 15 }],
     rings: 1,
     beyond: true,
   },
@@ -76,7 +77,7 @@ export const MAPS: readonly MapPlan[] = [
     id: 'wanderers',
     planets: [
       { x: 32, y: 45, size: 2, field: 14, path: { x: 12, y: 28, seconds: 31, at: 0 } }, { x: 128, y: 45, size: 2, field: 14, path: { x: 12, y: 28, seconds: -29, at: 0.5 } },
-      { x: 80, y: 23, size: 2.5, field: 15, path: { x: 22, y: 5, seconds: 23, at: 0.25 } }, { x: 80, y: 67, size: 2.5, field: 15, path: { x: 22, y: 5, seconds: -25, at: 0.75 } },
+      { x: 80, y: 22.5, size: 2.5, field: 15, path: { x: 22, y: 5, seconds: 23, at: 0.25 } }, { x: 80, y: 67.5, size: 2.5, field: 15, path: { x: 22, y: 5, seconds: -25, at: 0.75 } },
     ],
     rings: 1,
   },
@@ -110,6 +111,20 @@ export const MAPS: readonly MapPlan[] = [
 ];
 
 export const planOf = (id: string): MapPlan => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
+let last: { id: string; width: number; height: number; planets: PlanetPlan[] } | null = null;
+/** The planets of a map in a sky of this shape: where they are is stretched, but fields stay inside of the sky */
+export function planIn(id: string, { width, height }: Sky): readonly PlanetPlan[] {
+  if (last?.id === id && last.width === width && last.height === height) return last.planets;
+  const plan = planOf(id), wide = width / SKY.width, high = height / SKY.height;
+  const inside = (at: number, field: number, length: number): number => (plan.beyond ? at : Math.min(length - field, Math.max(field, at)));
+  const planets = plan.planets.map((p): PlanetPlan => {
+    if (!p.path) return { ...p, x: inside(p.x * wide, p.field, width), y: inside(p.y * high, p.field, height) };
+    const x = p.x * wide, y = p.y * high;
+    return { ...p, x, y, path: { ...p.path, x: Math.min(p.path.x * wide, x - p.field, width - x - p.field), y: Math.min(p.path.y * high, y - p.field, height - y - p.field) } };
+  });
+  last = { id, width, height, planets };
+  return planets;
+}
 /** Where a planet is after so many steps, and how it moves: lengths in a second */
 export function placeOf({ x, y, path }: PlanetPlan, tick: number): { x: number; y: number; vx: number; vy: number } {
   if (!path) return { x, y, vx: 0, vy: 0 };

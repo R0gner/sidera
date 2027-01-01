@@ -1,21 +1,21 @@
 /**
  * npm run balance: computer players play matches, and a table says how it went, for 2, 4 and 8.
- * --matches 100 for each number of players, --grade easy|medium|hard|mixed, --players 2,4,8, --maps: each map as well, --length normal
+ * --matches 100 for each number of players, --grade easy|medium|hard|mixed, --players 2,4,8, --maps: each map as well, --length normal, --shape 21:9
  */
 import { setPriority } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { createMatch, GRADES, hypot, MAPS, NOBODY, RATE, SPHERE, STAR, stepMatch, type Grade, type Length } from '../src/sim/index.ts';
 
-interface Job { players: number; seed: number; grade: Grade | 'mixed'; length: Length }
+interface Job { players: number; seed: number; grade: Grade | 'mixed'; length: Length; shape: number }
 interface Round { players: number; map: string; seconds: number; early: number; soon: number; duel: number; near: number; draw: boolean; /** Of the winner */ place: number; middle: number; ringed: boolean; /** How many rings were used, how often by whoever won, and how often that would be by chance: one of all who were still in */ used: number; helped: number; chance: number; hole: number; spheres: number }
 interface Result { rounds: Round[]; players: number; seconds: number; wins: (Grade | null)[] }
 
 const NEAR = 1.4;
 
-function play({ players, seed, grade, length }: Job): Result {
+function play({ players, seed, grade, length, shape }: Job): Result {
   const all = Object.keys(GRADES) as Grade[], seats = Array.from({ length: players }, (_, place) => ({ place, bot: grade === 'mixed' ? all[(place + seed) % 3]! : grade }));
-  const match = createMatch(seats, { length, map: null }, seed), rounds: Round[] = [];
+  const match = createMatch(seats, { length, map: null }, seed, shape), rounds: Round[] = [];
   let steps = 0, near = 0, starts = match.world.stars.map((s) => ({ ...s })), hole = 0, uses: { star: number; chance: number }[] = [], ringed = new Set<number>(), close = new Set<string>(), begun = match.world;
   while (match.phase !== 'done' && steps < 60 * RATE * 60) {
     const events = stepMatch(match, []), { world } = match;
@@ -34,10 +34,10 @@ function play({ players, seed, grade, length }: Job): Result {
     }
     if (!events.some((e) => e.type === 'over')) continue;
     const outs = world.stars.filter((s) => s.out !== NOBODY).map((s) => s.out).sort((a, b) => a - b), winner = world.stars.find((s) => s.out === NOBODY), start = starts.find((s) => s.id === winner?.id);
-    const far = starts.map((s) => hypot(s.x - 80, s.y - 45)).sort((a, b) => a - b);
+    const far = starts.map((s) => hypot(s.x - world.sky.width / 2, s.y - world.sky.height / 2)).sort((a, b) => a - b);
     rounds.push({
       players, map: world.map, seconds: world.tick / RATE, early: outs.filter((t) => t < 5 * RATE).length, soon: outs.filter((t) => t < 8 * RATE).length, duel: (world.tick - (outs.at(-2) ?? 0)) / RATE, near, draw: !winner,
-      place: winner?.id ?? NOBODY, middle: start ? far.indexOf(hypot(start.x - 80, start.y - 45)) / Math.max(1, players - 1) : 0.5, ringed: !!winner && ringed.has(winner.id), used: uses.length, helped: uses.filter((u) => u.star === winner?.id).length, chance: uses.reduce((a, u) => a + u.chance, 0), hole, spheres: world.spheres.length,
+      place: winner?.id ?? NOBODY, middle: start ? far.indexOf(hypot(start.x - world.sky.width / 2, start.y - world.sky.height / 2)) / Math.max(1, players - 1) : 0.5, ringed: !!winner && ringed.has(winner.id), used: uses.length, helped: uses.filter((u) => u.star === winner?.id).length, chance: uses.reduce((a, u) => a + u.chance, 0), hole, spheres: world.spheres.length,
     });
   }
   return { rounds, players, seconds: steps / RATE, wins: [seats.find((s) => s.place === match.winner)?.bot ?? null] };
@@ -47,9 +47,9 @@ if (!isMainThread) {
   parentPort!.postMessage((workerData as Job[]).map(play));
 } else {
   setPriority(10);                                    // others work on this machine as well
-  const { values } = parseArgs({ options: { matches: { type: 'string', default: '100' }, grade: { type: 'string', default: 'mixed' }, players: { type: 'string', default: '2,4,8' }, length: { type: 'string', default: 'normal' }, maps: { type: 'boolean' }, seed: { type: 'string', default: '1' } } });
-  const began = Date.now(), counts = values.players.split(',').map(Number), jobs: Job[] = [];
-  for (let i = 0; i < Number(values.matches); i++) for (const players of counts) jobs.push({ players, seed: Number(values.seed) * 100_000 + i, grade: values.grade as Grade, length: values.length as Length });
+  const { values } = parseArgs({ options: { matches: { type: 'string', default: '100' }, grade: { type: 'string', default: 'mixed' }, players: { type: 'string', default: '2,4,8' }, length: { type: 'string', default: 'normal' }, maps: { type: 'boolean' }, seed: { type: 'string', default: '1' }, shape: { type: 'string', default: '16:9' } } });
+  const began = Date.now(), counts = values.players.split(',').map(Number), [w, h] = values.shape.split(':').map(Number), jobs: Job[] = [];
+  for (let i = 0; i < Number(values.matches); i++) for (const players of counts) jobs.push({ players, seed: Number(values.seed) * 100_000 + i, grade: values.grade as Grade, length: values.length as Length, shape: w! / h! });
   const THREADS = 3, results = (await Promise.all(Array.from({ length: THREADS }, (_, t) => new Promise<Result[]>((done, failed) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: jobs.filter((_, i) => i % THREADS === t) });
     worker.once('message', done);

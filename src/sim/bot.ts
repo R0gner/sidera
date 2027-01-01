@@ -3,7 +3,7 @@
  * What makes them weaker: they think less often, their finger is slower, they look less far, and they are wrong about places.
  */
 import { atan2, cos, hypot, sin } from './math.ts';
-import { DASH, GRADES, RATE, RING, SKY, SPHERE, STAR, type Grade, type Skill } from './numbers.ts';
+import { DASH, GRADES, RATE, RING, SPHERE, STAR, type Grade, type Skill } from './numbers.ts';
 import { createRng, random, type Rng } from './rng.ts';
 import { NOBODY, type Mind, type Star, type World } from './types.ts';
 import { fieldAt, spinOf, wayOut } from './world.ts';
@@ -56,8 +56,8 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       const way = (STAR.speed * (dash > 0 ? DASH.speed : 1) * STRIDE) / RATE;
       x += dx * way;
       y += dy * way;
-      if (x < STAR.size || x > SKY.width - STAR.size) { dx = -dx; x += 2 * dx * way; }
-      if (y < STAR.size || y > SKY.height - STAR.size) { dy = -dy; y += 2 * dy * way; }
+      if (x < STAR.size || x > world.sky.width - STAR.size) { dx = -dx; x += 2 * dx * way; }
+      if (y < STAR.size || y > world.sky.height - STAR.size) { dy = -dy; y += 2 * dy * way; }
       for (const p of planets) {
         const px = x - p.x - p.vx * time, py = y - p.y - p.vy * time, far = hypot(px, py);
         if (far >= p.size + STAR.size) continue;

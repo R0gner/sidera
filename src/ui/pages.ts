@@ -5,6 +5,7 @@ import type { Device, Label } from '../input.ts';
 import type { Match } from '../sim/index.ts';
 import { button, icon, sign, type PadPlace } from './icons.ts';
 import { make } from './dom.ts';
+import { titleAt } from './layout.ts';
 
 const PLACES: readonly PadPlace[] = ['lower', 'right', 'left', 'upper'];
 /** What is printed on the buttons, by their number. Nobody knows it of others: then only the place. */
@@ -86,7 +87,8 @@ export class Pages {
       if (!player) { card.replaceChildren(...(page === 'home' && !game.lobby ? [icon('join')] : [])); card.ariaLabel = t.free; return; }
       card.ariaLabel = look.name;
       const name = make('span.name', {}, look.name);
-      if (page !== 'home') { card.replaceChildren(sign(look.sign), name, make('span.points', {}, `${(player as Match['players'][number]).points}`)); return; }
+      // In a match they are not seen, only read aloud
+      if (page !== 'home') { card.replaceChildren(name); return; }
       card.replaceChildren(make('span.who', {}, sign(look.sign), name), own ? (game.lobby ? '' : this.key(own.label)) : icon('computer'));
     });
   }
@@ -107,7 +109,7 @@ export class Pages {
       case 'home': return [this.home()];
       case 'done': return [make('div.sheet.done', {}, make('h1', {}, t.won(game.who(match!.winner).name)), this.standing(match!), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, game.input.device.kind === 'finger' ? '' : t.hold))];
       case 'match': {
-        if (match!.phase === 'ready') return [make('p.title', {}, t.round(match!.round, t.maps[match!.world.map]!))];
+        if (match!.phase === 'ready') return [this.title(match!)];
         if (match!.phase !== 'over') return [];
         const winner = match!.world.stars.find((s) => s.out < 0);
         return [make('div.sheet.over', {}, make('h2', {}, winner ? t.wins(game.who(winner.id).name) : t.nobody), this.standing(match!))];
@@ -115,6 +117,11 @@ export class Pages {
     }
   }
 
+  private title({ round, world }: Match): HTMLElement {
+    const { layout, t } = this.game, { x, y } = titleAt(layout, world.stars), title = make('p.title', {}, t.round(round, t.maps[world.map]!));
+    title.style.left = `${x * 100}%`; title.style.top = `${y * 100}%`;
+    return title;
+  }
   private home(): HTMLElement {
     const { game } = this, { t, ready } = game, finger = game.input.device.kind === 'finger', people = game.seats.people.length;
     const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));

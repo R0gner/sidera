@@ -155,7 +155,7 @@ export class Score {
       const pitch = this.near(this.style.key + 12 + Math.max(-7, Math.min(14, 12 - 9 * Math.log2(planets[planet]!.size / 1.25))) );
       // The same tone twice only gets louder
       if ([...this.drones.values()].some((d) => d.pitch === pitch)) continue;
-      this.drones.set(planet, { held: this.play('drone', at, pitch, 0.8 * this.room(0.42), NOBODY, Infinity, Math.max(-0.6, Math.min(0.6, planets[planet]!.x / 80 - 1))), pitch, left: Infinity });
+      this.drones.set(planet, { held: this.play('drone', at, pitch, 0.8 * this.room(0.42), NOBODY, Infinity, Math.max(-0.6, Math.min(0.6, planets[planet]!.x / (this.match!.world.sky.width / 2) - 1))), pitch, left: Infinity });
     }
   }
 

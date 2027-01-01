@@ -8,7 +8,7 @@ const star = (id: number, x: number, y: number, dx = 1, dy = 0): Star => ({ id, 
 const sphere = (id: number, owner: number, x: number, y: number, more: Partial<Sphere> = {}): Sphere => ({ id, owner, x, y, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: 0, ...more });
 const planet = (x: number, y: number, size = 5, field = 20, pull = 0): Planet => ({ x, y, size, field, pull, vx: 0, vy: 0 });
 /** tick: 1000 is long after the beginning. The second star is far away, otherwise the round would be over. */
-const sky = (stars: Star[], more: Partial<World> = {}): World => ({ map: 'none', tick: 1000, rng: createRng(1), planets: [], spheres: [], rings: [], nextRing: 1e9, lastRing: null, waves: [], next: 100, over: false, ...more, stars });
+const sky = (stars: Star[], more: Partial<World> = {}): World => ({ map: 'none', sky: SKY, tick: 1000, rng: createRng(1), planets: [], spheres: [], rings: [], nextRing: 1e9, lastRing: null, waves: [], next: 100, over: false, ...more, stars });
 const other = (): Star => star(9, 80, 85);
 const go = (world: World, steps: number, press: Record<number, number[]> = {}): Happening[] => {
   const events: Happening[] = [];

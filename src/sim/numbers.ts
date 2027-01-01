@@ -1,11 +1,18 @@
 /**
- * All numbers of the rules, and nowhere else. Lengths are parts of the sky, which is 160 wide and 90 high. Times are in steps, 60 a
+ * All numbers of the rules, and nowhere else. Lengths are parts of the sky, which is 160 wide and 90 high, or as large in another shape. Times are in steps, 60 a
  * second, and speeds are lengths in a second. After a change: npm run balance.
  */
 export const RATE = 60;
 const seconds = (s: number): number => Math.round(s * RATE);
 
-export const SKY = { width: 160, height: 90 } as const;
+export interface Sky { width: number; height: number }
+/** As the maps are written down, and the widest and the narrowest there is: 4:3 and 21:9 */
+export const SKY = { width: 160, height: 90 } as const, SHAPES = { least: 4 / 3, most: 21 / 9 } as const;
+/** The sky in the shape of a screen, always the same area. shape: width by height. */
+export function skyOf(shape: number): Sky {
+  const height = Math.sqrt((SKY.width * SKY.height) / Math.min(SHAPES.most, Math.max(SHAPES.least, shape || SKY.width / SKY.height)));
+  return { width: (SKY.width * SKY.height) / height, height };
+}
 export const MOST_PLAYERS = 8;
 
 export const STAR = {

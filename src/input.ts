@@ -10,6 +10,8 @@ export type Device = { kind: 'keys' | 'phone' | 'finger' } | { kind: 'pad'; id: 
 /** What stands at a place: the key, or the button and which controller */
 export type Label = { kind: 'key'; code: string; text: string } | { kind: 'button'; button: number; id: string; pad: number; unsure: boolean } | { kind: 'finger' } | { kind: 'phone' };
 export interface Down {
+  /** When it was pressed, in milliseconds of the page. Pictures can be late, this is not. */
+  at: number;
   /** Who it is: one key, one button of one controller, one place to tap, or in a lobby a person */
   source: string;
   /** Exactly this key or button, for up */
@@ -20,7 +22,7 @@ export interface Down {
   /** The browser does not know this controller (Firefox, with some): its numbers say nothing about the places, so every button is for playing. */
   unsure: boolean;
 }
-export interface Said { downs: Down[]; ups: string[]; whats: What[]; /** Keys that nobody can play with */ refused: boolean }
+export interface Said { downs: Down[]; ups: { raw: string; at: number }[]; whats: What[]; /** Keys that nobody can play with */ refused: boolean }
 
 const WAYS: Readonly<Record<string, What>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 /** What the browser or the system needs */
@@ -85,9 +87,9 @@ export class Input {
     this.phones = lobby && pads(lobby);
     this.device = { kind: matchMedia('(pointer: coarse)').matches ? 'finger' : 'keys' };
     addEventListener('keydown', (e) => this.key(e));
-    addEventListener('keyup', (e) => this.said.ups.push(`key:${e.code}`));
-    addEventListener('blur', () => this.said.ups.push('all'));
-    for (const over of ['pointerup', 'pointercancel'] as const) addEventListener(over, () => this.said.ups.push('tap'));
+    addEventListener('keyup', (e) => this.said.ups.push({ raw: `key:${e.code}`, at: e.timeStamp }));
+    addEventListener('blur', (e) => this.said.ups.push({ raw: 'all', at: e.timeStamp }));
+    for (const over of ['pointerup', 'pointercancel'] as const) addEventListener(over, (e) => this.said.ups.push({ raw: 'tap', at: e.timeStamp }));
   }
 
   /** In a lobby the one at the keyboard, with everything that is pressed there. Otherwise every key is somebody else. */
@@ -105,7 +107,7 @@ export class Input {
     if (!canPlay(e.code)) { this.said.refused ||= !way; return; }
     const raw = `key:${e.code}`, person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ source: person ? `person:${person}` : raw, raw, back: false, unsure: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
+    this.said.downs.push({ at: e.timeStamp, source: person ? `person:${person}` : raw, raw, back: false, unsure: false, label: { kind: 'key', code: e.code, text: e.key.length === 1 ? e.key : e.code } });
   }
 
   /** A finger or the mouse: at its own place, or in a lobby for whoever sits at the keyboard with it */
@@ -113,7 +115,7 @@ export class Input {
     this.device = { kind: kind === 'mouse' ? 'keys' : 'finger' };
     const person = this.atKeys();
     if (this.lobby && !person) return;
-    this.said.downs.push({ source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, unsure: false, label: { kind: 'finger' } });
+    this.said.downs.push({ at: performance.now(), source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, unsure: false, label: { kind: 'finger' } });
   }
 
   private controllers(): { pad: Pad; who: string; source: string | null; index: number; unsure: boolean }[] {
@@ -137,9 +139,9 @@ export class Input {
         this.device = id ? { kind: 'pad', id, unsure } : { kind: 'phone' };
         const does = meaning(b, id), raw = `${who}:${b}`;
         if (does) this.said.whats.push(does);
-        if (unsure || canPlayPad(b, id)) this.said.downs.push({ source: source ?? raw, raw, back: does === 'back' && !unsure, unsure, label: id ? { kind: 'button', button: b, id, pad: index + 1, unsure } : { kind: 'phone' } });
+        if (unsure || canPlayPad(b, id)) this.said.downs.push({ at: performance.now(), source: source ?? raw, raw, back: does === 'back' && !unsure, unsure, label: id ? { kind: 'button', button: b, id, pad: index + 1, unsure } : { kind: 'phone' } });
       }
-      for (const b of before) if (!on.has(b)) this.said.ups.push(`${who}:${b}`);
+      for (const b of before) if (!on.has(b)) this.said.ups.push({ raw: `${who}:${b}`, at: performance.now() });
       this.held.set(who, on);
       const last = this.tilted.get(who);
       if (!way) { this.tilted.delete(who); continue; }

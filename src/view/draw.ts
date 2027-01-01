@@ -1,23 +1,25 @@
 /** Paints a picture of src/view/scene.ts onto the canvas. What everything looks like is in atlas.ts. */
-import { SKY } from '../sim/index.ts';
-import { ground, sky } from './atlas.ts';
+import { fields, ground, margin, sky } from './atlas.ts';
 import { Brush } from './brush.ts';
 import type { Picture } from './scene.ts';
 
 /** Where the sky is in the window, in pixels of the page */
-export interface Frame { left: number; top: number; scale: number }
+export interface Frame { left: number; top: number; scale: number; /** Of the sky, in its own lengths */ width: number; height: number }
 /** How somebody looks: their colour, which sign, what stands at their star before a round */
 export interface Looks { color: string; sign: number; name: string }
+
+/** What stands at the edge of the window, in pixels of the page. Names and points do not: they are seen after every round. size: of a sign. */
+export interface Margin { size: number; menu: { x: number; y: number } | null; /** Whoever shares a touch screen with others, where they tap */ taps: { x: number; y: number; place: number }[] }
 
 /** As fine as the screen is, but no more points than a phone or a television can fill every time */
 const MOST = 3_800_000;
 /** What does not move is painted once for a window */
 let back: { key: string; paper: HTMLCanvasElement } | null = null;
 
-export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks): void {
+export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: Frame, looks: (place: number) => Looks, edge: Margin | null = null): void {
   const ctx = canvas.getContext('2d', { alpha: false })!, dense = Math.min(3, devicePixelRatio, Math.max(1, Math.sqrt(MOST / (innerWidth * innerHeight)))), w = Math.round(innerWidth * dense), h = Math.round(innerHeight * dense);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const key = [w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale] : [])].join(' ');
+  const key = [w, h, dense, ...(picture ? [frame.left, frame.top, frame.scale, frame.width] : [])].join(' ');
   if (back?.key !== key) {
     const paper = document.createElement('canvas'), on = paper.getContext('2d', { alpha: false })!;
     paper.width = w; paper.height = h;
@@ -30,7 +32,15 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   if (!picture) return;
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, SKY.width, SKY.height); ctx.clip();
-  sky(new Brush(ctx, looks), picture);
+  ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
+  const brush = new Brush(ctx, looks);
+  fields(brush, picture);
+  ctx.restore();
+  ctx.setTransform(dense, 0, 0, dense, 0, 0);
+  if (edge) margin(brush, edge);
+  ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
+  sky(brush, picture, frame);
   ctx.restore();
 }
