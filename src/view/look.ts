@@ -10,7 +10,7 @@ export const INK = {
   /** What is printed, and what is gilded */
   print: '#ece2c6', gold: '#d9b35c',
   /** Lines on what is light */
-  dark: '#12233f', hole: '#0a1527', bright: '#ffffff',
+  dark: '#12233f', hole: '#03060c', bright: '#ffffff',
   /** A ring that is not open yet */
   asleep: '#8294ae',
   ink: '#f3ebd3', quiet: '#b8c3d6', line: '#5f7596', lit: '#e9c56c',
@@ -24,8 +24,6 @@ export const COLORS: readonly string[] = ['#e5644a', '#7cc3ea', '#f5d256', '#35b
 
 /** Parts of the sky, which is about 160 wide */
 export const SIZES = {
-  /** A sphere is drawn so much larger than it is */
-  more: 0.12,
   /** As thin as the lines on a planet */
   line: 0.12,
   trail: 20, name: 4,

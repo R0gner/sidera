@@ -32,8 +32,8 @@ export const DASH = {
 } as const;
 
 export const SPHERE = {
-  /** The smallest thing that kills: 11 pixels across on a phone with 360 lines */
-  size: 1.36,
+  /** As large as the head of a comet: 11 pixels across on a phone with 360 lines */
+  size: STAR.size,
   slow: 5, quick: 10,
   /** How near is enough, as a part of both sizes. To take one is easy, and what kills has to be seen to touch. */
   take: 1.1, kill: 0.85,
