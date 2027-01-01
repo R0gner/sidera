@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openLobby, surfaceText } from 'couchgames-sdk/playwright';
 import { LEVELS } from '../../src/sim/index.ts';
-import { hold, opened, pad, withPad, wrong, type Inside } from './helpers.ts';
+import { hold, opened, pad, pictures, withPad, wrong, type Inside } from './helpers.ts';
 
 const title = (page: Page) => page.locator('.title'), rows = (page: Page) => page.locator('.home .row:not(.into) .value');
 /** Puts somebody into the goal, or everybody out. Waiting is skipped. */
@@ -56,7 +56,7 @@ test('all levels on one page: by keys and by controller, only what is open, and 
   await page.goto('/');
   await page.locator('h1').waitFor();
   await reach(page, 12);
-  for (let i = 0; i < 9 && !(await page.locator('.into.on .mark').count()); i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 9 && !(await page.locator('.into.on .mark').count()); i++) { await page.keyboard.press('ArrowDown'); await pictures(page); }
   await expect(page.locator('.into .mark.done')).toHaveCount(2);
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.levels h2')).toHaveText('13: Counter-flow');
@@ -74,7 +74,8 @@ test('all levels on one page: by keys and by controller, only what is open, and 
   await expect(page.locator('.place.person')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.into.on .mark')).toHaveCount(10);
-  await pad(page, 15);
+  // Held longer than it takes to repeat: it leads there, and no further
+  await pad(page, 15, 900);
   await expect(page.locator('.levels h2')).toHaveText('2: Streams');
   await page.waitForTimeout(600);
   await pad(page, 13);

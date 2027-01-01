@@ -43,16 +43,16 @@ export const withPad = (page: Page): Promise<unknown> => page.addInitScript(() =
   Object.assign(window, { pad });
   navigator.getGamepads = () => [pad, null, null, null] as unknown as (Gamepad | null)[];
 });
-/** Two pictures: a controller is only asked once for each, and where they are late a short press would lie between two of them */
-const pictures = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-export const pad = async (page: Page, button: number, ms = 100): Promise<void> => {
-  const set = (on: boolean) => page.evaluate(([b, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[b as number] = { pressed: !!on, value: Number(on) }; }, [button, on] as const);
-  await pictures(page);
-  await set(true);
-  await Promise.all([page.waitForTimeout(ms), pictures(page)]);
-  await set(false);
-  await Promise.all([page.waitForTimeout(100), pictures(page)]);
-};
+/** Two pictures: a controller is only asked once for each, and where they are late a short press would lie between two of them. What a key has changed is there after them as well. */
+export const pictures = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+/** All of it in the page: on a busy machine the way there and back would hold a direction so long that it repeats */
+export const pad = async (page: Page, button: number, ms = 100): Promise<void> => page.evaluate(async ([b, ms]) => {
+  const pictures = () => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }), wait = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+  const set = (on: boolean) => { (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[b] = { pressed: on, value: Number(on) }; };
+  await pictures(); set(true);
+  await Promise.all([wait(ms), pictures()]); set(false);
+  await Promise.all([wait(100), pictures()]);
+}, [button, ms] as const);
 /** From now on whatever goes to the loudspeakers is measured on its way: says how strong the last half second was. Before the page is opened. */
 export async function listening(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(() => {
