@@ -1,0 +1,26 @@
+/** What the whole repository keeps to */
+import { readdirSync, readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { de } from '../../src/i18n/de.ts';
+import { en } from '../../src/i18n/en.ts';
+import { MAPS, MOST_PLAYERS } from '../../src/sim/index.ts';
+import { COLORS } from '../../src/view/look.ts';
+import { SIGNS } from '../../src/view/signs.ts';
+
+const filesIn = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
+const ours = ['src', 'tests', 'tools', 'public'].flatMap(filesIn).concat('index.html', 'README.md', 'AGENTS.md'), read = (file: string): string => readFileSync(file, 'utf8');
+const found = (files: readonly string[], wrong: RegExp): string[] => files.filter((f) => wrong.test(read(f)));
+
+test('no emojis and no symbol characters', () => expect(found(ours, /[\u2190-\u2bff\u{1f000}-\u{1faff}\ufe0f]/u)).toEqual([]));
+test('no else if', () => expect(found(ours.filter((f) => f.endsWith('.ts') && !f.endsWith('words.test.ts')), /\belse if\b/)).toEqual([]));
+test('the rules know no page, no clock and no chance of their own', () => {
+  const sim = filesIn('src/sim');
+  expect(found(sim, /\bMath\.(random|sin|cos|atan2?|hypot|pow|exp|log)\b|\bDate\b|\bperformance\b|\bdocument\b|\bwindow\b|\bset(Timeout|Interval)\b/).filter((f) => !f.endsWith('math.ts') && !f.endsWith('index.ts'))).toEqual([]);
+  expect(found(sim, /from '(?!\.\/)/)).toEqual([]);
+});
+test('colours of the picture and of the pages are only in look.ts', () => expect(found(filesIn('src').filter((f) => !f.endsWith('look.ts')), /#[0-9a-f]{3,8}\b(?! )|rgba?\(/i)).toEqual([]));
+test('every map, place, colour and sign is there in both languages', () => {
+  for (const t of [en, de]) { expect(Object.keys(t.maps).sort()).toEqual(MAPS.map((m) => m.id).sort()); expect(new Set(t.stars).size).toBe(MOST_PLAYERS); expect(t.how).toHaveLength(3); }
+  expect([new Set(COLORS).size, new Set(SIGNS).size]).toEqual([MOST_PLAYERS, MOST_PLAYERS]);
+  expect(Object.keys(de.keys)).toEqual(Object.keys(en.keys));
+});

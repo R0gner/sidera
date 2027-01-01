@@ -99,7 +99,7 @@ export class Scene {
         fill: s.owner === NOBODY ? 0 : left.has(s.owner) ? 0.5 : 1 - Math.max(0, s.young - part) / (this.young.get(s.id) ?? SPHERE.young),
       })),
       rings: world.rings.map((r) => ({ x: r.x, y: r.y, open: 1 - r.rest / RING.rest })),
-      waves: world.waves.map((w) => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (RING.reach - radius) / 8) : Math.max(0.25, 0.9 - radius / 120) }; }),
+      waves: world.waves.map((w) => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (radius - RING.size) / 4, (RING.reach - radius) / 8) : Math.min(radius / 5, Math.max(0.25, 0.9 - radius / 120)) }; }),
     };
   }
 }

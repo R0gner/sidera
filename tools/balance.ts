@@ -30,7 +30,7 @@ function play({ players, seed, grade, length }: Job): Result {
       const far = hypot(star.x - s.x, star.y - s.y) - (STAR.size + SPHERE.size) * SPHERE.kill, key = `${star.id} ${s.id}`;
       // Missed by a hair: it was that close and is gone again
       if (far < NEAR) close.add(key);
-      else if (far > NEAR + 1 && close.delete(key)) near++;
+      if (far > NEAR + 1 && close.delete(key)) near++;
     }
     if (!events.some((e) => e.type === 'over')) continue;
     const outs = world.stars.filter((s) => s.out !== NOBODY).map((s) => s.out).sort((a, b) => a - b), winner = world.stars.find((s) => s.out === NOBODY), start = starts.find((s) => s.id === winner?.id);

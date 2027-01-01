@@ -1,10 +1,11 @@
 {
   "contract": 1,
-  "id": "mygame",
-  "name": { "en": "Coins", "de": "Münzen" },
-  "about": { "en": "Whoever has five coins first wins", "de": "Wer zuerst fünf Münzen hat, gewinnt" },
+  "id": "sidera",
+  "name": { "en": "Sidera", "de": "Sidera" },
+  "about": { "en": "Small stars, one button, and the last one in the sky wins", "de": "Kleine Sterne, eine Taste, und wer zuletzt am Himmel ist, gewinnt" },
   "icon": "icon.svg",
-  "players": { "min": 2, "max": 8 },
+  "players": { "min": 1, "max": 8 },
   "modes": { "couch": { "inputs": ["controller", "keyboard"] } },
-  "minutes": 2
+  "minutes": 5,
+  "pad": { "rows": [[{ "button": 7, "name": { "en": "Hold on, dash", "de": "Halten, Schub" } }]] }
 }

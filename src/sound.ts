@@ -50,11 +50,11 @@ export class Sound {
   /** In a menu: something was chosen, or the next one */
   menu(big: boolean): void { this.tone({ from: big ? 523.25 : 392, seconds: big ? 0.16 : 0.07, loud: 0.25, wave: 'triangle' }); }
 
-  happened(events: readonly Happening[], world: World): void {
+  happened(events: readonly Happening[], world: World | null): void {
     for (const e of events) {
       switch (e.type) {
         // A large planet sounds low
-        case 'hold': this.tone({ from: 560 / Math.sqrt(world.planets[e.planet]!.size), seconds: 0.45, loud: 0.3 }); break;
+        case 'hold': this.tone({ from: 560 / Math.sqrt(world!.planets[e.planet]!.size), seconds: 0.45, loud: 0.3 }); break;
         case 'release': this.tone({ from: 300, to: 380, seconds: 0.14, loud: 0.18 }); break;
         case 'dash': this.tone({ from: 220, to: 440, seconds: 0.25, loud: 0.2, wave: 'triangle' }); break;
         case 'refused': this.tone({ from: 130, seconds: 0.08, loud: 0.22 }); break;

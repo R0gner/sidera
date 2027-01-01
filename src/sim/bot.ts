@@ -17,13 +17,15 @@ const STRIDE = 4, BOTH = STAR.size + SPHERE.size;
 function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rng, bored: number): number {
   let { x, y, dx, dy, hold, radius, angle, spin, dash } = star, ring = false, value = 0;
   const { planets, spheres } = world, left = new Set(world.stars.filter((s) => s.out !== NOBODY).map((s) => s.id));
-  if (presses) {
-    const field = hold === NOBODY ? fieldAt(planets, x, y) : NOBODY;
-    if (hold !== NOBODY) {
+  const field = presses && hold === NOBODY ? fieldAt(planets, x, y) : NOBODY;
+  switch (true) {
+    case !presses: break;
+    case hold !== NOBODY:
       ({ dx, dy } = wayOut(star, planets[hold]!));
       hold = NOBODY;
       value += bored;
-    } else if (field !== NOBODY) {
+      break;
+    case field !== NOBODY: {
       const p = planets[field]!;
       spin = spinOf(star, p);
       radius = hypot(x - p.x, y - p.y);
@@ -31,11 +33,12 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       hold = field;
       dash = 0;
       value += bored;
-    } else {
+      break;
+    }
+    default:
       dash = DASH.steps;
       // It is kept for when it is needed
       value -= 0.9;
-    }
   }
   // Where it believes the spheres to be, the same for the whole way
   const off = spheres.map(() => (random(rng) < skill.blind ? NaN : (random(rng) - 0.5) * 2 * skill.wrong)), taken = new Set<number>();
