@@ -97,6 +97,8 @@ export const VOYAGE = {
   fragment: 3.2,
   /** Whoever touches an end of a wormhole is through: it is the way on, and not one of many things in the sky */
   mouth: 4.2,
+  /** Half as thick as a beam is */
+  beam: 0.9,
   /** And for the last link of the snake */
   catches: 2.8,
   /** How long the name of a new level stands there, or which try it is: everybody flies already. What one sees after nobody is left, and after the goal. */

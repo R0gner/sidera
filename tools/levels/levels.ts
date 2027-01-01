@@ -21,7 +21,7 @@ type Job = readonly [id: string, what: string];
 
 function work([id, what]: Job): object {
   const shape = SKIES[what as keyof typeof SKIES], sky = skyOf(shape ?? SKIES['16:9']), ways = new Ways(id, sky);
-  if (shape) { const { found } = search(firstWay(id, sky), ways, { steps: 30 * RATE, keep: 300, may: { hold: true, dash: true } }); return { presses: found?.presses ?? null, seconds: found && found.world.tick / RATE, holds: found?.holds }; }
+  if (shape) { const { found } = search(firstWay(id, sky), ways, { steps: 45 * RATE, keep: 300, may: { hold: true, dash: true } }); return { presses: found?.presses ?? null, seconds: found && found.world.tick / RATE, holds: found?.holds }; }
   let seed = 7, tries = 0;
   const begun = Date.now(), times: number[] = [], chance = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
   if (what === 'together') {

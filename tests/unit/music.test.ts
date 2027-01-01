@@ -179,7 +179,7 @@ test('in a voyage it grows with the way: from level to level, from planet to pla
     for (let t = 0; t < 30; t += 0.05) score.tick(t, match);
     return { step: score['step'], way: wayOf(match)!, alone: score['alone'] };
   };
-  const first = at(0, 0), middle = at(0, 4), last = at(LEVELS.length - 1, 0), end = at(LEVELS.length - 1, 0, [0, 1, 2]), storm = at(9, 4), next = at(WORLD, 0);
+  const first = at(0, 0), middle = at(0, 4), last = at(LEVELS.length - 1, 0), end = at(LEVELS.length - 1, 0, [0, 1, 2, 3]), storm = at(9, 4), next = at(WORLD, 0);
   expect(first.step).toBeLessThan(middle.step); expect(first.step).toBeLessThan(last.step); expect(last.step).toBeLessThan(end.step);
   expect(end.step).toBe(STEPS.length - 1); expect(end.way).toBeLessThanOrEqual(1);
   // Every world begins quietly again

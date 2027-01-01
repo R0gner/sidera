@@ -51,7 +51,7 @@ const WAYS: Ways = {
   flat: false,
   /** Space that is wound up like water that runs off, with a rim of light in pieces */
   mouth(b, m: SeenMouth, time) {
-    const { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size;
+    const { x, y, second } = m, color = second ? b.ink.orange : b.ink.green, way = second ? -1 : 1, r = MOUTH.size;
     added(b, () => b.disc(x, y, r * 1.7, shine(b, x, y, r * 0.5, r * 1.7, [[0, clear(color, 0.3)], [0.55, clear(color, 0.2)], [1, clear(color, 0)]])));
     b.disc(x, y, r, shine(b, x, y, 0, r, [[0, clear(b.ink.hole, 0.95)], [0.3, clear(b.ink.hole, 0.8)], [1, clear(color, 0.28)]]));
     b.whirl(x, y, 0.7, r - 0.5, 5, 0.5 * way, 0.07, -time * 0.9 * way, shine(b, x, y, 0.6, r, [[0, clear(color, 0.95)], [0.6, clear(color, 0.75)], [1, clear(color, 0.25)]]));

@@ -76,3 +76,24 @@ test('an end of a wormhole is never taken for the sphere of a player, where that
     expect(Math.min(...balls), look).toBeGreaterThan(40);
   }
 });
+
+/** What looks the same belongs together: both ends of a wormhole are alike in every mode, and where there are two of them nobody needs colours to know which is which */
+test('the second wormhole of a level is told from the first without any colour', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/');
+  await page.keyboard.press('a');
+  await page.evaluate(() => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { together: true, level: 'pairs' }); game.start(); });
+  await until(page, 'fly');
+  for (const design of DESIGNS) {
+    const around = await page.evaluate((chosen) => {
+      const game = (window as unknown as Inside).sidera, { world } = game.match!, canvas = document.querySelector('canvas')!, { left, top, scale } = game.layout.sky, dense = canvas.width / innerWidth;
+      game.still = 1e9; game.frame = () => undefined; game.options.design = chosen; world.spheres = [];
+      (game as unknown as { paint: (seconds: number, played: number) => void }).paint(1 / 60, 0);
+      const ctx = canvas.getContext('2d')!;
+      // The lightest there is between its edge and the sky, in any direction: there only the second one has something
+      return world.mouths!.map((m) => { const all = Array.from({ length: 180 }, (_, i) => Math.max(...[4.9, 5.1, 5.3].map((r) => { const a = (i * Math.PI) / 90, [red, green, blue] = ctx.getImageData(Math.round((left + (m.x + Math.cos(a) * r) * scale) * dense), Math.round((top + (m.y + Math.sin(a) * r) * scale) * dense), 1, 1).data; return 0.3 * red! + 0.59 * green! + 0.11 * blue!; }))); return all.sort((a, b) => a - b)[90]!; });
+    }, design);
+    const look = `${design}: ${JSON.stringify(around)}`;
+    expect(Math.min(around[2]!, around[3]!), look).toBeGreaterThan(Math.max(around[0]!, around[1]!) + 15);
+  }
+});

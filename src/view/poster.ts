@@ -132,7 +132,7 @@ const WAYS: Ways = {
   flat: true,
   /** A whirl in two broken rings that turn against each other */
   mouth(b, m: SeenMouth, time) {
-    const { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size;
+    const { x, y, second } = m, color = second ? b.ink.orange : b.ink.green, way = second ? -1 : 1, r = MOUTH.size;
     b.disc(x, y, r, clear(color, 0.18));
     b.broken(x, y, r - 0.3, 3, 0.72, time * 0.45 * way, color, 0.6);
     b.broken(x, y, r - 1.15, 4, 0.6, -time * 0.6 * way, color, 0.38);

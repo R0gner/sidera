@@ -116,6 +116,7 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 /* In the voyage a mark for each level */
 .row.into .mark { flex: none; margin-left: .35em; }
 .mark { width: .8em; height: .8em; border: 1.5px solid var(--line); border-radius: 50%; }
+.mark.boss { width: 1.2em; height: 1.2em; }
 .mark.done { background: var(--lit); border-color: var(--lit); }
 .mark.at { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 .row .value { flex: 0 0 auto; width: 7.6em; font-weight: 700; text-align: center; }
@@ -186,6 +187,7 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
   .ends .left { gap: calc(var(--u) * .55); }
   .ends.home .row .value { width: 9.2em; }
   .ends .comets { padding-top: 34vh; justify-content: flex-start; gap: calc(var(--u) * .3); }
+  .ends .levels { padding-top: 34vh; justify-content: flex-start; gap: calc(var(--u) * .3); }
   .ends .comets .mate .comet { height: 4.2em; }
   .ends.home .comets h1 { position: static; line-height: 1; font-size: 7vh; }
 }
@@ -254,8 +256,9 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
   .comets, .levels { gap: 2px; padding: 4px; }
   .levels h2 { font-size: 1.3em; }
   .ten { gap: 0; }
-  .world { gap: .4em; }
-  .world .name { width: 5.4em; }
+  .levels { padding: 4px 2px; }
+  .world { gap: .2em; }
+  .world .name { width: 6em; }
   .sheet.done { bottom: 4px; padding: 8px 20px; }
   .left, .right { gap: 1px; }
   .how { gap: 0; line-height: 1.05; }

@@ -136,7 +136,7 @@ export function lighthouse(b: Brush, { x, y, size }: SeenPlanet, time: number, c
 export function stir(b: Brush, { x, y, stirred }: SeenMouth, color: string): void { if (stirred < 1) b.faint(0.7 * (1 - stirred), () => b.ring(x, y, MOUTH.size + 4 * soft(stirred), color, 0.25)); }
 /** One end, as much of it as is there. The second wormhole of a level has one more ring around it, with pearls on it: whoever does not see its colour knows it by that. */
 export function end(b: Brush, m: SeenMouth, paint: () => void): void {
-  const { x, y, second, there = 1 } = m, { ctx } = b, color = m.end ? b.ink.orange : b.ink.green;
+  const { x, y, second, there = 1 } = m, { ctx } = b, color = second ? b.ink.orange : b.ink.green;
   if (there <= 0.01) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(there, there); ctx.translate(-x, -y);
   b.faint(there, () => {

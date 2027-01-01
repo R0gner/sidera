@@ -1,5 +1,6 @@
 /** The rules. No DOM, no clock, no Math.random(): in go the presses, out come the state and what has happened. */
 export { endsAt, laidIn, levelOf, LEVELS, WORLD, type Laid, type Level, type Wall } from './levels.ts';
+export { barsAt, beamsAt, beatAt, handsNow } from './turning.ts';
 export { createVoyage, HUNTER, SNAKE, stepVoyage, wallAt } from './voyage.ts';
 export { MAPS, planOf, type MapPlan, type PlanetPlan } from './maps.ts';
 export { createMatch, checkedStanding, joinMatch, resumeMatch, standingOf, type Standing, leaderOf, leaveMatch, stepMatch, type Seat } from './match.ts';

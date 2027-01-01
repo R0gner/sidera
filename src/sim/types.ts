@@ -39,8 +39,8 @@ export interface Ring { id: number; x: number; y: number; draw: number; stay: nu
 /** Runs outwards, and whatever it reaches belongs to that star. from: only what was theirs, NOBODY: everything, as from a ring. */
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
-/** What has happened in this try of a level. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. far: the last planet of the way that somebody has held on to. */
-export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; far: number }
+/** What has happened in this try of a level. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. hands: how far those of the clock have turned. wound: how far somebody has gone around each of its marks, in turns. far: the last planet of the way that somebody has held on to. */
+export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; hands: readonly number[]; wound: readonly number[]; far: number }
 
 export interface World {
   /** Only in a voyage */

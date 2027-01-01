@@ -79,7 +79,7 @@ const WAYS: Ways = {
   flat: false, halo,
   /** Threads of light that wind into it, in two hoops that turn against each other */
   mouth(b, m: SeenMouth, time) {
-    const { ctx } = b, { x, y, end } = m, color = end ? b.ink.orange : b.ink.green, way = end ? -1 : 1, r = MOUTH.size - 0.2;
+    const { ctx } = b, { x, y, second } = m, color = second ? b.ink.orange : b.ink.green, way = second ? -1 : 1, r = MOUTH.size - 0.2;
     b.ring(x, y, r, shine(b, x, y, r - 2, r + 2, [[0, clear(color, 0)], [0.5, clear(color, 0.4)], [1, clear(color, 0)]]), 4);
     ctx.strokeStyle = color; ctx.lineWidth = 0.22; ctx.beginPath();
     for (let i = 0; i < 7; i++) for (let k = 0; k <= 12; k++) { const t = k / 12, q = 0.9 + (r - 1.7) * t, a = -time * 0.9 * way + (i * TURN) / 7 + way * 2.4 * t; if (k) ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); else ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
