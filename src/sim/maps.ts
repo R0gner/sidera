@@ -93,7 +93,7 @@ export const MAPS: readonly MapPlan[] = [
   // A chain from one side to the other: whoever changes over in time never has to be outside
   {
     id: 'chain',
-    planets: [[21, 60], [51, 32], [80, 57], [109, 32], [139, 60]].map(([x, y]) => ({ x: x!, y: y!, size: 4.5, field: 20 })),
+    planets: [[21, 60], [51, 32], [80, 57], [109, 32], [139, 60]].map(([x, y]) => ({ x: x!, y: y!, size: 4.5, field: 21 })),
     rings: [{ x: 22, y: 14 }, { x: 138, y: 14 }],
   },
   // Four planets go around a ring together
