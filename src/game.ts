@@ -42,7 +42,7 @@ export class Game {
   private readonly screen = new FullScreen(() => this.show());
   private readonly sound: Sound;
   private readonly canvas: HTMLCanvasElement;
-  private holding: { raw: string; source: string; since: number } | null = null;
+  private holding: { raw: string; source: string; since: number; /** In milliseconds of the page */ at: number } | null = null;
   private pending: number[] = [];
   private behind = 0;
   private still = 0;
@@ -200,18 +200,20 @@ export class Game {
     const own = this.seats.of(d.source);
     if (own) this.pressed = this.now;
     if (this.page === 'match') { if (own) this.pending.push(own.place); return; }
-    if (own) { own.label = d.label; if (!(this.lobby && d.back)) this.holding = { raw: d.raw, source: d.source, since: this.now }; return; }
+    if (own) { own.label = d.label; if (!(this.lobby && d.back)) this.holding = { raw: d.raw, source: d.source, since: this.now, at: d.at }; return; }
     if (this.page !== 'home' || this.lobby) return;
     const place = d.source.startsWith('tap:') ? Number(d.source.slice(4)) : undefined;
     if (this.seats.join(d.source, d.label, place)) { this.sound.happened([{ type: 'take', star: this.seats.of(d.source)!.place, sphere: 0, x: 0, y: 0, from: NOBODY }], null); this.show(); }
   }
-  private up(raw: string): void {
+  private up({ raw, at }: { raw: string; at: number }): void {
     const { holding } = this;
     if (!holding || (raw !== holding.raw && raw !== 'all')) return;
     this.holding = null;
-    const own = this.seats.of(holding.source);
+    const own = this.seats.of(holding.source), long = (at - holding.at) / 1000;
+    // A picture can take longer than somebody holds, then pressing and letting go come at once
+    if (raw !== 'all' && long >= HELD) { this.begins(); return; }
     // Tapped again: out again. Held for a while and let go nevertheless: nothing.
-    if (own && raw !== 'all' && !this.lobby && this.page === 'home' && this.now - holding.since < TAPPED) { this.seats.leave(own.place); this.show(); }
+    if (own && raw !== 'all' && !this.lobby && this.page === 'home' && long < TAPPED) { this.seats.leave(own.place); this.show(); }
   }
 
   /** passed: seconds since the last picture. What is held counts all of them, also where pictures are slow. Of the game not everything comes at once. */
@@ -231,7 +233,7 @@ export class Game {
       if (!only && !(page === 'match' && !above && what !== 'menu')) this.does(what);
     }
     if (this.page === page && this.above === above && !above) for (const d of downs) this.down(d);
-    for (const raw of ups) this.up(raw);
+    for (const up of ups) this.up(up);
     this.hold();
     if (this.input.device !== before) this.show();
     this.paint(seconds, this.page === 'match' && !this.above ? seconds : 0);
@@ -240,7 +242,9 @@ export class Game {
     const { holding } = this, held = holding ? Math.min(1, (this.now - holding.since - 0.1) / (HELD - 0.1)) : 0;
     this.held = Math.max(0, held);
     this.holder = holding ? this.seats.of(holding.source)?.place ?? null : null;
-    if (held < 1) return;
+    if (held === 1) this.begins();
+  }
+  private begins(): void {
     this.holding = null;
     if (this.page === 'home') { this.start(); return; }
     this.sound.menu(true);

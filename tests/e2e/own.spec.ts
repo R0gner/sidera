@@ -48,6 +48,16 @@ test('held counts in seconds, however slow the pictures are', async ({ page }) =
   await expect(page.getByText(/^Round 1/)).toBeVisible();
 });
 
+test('held counts also if a picture takes longer than that', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('a');
+  await expect(people(page)).toHaveCount(1);
+  // Nothing moves for a second, and both have come when it goes on
+  await page.evaluate(() => { const next = window.requestAnimationFrame.bind(window), until = performance.now() + 1500; window.requestAnimationFrame = (f) => { const wait = (): number => next((now) => (performance.now() < until ? wait() : f(now))); return wait(); }; });
+  await hold(page, 'a');
+  await expect(page.getByText(/^Round 1/)).toBeVisible();
+});
+
 test('eight at one keyboard, by keys alone from the first page to another match', async ({ page }) => {
   await page.goto('/');
   for (const key of LETTERS) await page.keyboard.press(key);
