@@ -58,7 +58,10 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       angle += (spin * STAR.speed * STRIDE) / RATE / radius;
       x = at.x + cos(angle) * radius;
       y = at.y + sin(angle) * radius;
-    } else {
+      // In billiards whoever bounces off something loses hold of it
+      if (balls && (Math.min(x, y, world.sky.width - x, world.sky.height - y) < STAR.size || planets.some((q, i) => i !== hold && hypot(x - then[i]!.x, y - then[i]!.y) < q.size + STAR.size))) { ({ dx, dy } = wayOut({ angle, spin }, p)); hold = NOBODY; }
+    }
+    if (hold === NOBODY) {
       const way = (STAR.speed * (dash > 0 ? DASH.speed : 1) * STRIDE) / RATE;
       x += dx * way;
       y += dy * way;
@@ -91,9 +94,9 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       const bounces = balls && turns < 2 && far < BOTH * BOTH && !taken.has(i) && !isDeadly({ owner: s.owner, young: Math.max(0, s.young - t) }, { id: star.id, dash: Math.max(0, dash + STRIDE) }, isIn);
       if (bounces) {
         turns++;
+        if (hold !== NOBODY) { ({ dx, dy } = wayOut({ angle, spin }, planets[hold]!)); hold = NOBODY; }
         const length = Math.sqrt(far) || 1, nx = ex / length, ny = ey / length, into = dx * nx + dy * ny;
-        if (hold !== NOBODY) spin = spin === 1 ? -1 : 1;
-        if (hold === NOBODY && into > 0) { dx -= 2 * into * nx; dy -= 2 * into * ny; }
+        if (into > 0) { dx -= 2 * into * nx; dy -= 2 * into * ny; }
         if (s.owner !== NOBODY) { taken.add(i); continue; }
       }
       if (s.owner === star.id || left.has(s.owner)) continue;

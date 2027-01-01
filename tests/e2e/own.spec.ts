@@ -206,9 +206,10 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
   await page.keyboard.press('a');
   await hold(page, 'a');
   await until(page, 'fly');
-  const look = () => page.evaluate(() => { const g = (window as unknown as Inside).sidera, { sky } = g.layout; return { left: sky.left, top: sky.top, right: innerWidth - sky.left - sky.width * sky.scale, bottom: innerHeight - sky.top - sky.height * sky.scale, sky: { ...g.match!.world.sky } }; });
+  const look = () => page.evaluate(() => { const g = (window as unknown as Inside).sidera, { sky } = g.layout; return { left: sky.left, top: sky.top, right: innerWidth - sky.left - sky.width * sky.scale, bottom: innerHeight - sky.top - sky.height * sky.scale, room: 1.6 * sky.scale, sky: { ...g.match!.world.sky } }; });
+  // Around it is only the room for its line, WALL.room in src/view/look.ts
   const first = await look();
-  for (const gap of [first.left, first.top, first.right, first.bottom]) expect(Math.abs(gap)).toBeLessThan(1);
+  for (const gap of [first.left, first.top, first.right, first.bottom]) expect(Math.abs(gap - first.room)).toBeLessThan(1);
   // In the middle of a round all of the sky is still there, with a margin
   await page.setViewportSize({ width: 1000, height: 700 });
   await expect.poll(async () => (await look()).top).toBeGreaterThan(10);
@@ -219,7 +220,7 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
   await until(page, 'over');
   await until(page, 'ready');
   const next = await look();
-  for (const gap of [next.left, next.top, next.right, next.bottom]) expect(Math.abs(gap)).toBeLessThan(1);
+  for (const gap of [next.left, next.top, next.right, next.bottom]) expect(Math.abs(gap - next.room)).toBeLessThan(1);
 });
 
 /** Every page at its fullest, in both languages */

@@ -7,6 +7,7 @@ import { figure, wake } from './figure.ts';
 import { INK } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
 import { SPHERES, type SphereLook } from './spheres.ts';
+import type { Wall } from './wall.ts';
 
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
 
@@ -129,14 +130,18 @@ function compass(b: Brush, { x, y, drawn, used, opacity }: SeenRing, time: numbe
     b.ticks(x, y, 5, 8, (i) => (((i + 2) % 8) / 8 < drawn ? 0.9 : 0), color, 0.25);
   });
 }
-/** The frame of the sheet with its degrees, exactly where one bounces off */
-function sheet(b: Brush, width: number, height: number): void {
-  const { ctx } = b, wide = Math.round(width / 10) * 2, high = Math.round(height / 10) * 2, across = width / wide, down = height / high;
+/** The frame of the sheet: the line that one bounces off, its degrees around it, and a second line */
+export function wall(b: Brush, edge: Wall): void {
+  const { ctx } = b;
   b.faint(0.75, () => {
-    ctx.strokeStyle = PRINT; ctx.fillStyle = PRINT; ctx.lineWidth = 0.2;
-    ctx.strokeRect(0.1, 0.1, width - 0.2, height - 0.2); ctx.strokeRect(1, 1, width - 2, height - 2);
-    for (let i = 0; i < wide; i += 2) { ctx.fillRect(i * across, 0.1, across, 0.45); ctx.fillRect((i + 1) * across, height - 0.55, across, 0.45); }
-    for (let i = 0; i < high; i += 2) { ctx.fillRect(0.1, i * down, 0.45, down); ctx.fillRect(width - 0.55, (i + 1) * down, 0.45, down); }
+    edge.stroke(ctx, PRINT, 0.2);
+    edge.stroke(ctx, PRINT, 0.1, 0.7);
+    ctx.lineWidth = 0.3; ctx.beginPath();
+    for (let side = 0; side < 4; side++) {
+      const length = edge.lengthOf(side), count = Math.round(length / 10) * 2, one = length / count;
+      for (let i = side === 0 || side === 3 ? 0 : 1; i < count; i += 2) edge.along(side, i * one, (i + 1) * one, 0.4).forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    }
+    ctx.stroke();
   });
 }
 
@@ -151,7 +156,7 @@ export function margin(b: Brush, { menu, taps, size }: Margin): void {
 }
 
 /** Everything in the sky. spheres: how they look. */
-export function sky(b: Brush, picture: Picture, { width, height }: Frame, spheres: SphereLook): void {
+export function sky(b: Brush, picture: Picture, { width }: Frame, spheres: SphereLook): void {
   for (const p of picture.planets) {
     b.faint(0.6, () => {
       b.ring(p.x, p.y, p.field, PRINT, 0.2);
@@ -161,7 +166,6 @@ export function sky(b: Brush, picture: Picture, { width, height }: Frame, sphere
     if (p.near.length) p.near.forEach((place, i) => b.ring(p.x, p.y, p.field + 0.35 - i * 0.75, b.color(place), 0.6));
     if (p.hole) pressed(b, p, () => hole(b, p, picture.time));
   }
-  sheet(b, width, height);
   picture.planets.forEach((p, i) => { if (!p.hole) pressed(b, p, () => engraved(b, p, i)); });
   for (const r of picture.rings) compass(b, r, picture.time);
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });

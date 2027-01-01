@@ -3,7 +3,7 @@
  * tests/unit/steady.test.ts can look at the same things without a browser.
  */
 import { DASH, fieldAt, HEIR, hypot, NOBODY, planOf, RATE, RING, SPHERE, STAR, type Happening, type Match, type PlanetPlan, type World } from '../sim/index.ts';
-import { DENT, SIZES, TIMES } from './look.ts';
+import { DENT, SIZES, TIMES, WALL } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
 /** fill: 1 is dangerous for everybody but its owner, anything less does nothing yet */
@@ -37,12 +37,16 @@ export interface SeenRing {
   used: number;
 }
 export interface SeenWave { id: number; x: number; y: number; radius: number; owner: number; opacity: number }
-export interface Picture { planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
+/** Where the edge of the sky gives way, because somebody has bounced off it. side: 0 above, 1 right, 2 below, 3 left. at: how far along it, from the left or from above. deep: outwards, less than 0: it swings back. */
+export interface SeenWall { side: number; at: number; deep: number }
+export interface Picture { walls: SeenWall[]; planets: SeenPlanet[]; spheres: SeenSphere[]; stars: SeenStar[]; rings: SeenRing[]; waves: SeenWave[]; ready: boolean; /** Seconds since the picture began, for what always moves */ time: number }
 
 interface Spot { x: number; y: number }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Begins quickly and arrives slowly */
 export const soft = (t: number): number => 1 - (1 - t) ** 3;
+/** Pressed in, out, and at rest again. age: in seconds. */
+const swing = (age: number): number => Math.sin(age * DENT.swings * 2 * Math.PI) * (1 - Math.min(1, age / TIMES.wobbles)) ** 2;
 
 export class Scene {
   private world: World | null = null;
@@ -58,6 +62,8 @@ export class Scene {
   private used: { id: number; x: number; y: number; at: number }[] = [];
   /** Planets that somebody has bounced off, and in which step */
   private dents: { planet: number; angle: number; at: number }[] = [];
+  /** The same for the edge of the sky. deep: as a length. */
+  private walls: { side: number; along: number; deep: number; at: number }[] = [];
   private running = new Map<number, SeenWave>();
   private ebbing: (SeenWave & { at: number })[] = [];
   private heard = new Map<number, number>();
@@ -67,7 +73,7 @@ export class Scene {
   before({ world }: Match): void {
     if (this.world !== world) {
       this.world = world;
-      this.trails.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = [];
+      this.trails.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = [];
     }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
@@ -88,7 +94,7 @@ export class Scene {
     for (const e of events) {
       switch (e.type) {
         case 'ring': this.used.push({ id: e.ring, x: e.x, y: e.y, at: world.tick }); break;
-        case 'bounce': if (e.planet !== NOBODY) this.dent(world, e.planet, e); break;
+        case 'bounce': if (e.planet !== NOBODY) this.dent(world, e.planet, e); else this.bulge(world, e.star, e); break;
         case 'refused': this.heard.set(e.star, this.time); break;
         case 'take': this.taken.set(e.sphere, world.tick); this.young.set(e.sphere, world.spheres.find((s) => s.id === e.sphere)?.young || SPHERE.young); break;
         default:
@@ -101,10 +107,19 @@ export class Scene {
     this.dents = this.dents.filter((d) => world.tick - d.at < TIMES.wobbles * RATE);
     this.dents.push({ planet, angle: Math.atan2(y - p.y, x - p.x), at: world.tick });
   }
+  /** In a corner both sides give way */
+  private bulge({ tick, sky, stars }: World, place: number, { x, y }: Spot): void {
+    const star = stars.find((s) => s.id === place)!, near = STAR.size + 0.01;
+    this.walls = this.walls.filter((w) => tick - w.at < TIMES.wobbles * RATE);
+    for (const [side, far, along, into] of [[0, y, x, star.dy], [1, sky.width - x, y, star.dx], [2, sky.height - y, x, star.dy], [3, x, y, star.dx]] as const) {
+      // Whoever turns round on a circle does not fly anywhere
+      if (far <= near) this.walls.push({ side, along, at: tick, deep: (WALL.light + WALL.hard * (star.hold === NOBODY ? Math.abs(into) : 0.5)) * (star.dash ? WALL.dash : 1) });
+    }
+  }
   private dentsOf(planet: number, tick: number): SeenPlanet['dents'] {
     let left: number = DENT.most;
     return this.dents.filter((d) => d.planet === planet).map(({ angle, at }) => {
-      const age = Math.max(0, tick - at) / RATE, part = Math.min(1, age / TIMES.wobbles), deep = DENT.deep * Math.sin(age * DENT.swings * 2 * Math.PI) * (1 - part) ** 2, now = Math.sign(deep) * Math.min(left, Math.abs(deep));
+      const age = Math.max(0, tick - at) / RATE, deep = DENT.deep * swing(age), now = Math.sign(deep) * Math.min(left, Math.abs(deep));
       left -= Math.abs(now);
       return { angle, deep: now };
     }).filter((d) => d.deep);
@@ -140,6 +155,7 @@ export class Scene {
     const left = new Map(world.stars.filter((s) => s.out !== NOBODY).map((s) => [s.id, Math.min(0.5, Math.max(0, tick - s.out) / RATE)]));
     const waves = world.waves.map((w): SeenWave => { const radius = fresh ? mix(this.old.waves.get(w.id) ?? w.radius, w.radius, part) : w.radius; return { id: w.id, x: w.x, y: w.y, radius, owner: w.owner, opacity: w.from === NOBODY ? Math.min(1, (radius - RING.size) / 4, (RING.reach - radius) / 8) : Math.min(radius / 5, Math.max(0.25, 0.9 - radius / 120)) }; });
     return {
+      walls: fresh ? this.walls.map((w) => ({ side: w.side, at: w.along, deep: w.deep * swing(Math.max(0, tick - w.at) / RATE) })).filter((w) => w.deep) : [],
       planets, stars, ready: phase === 'ready', time: this.time,
       spheres: world.spheres.map((s): SeenSphere => ({
         id: s.id, owner: s.owner, ...at(this.old.spheres.get(s.id), s),

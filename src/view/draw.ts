@@ -8,6 +8,7 @@ import { inkOf, lookOf } from './looks.ts';
 import { soft, type Picture, type SeenSphere } from './scene.ts';
 import { SPHERES, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
+import { Wall } from './wall.ts';
 
 /** Where the sky is in the window, in pixels of the page */
 export interface Frame { left: number; top: number; scale: number; /** Of the sky, in its own lengths */ width: number; height: number }
@@ -92,17 +93,19 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   }
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
-  const brush = new Brush(ctx, looks, ink);
+  // What is in the sky ends at its line, also where that gives way. Swinging back it covers nothing.
+  const inside = new Wall(frame, picture.walls.filter((w) => w.deep > 0)), brush = new Brush(ctx, looks, ink);
+  inside.trace(ctx, 0); ctx.clip();
   look.fields(brush, picture);
   ctx.restore();
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
   if (edge) look.margin(brush, edge);
   ctx.setTransform(frame.scale * dense, 0, 0, frame.scale * dense, frame.left * dense, frame.top * dense);
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, frame.width, frame.height); ctx.clip();
+  inside.trace(ctx, 0); ctx.clip();
   look.sky(brush, picture, frame, spheres);
   ctx.restore();
+  look.wall(brush, new Wall(frame, picture.walls));
   if (!glory) return;
   ctx.setTransform(dense, 0, 0, dense, 0, 0);
   triumph(brush, glory, look);

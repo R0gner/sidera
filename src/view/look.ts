@@ -55,6 +55,12 @@ export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, fades: 2, ebbs: 0.4, wo
 /** How a planet answers when a player hits it: how deep it is pressed in, as a length, so that the giants hardly move. At most by all of them, and how often it swings in a second. */
 export const DENT = { deep: 0.5, most: 0.4, swings: 3.4 } as const;
 
+/**
+ * The line around the sky: its inner side is exactly where one bounces off, and it gives way there. room: outside of the sky, for the line and how far it
+ * gives way. light, hard: how deep by only touching it, and by flying straight into it on top. A dash goes deeper, so many times. most: in all. wide: to each side of the place.
+ */
+export const WALL = { room: 1.6, light: 0.2, hard: 0.4, dash: 1.9, most: 0.75, wide: 7 } as const;
+
 const made = new Map<string, string>();
 /** A colour with so much of the light ink of the chart in it */
 export function lighter(color: string, part: number): string {
