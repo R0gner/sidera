@@ -20,7 +20,7 @@ function marks(look: SphereLook, owner: number, fill: number, time: number): Mar
     fill: () => { list.push(...arcs.map((a) => ({ ...a, opacity: ctx.globalAlpha, color: ctx.fillStyle }))); },
     stroke: () => { list.push(...arcs.map((a) => ({ far: a.far + ctx.lineWidth / 2, disc: false, opacity: ctx.globalAlpha, color: ctx.strokeStyle }))); },
   };
-  SPHERES[look](new Brush(ctx as unknown as CanvasRenderingContext2D, (i) => ({ color: COLORS[i]!, name: '', tail: 'light' })), { id: 3, owner, x: 0, y: 0, fill, taken: 1 }, time);
+  SPHERES[look](new Brush(ctx as unknown as CanvasRenderingContext2D, (i) => ({ color: COLORS[i]!, name: '', tail: 'light', sign: 'none' })), { id: 3, owner, x: 0, y: 0, fill, taken: 1 }, time);
   return list;
 }
 

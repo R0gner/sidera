@@ -8,6 +8,7 @@ import type { Sitting } from './seats.ts';
 import { COLORS } from './view/look.ts';
 import { checkedStanding, MOST_PLAYERS, type Standing } from './sim/index.ts';
 import { TAIL_NAMES, type Tail } from './view/figure.ts';
+import { SIGN_NAMES, type Sign } from './view/signs.ts';
 import { checkedSaid, type Said } from './said.ts';
 
 const KEY = 'sidera kept', MINUTE = 60_000;
@@ -40,11 +41,11 @@ function fits(source: string, label: Label): boolean {
 function checkedSeats(from: unknown): Sitting[] {
   const seats: Sitting[] = [];
   for (const one of Array.isArray(from) ? from.slice(0, MOST_PLAYERS) : []) {
-    const s = loose(one), label = checkedLabel(s['label']), { place, source, person, tail, since } = s;
+    const s = loose(one), label = checkedLabel(s['label']), { place, source, person, tail, sign, since } = s;
     if (!isCount(place, MOST_PLAYERS - 1) || !isText(source, 300) || !label || seats.some((o) => o.place === place || o.source === source)) continue;
     const inLobby = isText(person, 200);
     if (inLobby ? source !== `person:${person}` : !fits(source, label)) continue;
-    seats.push({ place, source, label, person: inLobby ? person : null, tail: TAIL_NAMES.includes(tail as Tail) ? (tail as Tail) : TAIL_NAMES[0]!, since: isCount(since, 1e9) ? since : 0 });
+    seats.push({ place, source, label, person: inLobby ? person : null, tail: TAIL_NAMES.includes(tail as Tail) ? (tail as Tail) : TAIL_NAMES[0]!, sign: SIGN_NAMES.includes(sign as Sign) ? (sign as Sign) : SIGN_NAMES[0]!, since: isCount(since, 1e9) ? since : 0 });
   }
   return seats;
 }

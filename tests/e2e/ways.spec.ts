@@ -18,7 +18,8 @@ async function compare(page: Page, what: string): Promise<string[]> {
     const there = list.flatMap((b, i) => { const far = dx ? dx * (b.x - a.x) : dy * (b.y - a.y), level = dx ? b.y < a.y + a.h - 1 && a.y < b.y + b.h - 1 : b.x < a.x + a.w - 1 && a.x < b.x + b.w - 1; return i !== from && level && far > 1 ? [{ i, far }] : []; }).sort((p, q) => p.far - q.far);
     await page.evaluate((i) => { const g = (window as unknown as Inside).sidera; g.chosen = i; g.resized(); }, from);
     await page.keyboard.press(key);
-    const want = there[0]?.i;
+    // Of two things on one level, with one above or below that is as wide as both, up and down go to the other one first
+    const other = list[from + dy], beside = dy && other && Math.abs(other.y + other.h / 2 - a.y - a.h / 2) <= 1 && there[0] && list[there[0].i]!.x < other.x + other.w - 1 && list[there[0].i]!.x + list[there[0].i]!.w > other.x + 1, want = beside ? from + dy : there[0]?.i;
     // A key is read with the next picture, the next comparison must not get this one
     if (want === undefined) { await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); })); if (dx) expect(await chosen(page), `${what}: ${key} from ${from}`).toBe(from); continue; }
     try { await expect.poll(() => chosen(page), { timeout: 1500 }).toBe(want); } catch { wrong.push(`${what}: ${key} from ${from} leads to ${await chosen(page)}, there lies ${want}`); }

@@ -1,6 +1,7 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
 import { createMatch, createVoyage, DASH, FOE, HUNTER, hypot, laidIn, LEVELS, NOBODY, RATE, skyOf, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
 
@@ -148,4 +149,20 @@ test('the way is known from planet to planet, for the music', () => {
   world.stars[1]!.out = 1;
   stepped(world);
   expect(world.trip!.far).toBe(2);
+});
+test('whoever the beacon brings back grows there, and is not drawn across the sky', () => {
+  const match = begin(2, 'beacon'), scene = new Scene(), { beacon } = laidIn('beacon', match.world.sky).level;
+  until(match, 'fly');
+  const { world } = match, planet = world.planets[beacon!]!, step = (): void => { scene.before(match); scene.happened(stepMatch(match, []), match); };
+  for (let i = 0; i < 30; i++) step();
+  world.stars[1]!.out = world.tick;
+  for (let i = 0; i < 5; i++) step();
+  sent(world, 0, { hold: beacon!, radius: 9, angle: 0, x: planet.x + 9, y: planet.y });
+  const grown: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    step();
+    for (const part of [0, 0.5]) { const s = scene.picture(match, part, 0).stars[1]!; grown.push(s.grown); for (const at of [s, ...s.trail]) expect(hypot(at.x - planet.x, at.y - planet.y)).toBeLessThan(11); }
+  }
+  expect(grown[0]).toBeLessThan(0.2); expect(grown.at(-1)).toBe(1);
+  expect(grown).toEqual([...grown].sort((a, b) => a - b));
 });

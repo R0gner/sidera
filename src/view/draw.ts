@@ -6,6 +6,7 @@ import { begin, isThere, prepare } from './globe.ts';
 import { COMET, SIZES, TIMES, type Design } from './look.ts';
 import { inkOf, lookOf } from './looks.ts';
 import { soft, type Picture, type SeenSphere } from './scene.ts';
+import type { Sign } from './signs.ts';
 import { sphere, type SphereLook } from './spheres.ts';
 import { triumph, type Triumph } from './triumph.ts';
 import { arrival, barrier, beacon, fragments, goal, walls } from './voyage.ts';
@@ -13,18 +14,18 @@ import { Wall } from './wall.ts';
 
 /** Where the sky is in the window, in pixels of the page */
 export interface Frame { left: number; top: number; scale: number; /** Of the sky, in its own lengths */ width: number; height: number }
-/** How somebody looks: their colour, their tail, what stands at their star before a round */
-export interface Looks { color: string; name: string; tail: Tail }
-/** A comet of the pages, in pixels of the page. wide: of the head and its tail together. */
-export interface Shown { place: number; x: number; y: number; wide: number }
+/** How somebody looks: their colour, their tail, the sign in the head, what stands at their star before a round */
+export interface Looks { color: string; name: string; tail: Tail; sign: Sign }
+/** A comet of the pages, in pixels of the page. wide: of the head and its tail together. sways: it flies up and down a little, so that one sees which signs turn with it. */
+export interface Shown { place: number; x: number; y: number; wide: number; sways?: boolean }
 
 /** What stands at the edge of the window, in pixels of the page. Names and points do not: they are seen after every round. size: of the sign of the menu. */
 export interface Margin { size: number; menu: { x: number; y: number } | null; /** Whoever shares a touch screen with others, where they tap */ taps: { x: number; y: number; place: number }[] }
 
 /** Somebody's comet beside their name */
-function comet(b: Brush, { place, x, y, wide }: Shown, dense: number, seconds: number): void {
-  const scale = (wide / (COMET.long.full + 2 * (COMET.head + COMET.edge))) * dense, star = onTheSpot(place, 0, 0, 0, seconds);
-  b.ctx.setTransform(scale, 0, 0, scale, (x + wide / 2) * dense - scale * (COMET.head + COMET.edge), y * dense);
+function comet(b: Brush, { place, x, y, wide, sways }: Shown, dense: number, seconds: number): void {
+  const turn = sways ? 0.25 * Math.sin(seconds * 0.9 + place * 1.3) : 0, half = COMET.long.full / 2, scale = (wide / (COMET.long.full + 2 * (COMET.head + COMET.edge))) * dense, star = onTheSpot(place, Math.cos(turn) * half, Math.sin(turn) * half, turn, seconds);
+  b.ctx.setTransform(scale, 0, 0, scale, x * dense, y * dense);
   wake(b, star); figure(b, star);
 }
 /** The same on a small sheet of its own, for a list. It holds still there. */

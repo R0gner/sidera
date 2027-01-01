@@ -6,6 +6,7 @@ import { DASH, RATE } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import { COMET, FIRE, lighter } from './look.ts';
 import type { SeenStar } from './scene.ts';
+import { sign } from './signs.ts';
 
 /** Seconds until a dash has become bright and dark again */
 const BRIGHT = 0.08, FADES = 0.3;
@@ -199,6 +200,7 @@ export function figure(b: Brush, star: SeenStar): void {
     b.disc(x, y, (head + edge) * size, b.ink.dark);
     b.disc(x, y, head * size, lighter(color, Math.round(light * 10) * 0.042));
     b.ring(x, y, head * size - wide / 2, lighter(color, 0.8), wide);
+    sign(b, b.sign(star.place), x, y, head * size, star.turn);
   });
   // The next dash is ready: a circle goes out from it, as from a drop
   if (star.in && told < 1) b.faint(0.8 * (1 - told), () => b.ring(x, y, 1.7 + 2.2 * ease(told), color, 0.25));
@@ -207,5 +209,5 @@ export function figure(b: Brush, star: SeenStar): void {
 export function onTheSpot(place: number, x: number, y: number, turn: number, time: number): SeenStar {
   const step = COMET.long.full / 15, part = time * RATE - Math.floor(time * RATE + 1e-6);
   const back = (s: number): { x: number; y: number } => ({ x: x - Math.cos(turn) * s * step, y: y - Math.sin(turn) * s * step });
-  return { place, x, y, time, grown: 1, dash: false, in: true, ready: 1, won: 0, sunk: false, heard: 0, dashed: 0, told: 1, trail: [...Array.from({ length: 19 }, (_, i) => back(18 - i + part)), back(0)] };
+  return { place, x, y, turn, time, grown: 1, dash: false, in: true, ready: 1, won: 0, sunk: false, heard: 0, dashed: 0, told: 1, trail: [...Array.from({ length: 19 }, (_, i) => back(18 - i + part)), back(0)] };
 }
