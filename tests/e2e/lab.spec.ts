@@ -85,7 +85,10 @@ test('another design changes everything at once, in the middle of a round, and t
   await page.keyboard.press('a');
   await hold(page, 'a');
   await until(page, 'fly');
-  await page.keyboard.press('Escape'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  // Keys pressed in the same picture as Escape would come before the menu is there
+  await expect(page.getByText('Pause')).toBeVisible();
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   const world = (): Promise<string> => page.evaluate(() => JSON.stringify((window as unknown as Inside).sidera.match!.world)), before = await world();
   // What lies beside the sheet, and the colours of the pages
   const seen = (): Promise<string> => page.evaluate(() => { const c = document.querySelector('canvas')!, [r, g, b] = c.getContext('2d')!.getImageData(Math.round(c.width * 0.02), Math.round(c.height * 0.5), 1, 1).data; return `${r} ${g} ${b}`; }), night = (): Promise<string> => page.evaluate(() => `${getComputedStyle(document.body).backgroundColor} ${document.querySelector('meta[name="theme-color"]')!.getAttribute('content')}`);
