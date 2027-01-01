@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openLobby } from 'couchgames-sdk/playwright';
 import type { Inside } from './helpers.ts';
-import { hold, until } from './helpers.ts';
+import { hold, opened, until } from './helpers.ts';
 
 /** What the server hands out: the page says which version it is, as deploy/release.mjs writes it */
 async function serve(page: Page): Promise<{ online: string; answer: string | null; loads: number }> {
@@ -106,8 +106,7 @@ test('the whole screen comes back with the next key', async ({ page }) => {
   await page.goto('/');
   await page.locator('h1').waitFor();
   await page.keyboard.press('Escape');
-  // What has only just appeared is not clicked by accident
-  await page.waitForTimeout(600);
+  await opened(page.getByText('Full screen'));
   await page.getByText('Full screen').click();
   await expect.poll(full).toBe(true);
   await page.evaluate(() => (window as unknown as Inside).sidera.goOn());
