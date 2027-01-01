@@ -1,0 +1,24 @@
+/** What was chosen last, on this device */
+import { GRADES, LENGTHS, MAPS, MOST_PLAYERS, type Grade, type Length } from './sim/index.ts';
+
+export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; map: string | null; /** 0 to 5 */ volume: number }
+export const FILLS: readonly number[] = [0, 2, 3, 4, 5, 6, 7, 8];
+const KEY = 'sidera', DEFAULT: Options = { fill: 4, grade: 'medium', length: 'normal', map: null, volume: 3 };
+
+/** From the store anything may come */
+export function checked(from: unknown): Options {
+  const o = (typeof from === 'object' && from ? from : {}) as Partial<Record<keyof Options, unknown>>;
+  return {
+    fill: FILLS.includes(o.fill as number) && (o.fill as number) <= MOST_PLAYERS ? (o.fill as number) : DEFAULT.fill,
+    grade: Object.keys(GRADES).includes(o.grade as string) ? (o.grade as Grade) : DEFAULT.grade,
+    length: Object.keys(LENGTHS).includes(o.length as string) ? (o.length as Length) : DEFAULT.length,
+    map: MAPS.some((m) => m.id === o.map) ? (o.map as string) : null,
+    volume: [0, 1, 2, 3, 4, 5].includes(o.volume as number) ? (o.volume as number) : DEFAULT.volume,
+  };
+}
+export function load(): Options {
+  try { return checked(JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { return { ...DEFAULT }; }
+}
+export function save(options: Options): void {
+  try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { /* private window: only for this time */ }
+}

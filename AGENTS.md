@@ -1,0 +1,26 @@
+# Sidera: rules for agents
+
+What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly flat, very simple to look at, calm. The tension comes from the sky filling up, never from effects: nothing shakes, flashes or explodes.
+
+## The repository
+- Everything on GitHub is in English, whatever language people write to their agents in: code, comments, docs, commit messages, issues, pull requests.
+- Changes come as pull requests from a short branch. Look that the tests are green before a merge, `main` has to work at all times.
+- No personal details, no addresses of machines at home, no secrets. No requests to other servers, no tracking. Whatever is not ours is named with its licence.
+- What every game for the lobby keeps to: https://github.com/R0gner/couchgames/blob/main/docs/game-standard.md, its buttons: https://github.com/R0gner/couchgames/blob/main/docs/controls.md
+
+## Code
+- `src/sim/` are the rules: no DOM, no clock, no `Math.random()`, no packages. In go the places of those who have pressed, out come the state and events. Sine, arc tangent and lengths come from `src/sim/math.ts`, browsers differ in the last digit of their own. From outside it is imported through `src/sim/index.ts`, only tests look further in.
+- The state is plain data. Whoever draws, sounds or shows pages only reads it, and reacts to events instead of comparing states.
+- Numbers of the rules only in `src/sim/numbers.ts`, maps only in `src/sim/maps.ts`, colours and sizes of the picture only in `src/view/look.ts` (the pages get them as variables).
+- Visible text only in `src/i18n/`, English and German from the start. As short as possible.
+- `src/view/scene.ts` says what is to be seen, blended between two steps, `src/view/draw.ts` only paints it. Whatever moves belongs into the first, then `tests/unit/steady.test.ts` can look at it.
+- A sphere that is drawn full is dangerous, anything less does nothing. Whatever changes that changes both the rule and the picture.
+- No emojis and no symbol characters, icons as SVG in `src/ui/icons.ts`. No `else if`: tables, `switch` or early returns.
+- On the first page and after a match a press belongs to whoever plays: it joins, and held it begins. So only arrows, stick, mouse, finger and Escape or Start choose something there. In the menu the usual buttons count.
+- Everything works with one controller alone, with keys alone and with fingers alone, and a hint is only there while its button works.
+
+## Trying and testing
+- `npm run dev`: http://localhost:5207. `npm run lobby`: the same in a test lobby, http://localhost:5208. Stop what you have started.
+- **Before every commit:** `npm run check`, types and unit tests.
+- `npm run test:browser`, one file with `npm run test:browser -- lobby`. It takes its own port and two workers, and the processor draws: no real graphics chip in tests. `window.sidera` is the game there, `sidera.skip(steps)` goes on without waiting.
+- `npm run balance`: computer players play hundreds of matches in under a minute, tables for 2, 4 and 8. `--maps` for each map, `--grade`, `--players`, `--matches`. Look at it before and after a change of a number, a map or the computer players: most rounds 15 to 60 seconds, hardly anybody out in the first five, no start that wins more often.

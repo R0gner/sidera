@@ -1,0 +1,120 @@
+/**
+ * Computer players. They see what everybody sees, look ahead along the two ways there are, pressing now or not, and take the better one.
+ * What makes them weaker: they think less often, their finger is slower, they look less far, and they are wrong about places.
+ */
+import { atan2, cos, hypot, sin } from './math.ts';
+import { DASH, GRADES, RATE, RING, SKY, SPHERE, STAR, type Grade, type Skill } from './numbers.ts';
+import { createRng, random, type Rng } from './rng.ts';
+import { NOBODY, type Mind, type Star, type World } from './types.ts';
+import { fieldAt, spinOf, wayOut } from './world.ts';
+
+export const newMind = (place: number, seed: number): Mind => ({ place, rng: createRng(seed), press: NOBODY, calm: 0 });
+
+/** Looks at every fourth step of what is to come */
+const STRIDE = 4, BOTH = STAR.size + SPHERE.size;
+
+/** What one way is worth: much less than 0 if it ends badly, more for everything one gets on it */
+function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rng, bored: number): number {
+  let { x, y, dx, dy, hold, radius, angle, spin, dash } = star, ring = false, value = 0;
+  const { planets, spheres } = world, left = new Set(world.stars.filter((s) => s.out !== NOBODY).map((s) => s.id));
+  const field = presses && hold === NOBODY ? fieldAt(planets, x, y) : NOBODY;
+  switch (true) {
+    case !presses: break;
+    case hold !== NOBODY:
+      ({ dx, dy } = wayOut(star, planets[hold]!));
+      hold = NOBODY;
+      value += bored;
+      break;
+    case field !== NOBODY: {
+      const p = planets[field]!;
+      spin = spinOf(star, p);
+      radius = hypot(x - p.x, y - p.y);
+      angle = atan2(y - p.y, x - p.x);
+      hold = field;
+      dash = 0;
+      value += bored;
+      break;
+    }
+    default:
+      dash = DASH.steps;
+      // It is kept for when it is needed
+      value -= 0.9;
+  }
+  // Where it believes the spheres to be, the same for the whole way
+  const off = spheres.map(() => (random(rng) < skill.blind ? NaN : (random(rng) - 0.5) * 2 * skill.wrong)), taken = new Set<number>();
+  for (let t = STRIDE; t <= skill.ahead; t += STRIDE) {
+    const time = t / RATE, weight = 1 - (0.6 * t) / skill.ahead;
+    if (hold !== NOBODY) {
+      const p = planets[hold]!;
+      radius -= (p.pull * STRIDE) / RATE;
+      if (p.pull && radius < p.size + STAR.size + 2) return value - 9 * weight;
+      angle += (spin * STAR.speed * STRIDE) / RATE / radius;
+      x = p.x + p.vx * time + cos(angle) * radius;
+      y = p.y + p.vy * time + sin(angle) * radius;
+    } else {
+      const way = (STAR.speed * (dash > 0 ? DASH.speed : 1) * STRIDE) / RATE;
+      x += dx * way;
+      y += dy * way;
+      if (x < STAR.size || x > SKY.width - STAR.size) { dx = -dx; x += 2 * dx * way; }
+      if (y < STAR.size || y > SKY.height - STAR.size) { dy = -dy; y += 2 * dy * way; }
+      for (const p of planets) {
+        const px = x - p.x - p.vx * time, py = y - p.y - p.vy * time, far = hypot(px, py);
+        if (far >= p.size + STAR.size) continue;
+        if (p.pull) return value - 9 * weight;
+        const into = (dx * px + dy * py) / far;
+        if (into < 0) { dx -= (2 * into * px) / far; dy -= (2 * into * py) / far; }
+      }
+    }
+    const safe = dash > 0;
+    dash -= STRIDE;
+    for (let i = 0; i < spheres.length; i++) {
+      const s = spheres[i]!, wrong = off[i]!;
+      if (s.owner === star.id || s.coming || left.has(s.owner) || wrong !== wrong) continue;
+      let sx: number, sy: number;
+      if (s.around !== NOBODY) {
+        const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
+        sx = p.x + p.vx * time + cos(a) * s.radius;
+        sy = p.y + p.vy * time + sin(a) * s.radius;
+      } else {
+        sx = s.x + s.vx * time;
+        sy = s.y + s.vy * time;
+      }
+      const ex = sx + wrong - x, ey = sy - wrong - y, far = ex * ex + ey * ey;
+      if (far > 49) continue;
+      if (s.owner === NOBODY) {
+        if (far < BOTH * BOTH && !taken.has(i)) { taken.add(i); value += 1.2 * weight; }
+        continue;
+      }
+      if (safe || s.young > t) continue;
+      if (far < (BOTH + 0.6) ** 2) return value - 9 * weight;
+      value -= far < (BOTH + 1.8) ** 2 ? 0.25 : 0;
+    }
+    if (!ring) for (const r of world.rings) if (r.rest < t && hypot(r.x - x, r.y - y) < RING.size) {
+      ring = true;
+      value += Math.min(4, 0.6 * spheres.filter((s) => s.owner !== star.id && hypot(s.x - r.x, s.y - r.y) < RING.reach).length) * weight;
+    }
+  }
+  return value;
+}
+
+/** true: it presses in this step */
+export function think(world: World, mind: Mind, grade: Grade): boolean {
+  const star = world.stars.find((s) => s.id === mind.place);
+  if (!star || star.out !== NOBODY || world.over) return false;
+  const skill: Skill = GRADES[grade];
+  mind.calm++;
+  if (mind.press !== NOBODY) {
+    if (mind.press-- > 0) return false;
+    mind.press = NOBODY;
+    mind.calm = 0;
+    return true;
+  }
+  if ((world.tick + mind.place) % skill.every) return false;
+  const inside = star.hold !== NOBODY || fieldAt(world.planets, star.x, star.y) !== NOBODY;
+  if (!inside && (star.dash || star.rest)) return false;
+  // After a while it wants something else
+  const bored = Math.min(1, mind.calm / (RATE * 4)) * (star.hold === NOBODY ? 0.8 : 1.2);
+  if (worth(world, star, true, skill, mind.rng, bored) <= worth(world, star, false, skill, mind.rng, bored) + skill.lazy) return false;
+  mind.press = skill.delay;
+  return false;
+}

@@ -1,0 +1,54 @@
+/** Nothing that is drawn shakes, jumps or flickers, at any picture rate: https://github.com/R0gner/couchgames/blob/main/docs/check.md */
+import { check, textOf, type Happened, type Subject, type Thing } from 'couchgames-sdk/check';
+import { expect, test } from 'vitest';
+import { createMatch, RATE, RING, SKY, stepMatch, type Happening } from '../../src/sim/index.ts';
+import { Scene } from '../../src/view/scene.ts';
+
+const inPicture = (x: number, y: number): readonly [number, number] => [x / SKY.width, y / SKY.height];
+/** What an event is about, as ids of things */
+const about = (e: Happening): string[] => {
+  const ids: string[] = [];
+  if ('star' in e) ids.push(`star ${e.star}`);
+  if ('other' in e) ids.push(`star ${e.other}`);
+  if ('sphere' in e) ids.push(`sphere ${e.sphere}`);
+  return ids;
+};
+
+interface Setup { players: number; map: string }
+const subject: Subject = {
+  name: 'sidera',
+  step: 1000 / RATE,
+  begin({ seed, setup }) {
+    const { players, map } = setup as Setup, scene = new Scene(), match = createMatch(Array.from({ length: players }, (_, place) => ({ place, bot: 'hard' })), { length: 'long', map }, seed);
+    let behind = 0, happened: Happening[] = [], round = 0;
+    const step = (): void => { scene.before(match); const events = stepMatch(match, []); scene.happened(events, match); happened.push(...events); };
+    return {
+      step,
+      state: () => match,
+      picture(seconds) {
+        behind += seconds * RATE;
+        while (behind >= 1) { behind--; step(); }
+        const seen = scene.picture(match, behind, seconds), cut = match.round !== round, events: Happened[] = happened.map((e) => ({ name: e.type, of: about(e) }));
+        round = match.round;
+        happened = [];
+        const things: Thing[] = [
+          ...seen.planets.map((p, i) => ({ id: `planet ${i}`, kind: 'planet', at: [p.x, p.y], size: p.size * 2 })),
+          ...seen.rings.map((r, i) => ({ id: `ring ${i}`, kind: 'ring', at: [r.x, r.y], size: RING.size * 2 })),
+          ...seen.spheres.map((s) => ({ id: `sphere ${s.id}`, kind: 'sphere', at: [s.x, s.y], size: 3.4, opacity: s.coming, screen: inPicture(s.x, s.y) })),
+          ...seen.stars.filter((s) => s.grown > 0).map((s) => ({ id: `star ${s.place}`, kind: 'star', at: [s.x, s.y], size: 7, opacity: s.grown, screen: inPicture(s.x, s.y) })),
+          ...seen.waves.map((w) => ({ id: `wave ${w.id}`, kind: 'wave', at: [w.x, w.y], size: Math.max(0.1, w.radius * 2), opacity: w.opacity })),
+        ];
+        return { things, events, cut, counts: { spheres: seen.spheres.length } };
+      },
+    };
+  },
+  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
+  kinds: { planet: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
+  counts: { spheres: 120 },
+  exceptions: [],
+};
+
+test('nothing looks wrong at any picture rate', async () => {
+  const report = await check(subject);
+  expect(report.findings.length, textOf(report, subject)).toBe(0);
+}, 60_000);
