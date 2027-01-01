@@ -178,7 +178,9 @@ export class Pages {
   }
   private home(): HTMLElement {
     const { game } = this, { t, ready } = game, finger = game.input.device.kind === 'finger', people = game.seats.people.length;
-    const how = make('ul.how', {}, ...(game.options.together ? [...t.how.slice(0, 2), t.voyage] : t.how).map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), make('span', {}, text))));
+    // The last line is another one in the voyage. Both are there and only one is to be seen, so that nothing moves when one goes over to the other side.
+    const { together } = game.options, last = [t.how[2]!, t.voyage].map((text, i) => make('span', together === !!i ? {} : { className: 'off', ariaHidden: 'true' }, text));
+    const how = make('ul.how', {}, ...t.how.map((text, i) => make('li', {}, icon((['hold', 'dash', 'sphere'] as const)[i]!), i < 2 ? make('span', {}, text) : make('span.either', {}, ...last))));
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
     const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : people && !finger && game.items[game.chosen]?.into ? [make('span', {}, make('kbd', {}, icon('more')), t.open)] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];

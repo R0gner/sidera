@@ -75,6 +75,9 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 .how { list-style: none; display: flex; flex-direction: column; gap: .6em; }
 .how li { display: flex; align-items: center; gap: .6em; }
 .how .icon { color: var(--lit); }
+.how .either { display: grid; }
+.how .either span { grid-area: 1 / 1; }
+.how .off { visibility: hidden; }
 .hint { color: var(--quiet); min-height: 1.5em; text-align: center; display: flex; gap: 1.2em; justify-content: center; }
 .hint span { display: flex; align-items: center; gap: .4em; }
 .hint:empty { display: none; }

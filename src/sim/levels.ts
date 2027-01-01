@@ -40,6 +40,18 @@ export interface Level extends MapPlan {
   beams?: readonly { planet: number; seconds: number; at: number }[];
   /** The same from the middle of the goal, and with every planet of marks around which somebody has gone once it turns with the next time */
   clock?: { hands: readonly { at: number; seconds: readonly number[] }[]; marks: readonly number[] };
+  /** Round and smooth: whoever flies into one is thrown back quicker */
+  cushions?: readonly { x: number; y: number; r: number }[];
+  /** What lies there and can be pushed. foe: hostile, and only a dash pushes it. */
+  balls?: readonly { x: number; y: number; foe?: true }[];
+  /** A wall that is not there while a free ball has just been on every one of these places, for so many seconds */
+  lock?: { wall: Wall; switches: readonly { x: number; y: number }[]; stays: number };
+  /** Walls that only stop comets, and no balls */
+  grates?: readonly Wall[];
+  /** Whoever has gone around a planet so many times is thrown out. Not at the first one. */
+  loose?: number;
+  /** A very large hostile sphere with a shell for each of these speeds. A free ball breaks one. */
+  colossus?: { x: number; y: number; speeds: readonly number[] };
   /** The goal is only open once all of them are found */
   fragments?: readonly { x: number; y: number }[];
   /** A hostile sphere that follows whoever is nearest, so quick, once somebody has let go */
@@ -57,6 +69,12 @@ const down = (x: number, seconds: number, at: number[]): Stream => ({ x0: x, y0:
 const full = (x: number): Wall => ({ x0: x, y0: -2, x1: x, y1: 92 });
 /** So many that stand still */
 const still = (x0: number, y0: number, x1: number, y1: number, many: number): Stream => ({ x0, y0, x1, y1, seconds: 0, at: Array.from({ length: many }, (_, i) => i / (many - 1)) });
+/** Of a lock: it stays open */
+export const FOREVER = 3600;
+/** As on a table: one in front, and one more in each row behind it */
+const rack = (x: number, y: number, many: number): NonNullable<Level['balls']>[number][] => Array.from({ length: many }, (_, i) => Array.from({ length: i + 1 }, (_row, k) => ({ x: x + i * 3.8, y: y + (k - i / 2) * 4.4, foe: true as const }))).flat();
+/** So many above each other in a gap */
+const plug = (x: number, y: number, many: number): NonNullable<Level['balls']>[number][] => Array.from({ length: many }, (_, i) => ({ x, y: y + (i - (many - 1) / 2) * 5.5, foe: true as const }));
 /** So many levels are one world, and the last of them is a boss */
 export const WORLD = 10;
 /** It goes up and down, once in so many seconds */
@@ -271,12 +289,82 @@ export const LEVELS: readonly Level[] = [
     walls: [{ x0: 28, y0: 31, x1: 28, y1: 59 }, { x0: 142, y0: 31, x1: 142, y1: 59 }],
     clock: { hands: [{ at: 0.72, seconds: [32, 32, 32, 32] }, { at: 0.28, seconds: [-20, -17, -14, -11] }], marks: [1, 2, 3, 4] },
   },
+  // The fourth world: collision course. Off a cushion one is quicker than before
+  {
+    id: 'cushions', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 78, y: 70, size: 2.5, field: 15 }, { x: 122, y: 24, size: 2.5, field: 15 }],
+    cushions: [{ x: 48, y: 30, r: 6 }, { x: 48, y: 62, r: 6 }, { x: 78, y: 34, r: 7 }, { x: 102, y: 60, r: 6 }, { x: 126, y: 58, r: 6 }],
+  },
+  // It lies there, and behind it is the place where it belongs
+  {
+    id: 'push', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 45 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 60, y: 74, size: 2.5, field: 12 }, { x: 122, y: 64, size: 2.5, field: 14 }],
+    balls: [{ x: 48, y: 36 }], lock: { wall: full(98), switches: [{ x: 78, y: 36 }], stays: FOREVER },
+    walls: [{ x0: 64, y0: 18, x1: 78, y1: 27 }, { x0: 64, y0: 54, x1: 78, y1: 45 }],
+  },
+  // Somebody has to begin
+  {
+    id: 'break', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 45 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 108, y: 64, size: 2.5, field: 14 }],
+    walls: [...gate(66, 36, 34), ...gate(130, 45, 30)],
+    balls: [{ x: 44, y: 36 }, ...rack(64, 36, 4)],
+  },
+  // Through the grate only what is round and has no tail
+  {
+    id: 'longshot', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 20 },
+    planets: [{ x: 18, y: 30, size: 2.5, field: 14 }, { x: 62, y: 66, size: 2.5, field: 14 }, { x: 122, y: 45, size: 2.5, field: 14 }],
+    balls: [{ x: 50, y: 21 }, { x: 72, y: 42 }], grates: [{ x0: 84, y0: -2, x1: 84, y1: 60 }], lock: { wall: { x0: 84, y0: 60, x1: 84, y1: 92 }, switches: [{ x: 95, y: 21 }], stays: FOREVER },
+    walls: [{ x0: 104, y0: 8, x1: 104, y1: 40 }], streams: [down(134, 14, rows(3, 3, 0.1))],
+  },
+  // A dash pushes them as well, and only a dash
+  {
+    id: 'clear', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 70, y: 38, size: 2.5, field: 14 }, { x: 116, y: 62, size: 2.5, field: 14 }],
+    walls: [...gate(44, 53, 18), ...gate(94, 45, 20), ...gate(136, 28, 30)],
+    balls: [...plug(44, 53, 2), ...plug(94, 45, 3)],
+  },
+  // Once around, and out
+  {
+    id: 'loose', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 72 }, loose: 1,
+    planets: [{ x: 18, y: 62, size: 2.5, field: 14 }, { x: 58, y: 28, size: 2.5, field: 14 }, { x: 98, y: 62, size: 2.5, field: 14 }, { x: 132, y: 26, size: 2.5, field: 14 }],
+    walls: [...gate(38, 45, 24), ...gate(78, 45, 24), ...gate(116, 45, 24)],
+    streams: [down(42, 14, rows(3, 5, 0.1)), up(82, 14, rows(3, 4, 0.1)), down(121, 14, rows(3, 5, 0.1))],
+  },
+  // Open only for a while
+  {
+    id: 'giveandtake', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 24 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 62, y: 68, size: 2.5, field: 14 }, { x: 116, y: 62, size: 2.5, field: 14 }],
+    balls: [{ x: 42, y: 36 }, { x: 62, y: 46 }], lock: { wall: full(98), switches: [{ x: 76, y: 36 }], stays: 6 },
+    streams: [up(132, 13, rows(3, 4, 0.1))],
+  },
+  // From one to the next
+  {
+    id: 'pinball', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 70 },
+    planets: [{ x: 18, y: 24, size: 2.5, field: 14 }, { x: 64, y: 66, size: 2.5, field: 14 }, { x: 114, y: 24, size: 2.5, field: 14 }],
+    cushions: [{ x: 42, y: 45, r: 6 }, { x: 62, y: 24, r: 6 }, { x: 90, y: 45, r: 7 }, { x: 114, y: 62, r: 6 }, { x: 138, y: 45, r: 6 }],
+    balls: [{ x: 76, y: 28, foe: true }, { x: 104, y: 48, foe: true }, { x: 128, y: 70, foe: true }, { x: 46, y: 64, foe: true }, { x: 78, y: 62, foe: true }, { x: 98, y: 26, foe: true }, { x: 132, y: 24, foe: true }],
+    streams: [down(52, 14, rows(3, 5, 0.1)), up(100, 14, rows(3, 5, 0.1)), down(140, 14, rows(3, 3, 0.1))],
+  },
+  // All of it on one table
+  {
+    id: 'table', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 149, y: 20 }, loose: 1,
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 60, y: 70, size: 2.5, field: 13 }, { x: 116, y: 66, size: 2.5, field: 14 }],
+    balls: [{ x: 42, y: 36 }, { x: 70, y: 52 }, { x: 58, y: 29, foe: true }, { x: 58, y: 44, foe: true }, { x: 108, y: 40, foe: true }, ...plug(137, 32, 2)], walls: gate(137, 32, 18),
+    cushions: [{ x: 78, y: 15, r: 6 }], lock: { wall: full(94), switches: [{ x: 78, y: 36 }], stays: 5 },
+    streams: [up(124, 12, rows(3, 5, 0.1)), down(86, 14, rows(3, 3, 0.1))],
+  },
+  // Each ball breaks one shell of it
+  {
+    id: 'colossus', rings: 0, start: { radius: 9, spin: 1 }, goal: { x: 134, y: 45 },
+    planets: [{ x: 18, y: 45, size: 2.5, field: 14 }, { x: 62, y: 17, size: 2.5, field: 12 }, { x: 62, y: 73, size: 2.5, field: 12 }, { x: 104, y: 17, size: 2.5, field: 12 }, { x: 104, y: 73, size: 2.5, field: 12 }],
+    balls: [{ x: 44, y: 36 }, { x: 84, y: 30 }, { x: 84, y: 60 }], colossus: { x: 134, y: 45, speeds: [5, 7.5, 10] },
+  },
 ];
 
 export const levelOf = (id: string): Level | undefined => LEVELS.find((l) => l.id === id);
 
 /** What of a level lies in a sky of this shape */
-export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number; wheels: readonly Wheel[]; turnstiles: readonly Turnstile[]; beams: NonNullable<Level['beams']> }
+export interface Laid { level: Level; goal: { x: number; y: number }; walls: readonly Wall[]; /** With the barrier */ shut: readonly Wall[]; streams: readonly Stream[]; fragments: readonly { x: number; y: number }[]; ends: readonly End[]; /** Where the one of the door lies then */ there: Mouth | null; /** The way of the snake, a place for every STEP of it. jump: here it has just come out of this end. */ way: readonly Link[]; /** So many things have to be found or caught before the goal opens */ needs: number; wheels: readonly Wheel[]; turnstiles: readonly Turnstile[]; beams: NonNullable<Level['beams']>; cushions: readonly { x: number; y: number; r: number }[]; /** Of the balls */ places: readonly Mouth[]; switches: readonly Mouth[]; grates: readonly Wall[] }
 export interface Link { x: number; y: number; jump?: number }
 /** So far apart are two places on the way of the snake */
 export const STEP = 0.2;
@@ -309,8 +397,8 @@ export function laidIn(id: string, { width, height }: Sky): Laid {
   const walls = (level.walls ?? []).map(lay), spot = <S extends { x: number; y: number }>(s: S): S => ({ ...s, x: s.x * wide, y: s.y * high });
   const { beams = [], clock } = level, ends = (level.holes ?? []).map((e): End => ({ ...spot(e), ...(e.path && { path: { ...e.path, x: e.path.x * wide, y: e.path.y * high } }) })), { door, snake } = level;
   const laid: Laid = {
-    level, goal: spot(level.goal), walls, shut: level.barrier ? [...walls, lay(level.barrier.wall)] : walls, streams: (level.streams ?? []).map(lay), fragments: (level.fragments ?? []).map(spot),
-    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], needs: clock ? clock.marks.length : snake ? snake.speeds.length : (level.fragments ?? []).length,
+    level, goal: spot(level.goal), walls, shut: level.barrier || level.lock ? [...walls, lay((level.barrier ?? level.lock)!.wall)] : walls, cushions: (level.cushions ?? []).map(spot), places: (level.balls ?? []).map(({ x, y }) => spot({ x, y })), switches: (level.lock?.switches ?? []).map(spot), grates: (level.grates ?? []).map(lay), streams: (level.streams ?? []).map(lay), fragments: (level.fragments ?? []).map(spot),
+    ends, there: door ? spot(door.to) : null, way: snake ? wayOf(snake.way.map((part) => part.map(([x, y]) => spot({ x, y }))), ends) : [], needs: level.colossus ? level.colossus.speeds.length : clock ? clock.marks.length : snake ? snake.speeds.length : (level.fragments ?? []).length,
     wheels: (level.wheels ?? []).map(spot), turnstiles: (level.turnstiles ?? []).map(spot), beams,
   };
   last = { id, width, height, laid };

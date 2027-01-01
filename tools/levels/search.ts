@@ -2,7 +2,7 @@
  * Looks for a way through a level with the real rules, for one person, whose only choice is to press now or not. Many states go on side by
  * side, those that are nearly the same count once, and of the rest those that are nearest to the goal stay.
  */
-import { createVoyage, endsAt, fieldAt, GOLD, hypot, laidIn, NOBODY, STAR, stepVoyage, VOYAGE, type Happening, type Sky, type Star, type Wall, type World } from '../../src/sim/index.ts';
+import { createVoyage, endsAt, isThere, fieldAt, GOLD, hypot, laidIn, NOBODY, STAR, stepVoyage, VOYAGE, type Ball, type Happening, type Sky, type Star, type Wall, type World } from '../../src/sim/index.ts';
 import { nearestOn } from '../../src/sim/voyage.ts';
 
 type Spot = { x: number; y: number };
@@ -41,10 +41,12 @@ class Grid {
 export class Ways {
   private readonly goal: Grid;
   private readonly fragments: { grid: Grid; x: number; y: number }[];
+  private readonly switches: { grid: Grid; x: number; y: number }[];
   private readonly door: { shut: Grid; lever: Grid; x: number; y: number } | null;
   constructor(id: string, sky: Sky) {
     const laid = laidIn(id, sky), { level, goal, walls, shut, fragments } = laid, by = level.barrier ?? level.door, lever = by && createVoyage(id, [0], 1, sky).planets[by.planet]!, closed = endsAt(laid, 0, false);
-    this.goal = new Grid(sky, goal, walls, endsAt(laid, 0, true));
+    this.goal = new Grid(sky, goal, [...walls, ...laid.grates], endsAt(laid, 0, true));
+    this.switches = laid.switches.map((s) => ({ ...s, grid: new Grid(sky, s, shut) }));
     const planets = createVoyage(id, [0], 1, sky).planets, all = level.clock ? level.clock.marks.map((i) => ({ x: planets[i]!.x, y: planets[i]!.y })) : fragments;
     this.fragments = all.map((f) => ({ ...f, grid: new Grid(sky, f, walls, closed) }));
     this.door = lever ? { shut: new Grid(sky, goal, shut, closed), lever: new Grid(sky, lever, shut, closed), x: lever.x, y: lever.y } : null;
@@ -53,6 +55,11 @@ export class Ways {
     const trip = world.trip!, gold = world.spheres.find((s) => s.owner === GOLD), { mouths = [] } = world;
     // After the snake: to its last link, and each that it still has is as far as a sky
     if (gold) return 150 * (3 - trip.got.length) + Math.min(hypot(gold.x - x, gold.y - y), ...mouths.map((m, i) => hypot(m.x - x, m.y - y) + hypot(mouths[i ^ 1]!.x - gold.x, mouths[i ^ 1]!.y - gold.y)));
+    // Something has to be pushed first: how near it comes as it rolls, and how far it is to it
+    const pushed = (far: (b: Ball) => number): number => Math.min(...trip.balls.filter((b) => !b.foe && isThere(b)).map((b) => 1.5 * Math.min(...[0, 0.3, 0.6, 0.9, 1.2, 1.44].map((s) => far({ ...b, x: b.x + b.vx * s, y: b.y + b.vy * s }) + s * 3)) + 0.4 * hypot(b.x - x, b.y - y)), 400);
+    const { colossus } = trip, shells = world.trip!.colossus ? laidIn(world.map, world.sky).needs - trip.got.length : 0;
+    if (colossus && shells) return 500 * shells + pushed((b) => hypot(b.x - colossus.x, b.y - colossus.y));
+    if (this.switches.length && !trip.open) return 500 + this.switches.reduce((sum, s, i) => sum + (trip.pressed[i] ? 0 : 200 + pushed((b) => s.grid.from(b.x, b.y))), 0);
     const missing = this.fragments.filter((_, i) => !trip.got.includes(i));
     // The shortest way over all that are missing
     const over = (at: Spot, left: typeof missing): number => (left.length ? Math.min(...left.map((f) => f.grid.from(at.x, at.y) + over(f, left.filter((o) => o !== f)))) : this.goal.from(at.x, at.y));
@@ -85,7 +92,7 @@ function after(way: Way, press: boolean, steps: number): Way | null {
 /** What a press would be right now. null: nothing that helps. */
 const wouldBe = (w: World): 'release' | 'hold' | 'dash' | null => { const s = star(w); return s.hold !== NOBODY ? 'release' : fieldAt(w.planets, s.x, s.y) !== NOBODY ? 'hold' : s.dash || s.rest ? null : 'dash'; };
 function keyOf(w: World): string {
-  const s = star(w), { lit, open, got, woken, wound } = w.trip!, trip = `${wound.map((x) => Math.ceil(x * 6)).join('')} ${lit} ${open > 0} ${got.join()} ${Math.round(woken / 30)}`;
+  const s = star(w), { lit, open, got, woken, wound, balls, pressed, held } = w.trip!, trip = `${balls.map((b) => `${Math.round(b.x / 2)}.${Math.round(b.y / 2)}.${Math.round(hypot(b.vx, b.vy) / 12)}`).join()} ${pressed.map((p) => Number(p > 0)).join('')} ${Math.round((held[0] ?? 0) * 5)} ${wound.map((x) => Math.ceil(x * 6)).join('')} ${lit} ${open > 0} ${got.join()} ${Math.round(woken / 30)}`;
   if (s.hold !== NOBODY) return `${trip} ${s.hold} ${s.spin} ${Math.round(s.angle * 7) % 44} ${Math.round(s.radius / 1.5)} ${Math.ceil(s.rest / 20)}`;
   return `${trip} ${Math.round(s.x / 1.5)} ${Math.round(s.y / 1.5)} ${Math.round(Math.atan2(s.dy, s.dx) * 5)} ${Math.ceil(s.dash / 5)} ${Math.ceil(s.rest / 20)}`;
 }

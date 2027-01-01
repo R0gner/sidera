@@ -237,6 +237,8 @@ export class Score {
         case 'through': { const from = this.near(this.style.key + 12 + VOICES[e.star % 8]! - 4); (e.mouth ? [12, 0] : [0, 12]).forEach((up, i) => this.touch(at + i * 0.1, e.star, this.near(from + up), 0.5, 0.9)); break; }
         case 'refused': this.play('key', at, this.near(this.style.key + 12), 0.35, e.star, 0.3); break;
         case 'push': this.touch(at, e.star, this.near(this.style.key + 19), 0.4, 0.6); break;
+        case 'cushion': this.touch(at, e.star, this.near(this.style.key + 7), 0.25 + 0.3 * e.hard, 0.6); break;
+        case 'meet': this.touch(at, e.star, this.near(this.style.key + 26), 0.1 + 0.3 * e.hard, 0.4); break;
         case 'bump': this.touch(at, e.star, this.near(this.style.key + 14), 0.6, 0.8); break;
         // There it is, for whoever is quick
         case 'whole': this.play('ring', at, this.near(this.style.key + 26), 0.3, NOBODY, 3, 0); break;
