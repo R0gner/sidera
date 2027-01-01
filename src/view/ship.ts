@@ -4,7 +4,7 @@ import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import { globe, put, type World } from './globe.ts';
 import type { Festive, Look } from './looks.ts';
 import { soft, type SeenPlanet, type SeenRing } from './scene.ts';
-import { added, bodies, bodiesOf, clear, drawnIn, edge, half, horizon, lightAt, lit, margin, moving, pale, pane, ROLL, shine, turnOf, unitOf, type Body, type Ways } from './space.ts';
+import { added, bodies, bodiesOf, clear, drawnIn, half, horizon, lightAt, lit, margin, moving, pale, pane, ROLL, shine, turnOf, unitOf, type Body, type Ways } from './space.ts';
 import { REACH } from './surfaces.ts';
 
 const TINT = { sun: '#ffc838', planet: '#4f9dff', moon: '#c3c9d4' } as const, EDGE = 'rgba(255,190,140,.42)';
@@ -81,10 +81,10 @@ export const SHIP: Look = {
     }
   },
   margin,
-  sky(b, picture, { width, height }, spheres) {
+  wall: ({ ctx }, edge) => edge.stroke(ctx, 'rgba(200,220,255,.62)', 0.2),
+  sky(b, picture, { width }, spheres) {
     const all = bodiesOf(picture);
     for (const it of all) { b.ring(it.p.x, it.p.y, it.p.field - 0.06, it.kind === 'hole' ? EDGE : clear(pale(TINT[it.kind]), 0.46), 0.12); lit(b, it, picture, 0.3); }
-    edge(b, width, height, 'rgba(200,220,255,.62)');
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
   },

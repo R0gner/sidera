@@ -67,14 +67,41 @@ test('in a dash it is knocked away, harder than by flying, but never quicker tha
   expect(fast).toBeLessThanOrEqual(BILLIARDS.most);
   expect(DASH.steps).toBeGreaterThan(5);
 });
-test('in a field one goes round the other way', () => {
+test('in a field one loses hold of it and flies away from the sphere, and has to press anew', () => {
   const world = createWorld('crown', [0, 1], 1, undefined, 'billiards'), p = world.planets[0]!, [star, other] = world.stars, r = p.size + 7;
   Object.assign(star!, { hold: 0, radius: r, angle: 0, spin: 1, x: p.x + r, y: p.y }); Object.assign(other!, { x: 155, y: 86, hold: NOBODY, dx: 0, dy: 1 });
   world.nextRing = 1e9; world.spheres = [{ id: 900, owner: 0, x: p.x + r, y: p.y + BOTH + 1.5, vx: 0, vy: 0, around: NOBODY, radius: 0, angle: 0, spin: 1, belt: NOBODY, young: 0, coming: false }];
   const events = go(world, 12);
   expect(events.filter((e) => e.type === 'push')).toHaveLength(1);
-  expect([star!.spin, star!.hold]).toEqual([-1, 0]);
+  expect(star!.hold).toBe(NOBODY);
+  expect(star!.dy).toBeLessThan(0);
   expect(world.spheres[0]!.vy).toBeGreaterThan(0);
+  expect(go(world, 1, true)).toContainEqual(expect.objectContaining({ type: 'hold', star: 0 }));
+});
+test.each(['normal', 'billiards'] as const)('%s: at the edge, at a planet and at a comet', (mode) => {
+  const loses = mode === 'billiards';
+  const set = (x: number, y: number, planets: { x: number; y: number; size: number; field: number }[]): World => {
+    const world = empty([], {}, mode);
+    // Its planets do not move
+    world.map = 'rings';
+    world.planets = planets.map((p) => ({ pull: 0, vx: 0, vy: 0, ...p }));
+    const p = world.planets[0]!, star = world.stars[0]!;
+    Object.assign(star, { x, y, hold: 0, radius: hypot(x - p.x, y - p.y), angle: Math.atan2(y - p.y, x - p.x), spin: 1 });
+    return world;
+  };
+  const edge = set(20, 12, [{ x: 12, y: 12, size: 2, field: 20 }]);
+  // Clockwise from the right downwards, round to the left edge
+  edge.planets[0]!.x = 8; Object.assign(edge.stars[0]!, { x: 20, radius: 12 });
+  const atEdge = go(edge, 90).filter((e) => e.type === 'bounce' && e.star === 0);
+  expect(atEdge[0]).toMatchObject({ star: 0, planet: NOBODY });
+  expect(edge.stars[0]!.hold).toBe(loses ? NOBODY : 0);
+  const next = set(50, 45, [{ x: 40, y: 45, size: 2, field: 14 }, { x: 40, y: 57, size: 3, field: 5 }]), events = go(next, 40);
+  expect(events).toContainEqual(expect.objectContaining({ type: 'bounce', star: 0, planet: 1 }));
+  expect(next.stars[0]!.hold).toBe(loses ? NOBODY : 0);
+  const two = set(50, 45, [{ x: 40, y: 45, size: 2, field: 14 }]);
+  Object.assign(two.stars[1]!, { x: 50, y: 50, dx: 0, dy: -1 });
+  expect(go(two, 10).some((e) => e.type === 'bump')).toBe(true);
+  expect(two.stars[0]!.hold).toBe(NOBODY);
 });
 test.each([[2, 'belt'], [4, 'moons'], [8, 'wanderers'], [8, 'hole'], [8, 'carousel']])('whole rounds of %i on %s: everything stays in the sky, nothing gets faster and faster, and nobody is caught', (players, map) => {
   for (let seed = 1; seed < 5; seed++) {

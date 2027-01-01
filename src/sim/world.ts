@@ -85,7 +85,7 @@ export function spinOf(star: Pick<Star, 'x' | 'y' | 'dx' | 'dy'>, planet: Planet
   return past < 0 ? -1 : 1;
 }
 
-function letGo(world: World, star: Star): void {
+export function letGo(world: World, star: Star): void {
   if (star.hold === NOBODY) return;
   Object.assign(star, wayOut(star, world.planets[star.hold]!));
   star.hold = NOBODY;
@@ -143,7 +143,7 @@ function handOn(world: World, events: readonly Happening[]): void {
 
 const inSky = (sky: Sky, x: number, y: number, size: number): boolean => x >= size && y >= size && x <= sky.width - size && y <= sky.height - size;
 
-/** On a circle. At the edge of the sky, or where another planet is in the way, it goes round the other way. */
+/** On a circle. At the edge of the sky, or where another planet is in the way, it goes round the other way. In billiards it bounces off and flies away, and has to press anew to hold on. */
 function circle(world: World, star: Star, events: Happening[]): void {
   const p = world.planets[star.hold]!, before = star.angle;
   star.radius -= p.pull / RATE;
@@ -153,6 +153,7 @@ function circle(world: World, star: Star, events: Happening[]): void {
     star.y = p.y + sin(star.angle) * star.radius;
     return inSky(world.sky, star.x, star.y, STAR.size) && world.planets.every((q) => q === p || hypot(star.x - q.x, star.y - q.y) >= q.size + STAR.size);
   };
+  if (!free() && world.mode === 'billiards') { letGo(world, star); collide(world, star, events, true); return; }
   if (!free()) {
     star.angle = before;
     star.spin = star.spin === 1 ? -1 : 1;
@@ -172,10 +173,15 @@ function bounce(star: Star, nx: number, ny: number): boolean {
 }
 
 function fly(world: World, star: Star, events: Happening[]): void {
-  const way = (STAR.speed * (star.dash ? DASH.speed : 1)) / RATE, { size } = STAR;
+  const way = (STAR.speed * (star.dash ? DASH.speed : 1)) / RATE;
   star.x += star.dx * way;
   star.y += star.dy * way;
-  let hit = false, off = NOBODY;
+  collide(world, star, events);
+}
+/** Off planets and the edge of the sky. sure: it has hit something in any case, also if that one only runs into it. */
+function collide(world: World, star: Star, events: Happening[], sure = false): void {
+  const { size } = STAR;
+  let hit = sure, off = NOBODY;
   for (const [i, p] of world.planets.entries()) {
     const x = star.x - p.x, y = star.y - p.y, far = hypot(x, y), least = p.size + size;
     if (far >= least) continue;
@@ -183,7 +189,7 @@ function fly(world: World, star: Star, events: Happening[]): void {
     const nx = far ? x / far : 1, ny = far ? y / far : 0;
     star.x = p.x + nx * least;
     star.y = p.y + ny * least;
-    if (bounce(star, nx, ny)) { hit = true; off = i; }
+    if (bounce(star, nx, ny) || sure) { hit = true; off = i; }
   }
   if (star.x < size) { star.x = size; hit = bounce(star, 1, 0) || hit; }
   if (star.x > world.sky.width - size) { star.x = world.sky.width - size; hit = bounce(star, -1, 0) || hit; }

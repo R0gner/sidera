@@ -1,15 +1,23 @@
 /** Where the sky is and where the eight places are: on wide screens like phones four at each side, otherwise four above and four below. */
 import { SKY, type Sky } from '../sim/index.ts';
 import type { Frame } from '../view/draw.ts';
+import { WALL } from '../view/look.ts';
 
-export interface Layout { width: number; height: number; sides: boolean; /** How wide or high the strip with the places is. */ strip: number; /** For the menu button, in the upper right corner */ corner: number; sky: Frame }
-/** home: nobody plays yet, so there is more room for the places. sky: that of the round. It fills the window, unless that has another shape by now. */
+export interface Layout { width: number; height: number; sides: boolean; /** How wide or high the strip with the places is. */ strip: number; /** For the menu button, in the upper right corner. Around a sky it keeps away from its line. */ corner: number; sky: Frame }
+/** What the sky needs in the window: itself, and around it the same everywhere for its line */
+const AROUND = 2 * WALL.room;
+/** The shape of a sky that fills a window of this shape together with its line. It always has the same area. */
+export function shapeIn(width: number, height: number): number {
+  const shape = width / height, room = AROUND * (shape - 1), high = (Math.sqrt(room * room + 4 * shape * SKY.width * SKY.height) - room) / (2 * shape);
+  return (SKY.width * SKY.height) / (high * high);
+}
+/** home: nobody plays yet, so there is more room for the places. sky: that of the round. With its line it fills the window, unless that has another shape by now. */
 export function layoutOf(width: number, height: number, home: boolean, sky: Sky = SKY): Layout {
   const sides = width / height > 1.95;
   const narrow = sides ? Math.max(84, width * 0.1) : Math.max(44, height * 0.075);
   // On a phone held upright what closes a place is below it
-  const wide = sides ? Math.max(112, width * 0.15) : Math.max(height < 400 ? 54 : 64, height * (width <= 620 && height >= 700 ? 0.135 : 0.11)), corner = Math.max(52, Math.min(height, width) * 0.072), strip = Math.round(home ? wide : narrow);
-  const scale = Math.min(width / sky.width, height / sky.height);
+  const wide = sides ? Math.max(112, width * 0.15) : Math.max(height < 400 ? 54 : 64, height * (width <= 620 && height >= 700 ? 0.135 : 0.11)), corner = Math.max(52, Math.min(height, width) * 0.072) + (home ? 0 : 12), strip = Math.round(home ? wide : narrow);
+  const scale = Math.min(width / (sky.width + AROUND), height / (sky.height + AROUND));
   return { width, height, sides, strip, corner, sky: { scale, left: (width - sky.width * scale) / 2, top: (height - sky.height * scale) / 2, width: sky.width, height: sky.height } };
 }
 /** The middle of each place, as in style.css */

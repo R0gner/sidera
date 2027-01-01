@@ -158,7 +158,8 @@ export const POSTER: Look = {
     }
   },
   margin,
-  sky(b, picture, { width, height }, spheres) {
+  wall: (b, edge) => b.faint(0.8, () => edge.stroke(b.ctx, FLAT.cream, 0.5)),
+  sky(b, picture, { width }, spheres) {
     const all = bodiesOf(picture), { ctx } = b;
     for (const it of all) {
       const { p, kind } = it;
@@ -166,7 +167,6 @@ export const POSTER: Look = {
       // Whom it holds: a flat sickle along the edge, next to them
       for (const { place, angle, much } of guestsOf(it, picture)) { const w = (7 / p.field) * (0.3 + 0.7 * much), n = 16; ctx.fillStyle = b.color(place); ctx.beginPath(); ctx.arc(p.x, p.y, p.field, angle - w, angle + w); for (let k = n; k >= 0; k--) { const t = (k / n) * 2 - 1, r = p.field - 0.62 * much * (1 - t * t); ctx.lineTo(p.x + Math.cos(angle + t * w) * r, p.y + Math.sin(angle + t * w) * r); } ctx.fill(); }
     }
-    b.faint(0.8, () => { ctx.strokeStyle = FLAT.cream; ctx.lineWidth = 0.5; ctx.strokeRect(0.25, 0.25, width - 0.5, height - 0.5); });
     bodies(b, all, (it, scale) => body(b, it, picture.time, scale));
     moving(b, picture, width, spheres, WAYS);
   },

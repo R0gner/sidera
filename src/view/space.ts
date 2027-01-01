@@ -89,8 +89,6 @@ export function pane(b: Brush, { left, top, scale, width, height }: Frame, deep:
   for (const [x0, y0, x1, y1] of [[0, 0, deep, 0], [width, 0, width - deep, 0], [0, 0, 0, deep], [0, height, 0, height - deep]] as const) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, clear(light, much)); g.addColorStop(0.35, clear(light, much * 0.35)); g.addColorStop(1, clear(light, 0)); ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), x0 === x1 ? width : deep, y0 === y1 ? height : deep); }
   ctx.restore();
 }
-/** A line exactly where one bounces off */
-export function edge({ ctx }: Brush, width: number, height: number, line: string): void { ctx.strokeStyle = line; ctx.lineWidth = 0.2; ctx.strokeRect(0.1, 0.1, width - 0.2, height - 0.2); }
 /** How many of something there are in a window, if so many are in a sky of 160 x 90 */
 export const unitOf = (width: number, height: number): number => Math.sqrt((width * height) / (160 * 90));
 

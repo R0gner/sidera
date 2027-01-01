@@ -10,7 +10,7 @@ import { colorsOf, Seats, type Sitting } from './seats.ts';
 import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
 import { anyTail, nextTail, Tails, whoIs } from './tails.ts';
-import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
+import { layoutOf, placesAt, shapeIn, type Layout } from './ui/layout.ts';
 import { toward, type Spot, type Way } from './ui/ways.ts';
 import type { Update } from './update.ts';
 import { draw, type Looks, type Margin, type Shown } from './view/draw.ts';
@@ -130,7 +130,7 @@ export class Game {
 
   /** The sky of a round stays as it is, the next one has the shape the window has then */
   private show(): void {
-    if (this.match) this.match.shape = innerWidth / innerHeight;
+    if (this.match) this.match.shape = shapeIn(innerWidth, innerHeight);
     this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home', this.match?.world.sky);
     // Something may have gone, as the difficulty with the last computer player
     this.chosen = Math.max(0, Math.min(this.chosen, this.items.length - 1));
@@ -193,7 +193,7 @@ export class Game {
 
   start(): void {
     if (!this.ready) return;
-    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map, mode: this.options.mode }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
+    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map, mode: this.options.mode }, Math.floor(Math.random() * 2 ** 32), shapeIn(innerWidth, innerHeight));
     this.result = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.behind = this.still = this.alone = 0;
     this.sound.menu(true);
@@ -221,7 +221,7 @@ export class Game {
     const came = people.filter((s) => !standing.players.some((p) => p.place === s.place && !p.bot)), fewest = Math.min(...standing.players.map((p) => p.points));
     standing.players = [...standing.players.filter((p) => !came.some((s) => s.place === p.place)), ...came.map((s) => ({ place: s.place, bot: null, points: fewest, share: 0 }))];
     if (!people.length || standing.players.length < 2) return;
-    this.match = resumeMatch(standing, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
+    this.match = resumeMatch(standing, Math.floor(Math.random() * 2 ** 32), shapeIn(innerWidth, innerHeight));
     this.result = match.result;
     this.open('match');
   }
