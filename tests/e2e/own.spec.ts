@@ -223,14 +223,15 @@ for (const [name, width, height] of [['a desktop window', 1400, 900], ['a phone 
 });
 
 /** Every page at its fullest, in both languages */
-for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['phones', [[915, 412], [360, 560], [560, 360], [412, 915]], true], ['screens', [[1280, 720], [1920, 1080]], false]] as const) {
-  test(`nothing is cut off, covered or too small: ${name}, ${locale}`, async ({ browser }) => {
+for (const [design, locale] of [['chart', 'en-US'], ['chart', 'de-DE'], ['ship', 'de-DE'], ['poster', 'de-DE'], ['glow', 'de-DE']] as const) for (const [name, sizes, small] of [['phones', [[915, 412], [360, 560], [560, 360], [412, 915]], true], ['screens', [[1280, 720], [1920, 1080]], false]] as const) {
+  test(`nothing is cut off, covered or too small: ${name}, ${locale}, ${design}`, async ({ browser }) => {
     test.setTimeout(120_000);
     const context = await browser.newContext({ locale, hasTouch: small, isMobile: small, viewport: { width: sizes[0][0], height: sizes[0][1] } }), page = await context.newPage(), all: string[] = [];
     const look = async (what: string): Promise<void> => {
       for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); all.push(await wrong(page, `${what} ${width}`, small), ...(await tight(page)).map((t) => `${what}, little room: ${t}`)); }
       await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     };
+    await page.addInitScript((d) => localStorage.setItem('sidera', JSON.stringify({ design: d })), design);
     await page.goto('/');
     await look('the empty first page');
     if (small) for (let i = 0; i < 8; i++) await page.locator('.place').nth(i).tap();

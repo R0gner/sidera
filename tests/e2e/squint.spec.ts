@@ -1,6 +1,7 @@
 /** Free spheres and rings can be found at a glance: nothing of the chart is as bright as a white sphere */
 import { expect, test } from '@playwright/test';
 import { LETTERS, until, type Inside } from './helpers.ts';
+import { DESIGNS } from '../../src/view/look.ts';
 import { SPHERE_LOOKS } from '../../src/view/spheres.ts';
 
 for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'], ['a lying phone', 915, 412, 'crown'], ['a tablet', 1024, 768, 'moons']] as const) {
@@ -10,8 +11,8 @@ for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'],
     for (const key of LETTERS) await page.keyboard.press(key);
     await page.evaluate((m) => { const game = (window as unknown as Inside).sidera; Object.assign(game.options, { map: m }); game.start(); }, map);
     await until(page, 'fly');
-    for (const look of SPHERE_LOOKS) {
-      const seen = await page.evaluate((spheres) => {
+    for (const design of DESIGNS) for (const spheres of SPHERE_LOOKS) {
+      const look = `${design}, ${spheres}: `, seen = await page.evaluate((chosen) => {
         const game = (window as unknown as Inside).sidera, { world } = game.match!, ball = world.spheres[0]!, wide = 160, high = Math.round((160 * innerHeight) / innerWidth), { left, top, scale } = game.layout.sky;
         const small = (): Uint8ClampedArray => {
           (game as unknown as { paint: (seconds: number, played: number) => void }).paint(1 / 60, 0);
@@ -21,7 +22,7 @@ for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'],
         };
         game.still = 1e9; game.frame = () => undefined;
         // Far from each other, so that none is seen because of another
-        Object.assign(game.options, { spheres });
+        Object.assign(game.options, chosen);
         const spots = [[8, 8], [30, 80], [75, 6], [120, 84], [150, 30], [52, 84]].map(([x, y]) => [(x! * world.sky.width) / 160, (y! * world.sky.height) / 90] as const);
         world.rings = []; world.waves = []; world.spheres = []; world.stars = []; world.planets = [];
         const paper = small();
@@ -34,9 +35,9 @@ for (const [name, width, height, map] of [['a television', 1920, 1080, 'rings'],
         for (let i = 0; i < wide * high; i++) if (!apart(i % wide, Math.floor(i / wide))) most = Math.max(most, Math.abs(light(paper, i) - plain));
         const near = (x: number, y: number, r: number): number => { const px = ((left + x * scale) / innerWidth) * wide, py = ((top + y * scale) / innerHeight) * high; let best = 0; for (let j = Math.max(0, Math.floor(py - r)); j <= Math.min(high - 1, py + r); j++) for (let i = Math.max(0, Math.floor(px - r)); i <= Math.min(wide - 1, px + r); i++) best = Math.max(best, Math.abs(light(full, j * wide + i) - plain)); return best; };
         return { paper: most, spheres: world.spheres.map((s) => near(s.x, s.y, 1)), ring: near(world.rings[0]!.x, world.rings[0]!.y, 5) };
-      }, look);
+      }, { design, spheres });
       expect(Math.min(...seen.spheres), look + JSON.stringify(seen)).toBeGreaterThan(2 * seen.paper);
-      expect(seen.ring, JSON.stringify(seen)).toBeGreaterThan(1.3 * seen.paper);
+      expect(seen.ring, look + JSON.stringify(seen)).toBeGreaterThan(1.3 * seen.paper);
     }
   });
 }

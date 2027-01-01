@@ -2,6 +2,7 @@
 import { NOBODY } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
+import type { Festive } from './looks.ts';
 import { figure, wake } from './figure.ts';
 import { INK } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
@@ -17,8 +18,10 @@ function chart(b: Brush, x: number, y: number, unit: number, far: number): void 
   for (let i = 0; i < 48; i++) { const a = (i / 48) * TURN; ctx.moveTo(x + Math.cos(a) * unit * 0.5, y + Math.sin(a) * unit * 0.5); ctx.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far); }
   ctx.stroke();
 }
+/** What a map says it is: a sun, a globe, one with craters. Otherwise by its size and its place in the map. */
+const ENGRAVED = { sun: 0, planet: 3, moon: 2 } as const;
 function engraved(b: Brush, p: SeenPlanet, i: number): void {
-  const { ctx } = b, { x, y, size } = p, thin = Math.max(0.1, size * 0.028), kind = size > 3.5 ? 0 : 1 + (i % 4);
+  const { ctx } = b, { x, y, size } = p, thin = Math.max(0.1, size * 0.028), kind = p.kind ? ENGRAVED[p.kind] : size > 3.5 ? 0 : 1 + (i % 4);
   b.disc(x, y, size, PRINT);
   b.inside(x, y, size, () => {
     switch (kind) {
@@ -171,4 +174,26 @@ export function sky(b: Brush, picture: Picture, { width, height }: Frame, sphere
     figure(b, star);
   }
   if (picture.ready) for (const star of picture.stars) b.label(star, width, INK.ink, PAPER);
+}
+
+/** The rays of the sun over the whole window, straight and waving by turns, in real gold */
+export function rays(b: Brush, { x, y, r, far, height, later, seconds }: Festive): void {
+  const { ctx } = b, at = (a: number, way: number): [number, number] => [x + Math.cos(a) * way, y + Math.sin(a) * way];
+  b.faint(0.85 - 0.3 * later, () => {
+    ctx.fillStyle = GOLD; ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a = (i * TURN) / 16 + seconds * 0.05; ctx.moveTo(x, y); ctx.lineTo(...at(a - 0.04, far)); ctx.lineTo(...at(a + 0.04, far)); ctx.closePath(); }
+    ctx.fill();
+  });
+  b.faint(0.7 - 0.25 * later, () => {
+    ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(1.5, height * 0.003); ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a = ((i + 0.5) * TURN) / 16 + seconds * 0.05; ctx.moveTo(...at(a, r)); ctx.bezierCurveTo(...at(a + 0.16, far * 0.3), ...at(a - 0.16, far * 0.45), ...at(a, far * 0.75)); }
+    ctx.stroke();
+  });
+}
+/** A sun of its own */
+export function medal(b: Brush, { x, y, r, open, seconds }: Festive): void {
+  const big = r * open;
+  b.disc(x, y, big * 1.62, FIELD);
+  b.ring(x, y, big * 1.62, GOLD, Math.max(1.5, r * 0.04)); b.ring(x, y, big * 1.5, GOLD, Math.max(1, r * 0.015));
+  b.ticks(x, y, big * 1.62, 72, (i) => big * (i % 6 ? 0.12 : 0.22), GOLD, Math.max(1, r * 0.015), seconds * 0.05);
 }

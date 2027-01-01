@@ -1,11 +1,12 @@
 /** What was chosen last, on this device */
 import { MUSIC_IDS, type Music } from './music/musics.ts';
+import { DESIGNS, type Design } from './view/look.ts';
 import { SPHERE_LOOKS, type SphereLook } from './view/spheres.ts';
 import { GRADES, LENGTHS, MAPS, MODES, MOST_PLAYERS, type Grade, type Length, type Mode } from './sim/index.ts';
 
-export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; mode: Mode; map: string | null; /** 0 to 5 */ volume: number; /** From the design lab */ spheres: SphereLook; music: Music }
+export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; mode: Mode; map: string | null; /** 0 to 5 */ volume: number; /** From the design lab */ design: Design; spheres: SphereLook; music: Music }
 export const FILLS: readonly number[] = [0, 2, 3, 4, 5, 6, 7, 8];
-const KEY = 'sidera', DEFAULT: Options = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, spheres: 'plain', music: 'before' };
+const KEY = 'sidera', DEFAULT: Options = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, design: 'chart', spheres: 'plain', music: 'before' };
 
 /** From the store anything may come */
 export function checked(from: unknown): Options {
@@ -17,6 +18,7 @@ export function checked(from: unknown): Options {
     mode: MODES.includes(o.mode as Mode) ? (o.mode as Mode) : DEFAULT.mode,
     map: MAPS.some((m) => m.id === o.map) ? (o.map as string) : null,
     volume: [0, 1, 2, 3, 4, 5].includes(o.volume as number) ? (o.volume as number) : DEFAULT.volume,
+    design: DESIGNS.includes(o.design as Design) ? (o.design as Design) : DEFAULT.design,
     spheres: SPHERE_LOOKS.includes(o.spheres as SphereLook) ? (o.spheres as SphereLook) : DEFAULT.spheres,
     music: MUSIC_IDS.includes(o.music as Music) ? (o.music as Music) : DEFAULT.music,
   };

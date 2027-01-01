@@ -4,7 +4,7 @@
  */
 import { DASH, RATE } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
-import { COMET, FIRE, INK, lighter } from './look.ts';
+import { COMET, FIRE, lighter } from './look.ts';
 import type { SeenStar } from './scene.ts';
 
 /** Seconds until a dash has become bright and dark again */
@@ -196,7 +196,7 @@ export function figure(b: Brush, star: SeenStar): void {
   // A press that did nothing was heard: the rim becomes wider for a moment
   const wide = rim * (1 + star.heard) * size;
   b.faint(star.grown, () => {
-    b.disc(x, y, (head + edge) * size, INK.dark);
+    b.disc(x, y, (head + edge) * size, b.ink.dark);
     b.disc(x, y, head * size, lighter(color, Math.round(light * 10) * 0.042));
     b.ring(x, y, head * size - wide / 2, lighter(color, 0.8), wide);
   });

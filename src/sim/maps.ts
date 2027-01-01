@@ -8,6 +8,8 @@ import { RATE, SKY, type Sky } from './numbers.ts';
 
 export interface PlanetPlan {
   x: number; y: number; size: number; field: number;
+  /** What it is, where its field would say something else: small ones are moons, large ones suns (src/view/space.ts). Only for the picture, no rule asks. */
+  kind?: 'sun' | 'planet' | 'moon';
   /** Goes around x, y as far as this, once in so many seconds. Less than 0: the other way. at: where it begins, in turns. */
   path?: {
     x: number; y: number; seconds: number; at: number;
@@ -37,14 +39,14 @@ export const MAPS: readonly MapPlan[] = [
   // One large planet in the middle, and four small ones that go around it on a wide ring
   {
     id: 'crown',
-    planets: [{ x: 80, y: 45, size: 4.5, field: 19 }, ...[1, 3, 5, 7].map((at) => ({ x: 80, y: 45, size: 2, field: 10, path: { x: 58, y: 34, seconds: 40, at: at / 8 } }))],
+    planets: [{ x: 80, y: 45, size: 4.5, field: 19, kind: 'sun' }, ...[1, 3, 5, 7].map((at) => ({ x: 80, y: 45, size: 2, field: 10, path: { x: 58, y: 34, seconds: 40, at: at / 8 } }))],
     rings: 1,
     circling: [{ planet: 0, count: 3, radius: 16 }],
   },
   // Two equal ones that circle around the middle between them. Their fields always overlap: one can change over.
   {
     id: 'twins',
-    planets: [{ ...circle(80, 45, 18, 32, 0), size: 3, field: 24 }, { ...circle(80, 45, 18, 32, 0.5), size: 3, field: 24 }, { x: 18, y: 18, size: 1.5, field: 11 }, { x: 142, y: 72, size: 1.5, field: 11 }],
+    planets: [{ ...circle(80, 45, 18, 32, 0), size: 3, field: 24, kind: 'sun' }, { ...circle(80, 45, 18, 32, 0.5), size: 3, field: 24, kind: 'sun' }, { x: 18, y: 18, size: 1.5, field: 11 }, { x: 142, y: 72, size: 1.5, field: 11 }],
     rings: 1,
   },
   // A planet with moons that have fields of their own
@@ -97,7 +99,7 @@ export const MAPS: readonly MapPlan[] = [
   // A tiny planet with a large field goes around a giant with a small one
   {
     id: 'unequal',
-    planets: [{ x: 80, y: 45, size: 1.25, field: 16, path: { x: 46, y: 27, seconds: 36, at: 0.5 } }, { x: 80, y: 45, size: 7.5, field: 15.5 }],
+    planets: [{ x: 80, y: 45, size: 1.25, field: 16, kind: 'planet', path: { x: 46, y: 27, seconds: 36, at: 0.5 } }, { x: 80, y: 45, size: 7.5, field: 15.5, kind: 'sun' }],
     rings: 1,
     circling: [{ planet: 1, count: 1, radius: 12 }],
   },
@@ -117,7 +119,7 @@ export const MAPS: readonly MapPlan[] = [
   // A large one, a medium one around it, and a small one around that: three turns of the small one are one of the medium one, so it never gets between the two where the sky is low
   {
     id: 'earth',
-    planets: [{ x: 80, y: 45, size: 5, field: 17 }, { x: 80, y: 45, size: 2.25, field: 10.5, path: EARTH }, { x: 80, y: 45, size: 1.25, field: 7, path: { ...EARTH, moon: { radius: 13.5, times: 3, at: 0.25 } } }],
+    planets: [{ x: 80, y: 45, size: 5, field: 17, kind: 'sun' }, { x: 80, y: 45, size: 2.25, field: 10.5, kind: 'planet', path: EARTH }, { x: 80, y: 45, size: 1.25, field: 7, kind: 'moon', path: { ...EARTH, moon: { radius: 13.5, times: 3, at: 0.25 } } }],
     rings: 1,
   },
 ];

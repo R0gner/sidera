@@ -153,6 +153,11 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .home .strip { gap: 4px; padding: 3px 2px; }
   .row .value { width: 6.4em; }
 }
+/* The double frames belong to old sheets, the other designs have one thin line: DESIGNS in src/view/look.ts */
+.ship .sheet, .glow .sheet, .poster .sheet, .ship .glory, .glow .glory, .poster .glory, .ship .start, .glow .start, .poster .start { outline: none; }
+.ship .sheet, .glow .sheet { border-color: var(--line); }
+.ship .sheet, .ship .start, .ship .glory, .glow .sheet, .glow .start, .glow .glory { border-radius: 4px; }
+.poster .sheet, .poster .start, .poster .glory { border-width: 3px; border-radius: 10px; }
 /* Lying phones: everything close together */
 @media (max-height: 480px) {
   .sides .place { gap: 0 .3em; line-height: 1.15; }
@@ -173,6 +178,8 @@ div.home { display: flex; align-items: center; justify-content: center; gap: cal
   .sheet.lab { max-width: calc(100% - 2 * var(--corner)); }
 }
 @media (max-height: 400px) {
+  .sample { height: 5.4em; }
+  .lab .hint { display: none; }
   .home .strip { padding: 1px 4px; }
   .row .value { width: 6.4em; }
   div.home { gap: 10px; padding: 2px 8px; }
