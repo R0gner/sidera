@@ -1,16 +1,23 @@
 /* Colours come from src/view/look.ts as variables, here are only places and sizes. One unit, --u, fits both a phone in a hand and a screen that is read from 4 metres away. */
 /* The same letters on every device, whatever it has itself: src/ui/fonts/README.md. main.ts waits for them. */
+@font-face { font-family: Jost; font-weight: 100 900; font-display: swap; src: url(./fonts/jost.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Jost; font-weight: 100 900; font-display: swap; src: url(./fonts/jost-more.woff2) format('woff2'); unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: swap; ascent-override: 100%; descent-override: 32%; src: url(./fonts/baloo.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: swap; ascent-override: 100%; descent-override: 32%; src: url(./fonts/baloo-more.woff2) format('woff2'); unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: Oxanium; font-weight: 200 800; font-display: swap; src: url(./fonts/oxanium.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Oxanium; font-weight: 200 800; font-display: swap; src: url(./fonts/oxanium-more.woff2) format('woff2'); unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0; }
 @font-face { font-family: Alegreya; font-weight: 400 900; font-display: swap; src: url(./fonts/alegreya.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
 @font-face { font-family: Alegreya; font-weight: 400 900; font-display: swap; src: url(./fonts/alegreya-more.woff2) format('woff2'); unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0; }
 @font-face { font-family: Fell; font-display: swap; src: url(./fonts/fell.woff2) format('woff2'); }
-:root { --font: Alegreya, serif; --head: Fell, Alegreya, serif; --tap: max(44px, min(6.3vh, 5vw)); --u: max(16px, min(2.7vh, 2vw)); }
+:root { --font: Jost, sans-serif; --head: Jost, sans-serif; --heavy: 600; --tap: max(44px, min(6.3vh, 5vw)); --u: max(16px, min(2.7vh, 2vw)); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--night); color: var(--ink); font: 500 var(--u)/1.25 var(--font); font-variant-numeric: lining-nums; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 h1, h2, p, ul { margin: 0; padding: 0; }
-h1, h2 { font-family: var(--head); font-weight: 400; }
+h1, h2 { font-family: var(--head); font-weight: var(--heavy); }
+h2 { text-wrap: balance; }
 h1 { font-size: 2.6em; line-height: 1; letter-spacing: .02em; }
 h2 { font-size: 1.9em; line-height: 1.1; }
 .icon { width: 1.4em; height: 1.4em; flex: none; display: block; }
@@ -62,7 +69,7 @@ kbd .icon { width: 1.1em; height: 1.1em; }
 .above .strip { visibility: hidden; }
 .match #page, .done #page, .above #page { top: 0; right: 0; bottom: 0; left: 0; }
 
-div.home { display: grid; grid-template: 'left right' auto 'into right' auto / minmax(0, 1fr) minmax(min-content, 1fr); max-width: 53.4em; align-items: center; align-content: center; justify-content: center; gap: calc(var(--u) * .3) calc(var(--u) * 2); width: 100%; padding: 6px calc(var(--u) * .8); }
+div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(min-content, 1fr); max-width: 53.4em; align-items: center; align-content: center; justify-content: center; gap: calc(var(--u) * .3) calc(var(--u) * 2); width: 100%; padding: 6px calc(var(--u) * .8); }
 .left { grid-area: left; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * .8); }
 .right { grid-area: right; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .how { list-style: none; display: flex; flex-direction: column; gap: .6em; }
@@ -75,8 +82,8 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 .does > * { grid-area: 1 / 1; justify-content: center; }
 .does .off { visibility: hidden; }
 .go { display: flex; flex-direction: column; gap: .3em; }
-.prompt { font-family: var(--head); font-size: 1.6em; line-height: 1.1; color: var(--lit); min-height: calc(var(--tap) + 4px); display: flex; align-items: center; justify-content: center; text-align: center; }
-.start { position: relative; overflow: hidden; width: 100%; min-height: calc(var(--tap) + 4px); font-family: var(--head); font-size: 1.6em; line-height: 1.1; border: 1.5px solid var(--ink); outline: 1.5px solid var(--ink); outline-offset: 4px; }
+.prompt { font-family: var(--head); font-weight: var(--heavy); font-size: 1.6em; line-height: 1.1; color: var(--lit); min-height: calc(var(--tap) + 4px); display: flex; align-items: center; justify-content: center; text-align: center; }
+.start { position: relative; overflow: hidden; width: 100%; min-height: calc(var(--tap) + 4px); font-family: var(--head); font-weight: var(--heavy); font-size: 1.6em; line-height: 1.1; border: 1.5px solid var(--ink); outline: 1.5px solid var(--ink); outline-offset: 4px; }
 /* Everything that has a frame has the double one of old sheets */
 .start::before, .sheet.done .item.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--lit); opacity: .45; transform: scaleX(var(--held, 0)); transform-origin: left; }
 .start span { position: relative; }
@@ -91,7 +98,10 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 /* Where the difficulty stands while there are computer players */
 .room { min-height: calc(var(--tap) + 4px); }
 .row .value { flex: 0 0 auto; width: 7.6em; font-weight: 700; text-align: center; }
-.home .into { grid-area: into; width: 100%; }
+/* The ways to other pages, smaller than what belongs to the match. Above the rows, in the area way, is the place of a switch between ways to play (#40). */
+.more { grid-area: more; display: flex; gap: 0 1.2em; min-width: 0; }
+.more .item { flex: 1 1 0; min-width: 0; min-height: var(--tap); font-weight: 500; color: var(--quiet); border-color: transparent; }
+.more .item.on { color: var(--ink); }
 .turn { flex: none; width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center; }
 
 .sheet { background: var(--night); border: 1.5px solid var(--print); outline: 1.5px solid var(--print); outline-offset: -8px; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); display: flex; flex-direction: column; gap: calc(var(--u) * .6); text-align: center; max-width: calc(100% - 12px);  animation: come .35s ease-out; }
@@ -105,19 +115,21 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 /* The design lab: what a setting looks like, above its rows. Painted by sampler() in src/view/draw.ts. */
 .lab .choices, .sample { width: 30em; max-width: 100%; }
 .sample { position: static; height: 7.4em; }
+/* Somebody has reached it */
+.sheet.done .goal { display: none; }
 .sheet.done .choices { flex-direction: row; }
 /* Beside each other, so that there is room for whoever has won above it */
-@media (min-width: 621px) { .sheet.done .standing { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(var(--rows), auto); grid-auto-flow: column; width: min(44em, 86vw); } .sheet.done .goal { grid-column: 1 / -1; } .sheet.done .line .name { width: 6.2em; } }
+@media (min-width: 621px) { .sheet.done .standing { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; width: min(44em, 86vw); } .sheet.done .line .name { width: 6.2em; } }
 .sheet.done .choices .item { position: relative; overflow: hidden; flex: 1 1 0; z-index: 0; }
 .sheet.done .item.on::before { z-index: -1; }
 /* Where the fewest stars are: titleAt() in layout.ts */
 .title { position: fixed; transform: translate(-50%, -50%); font-family: var(--head); font-size: 1.35em; line-height: 1.15; white-space: nowrap; }
 
-.standing { position: relative; display: grid; grid-template-columns: 1fr; gap: .15em 2em; width: min(28em, 84vw); }
+.standing { font-variant-numeric: lining-nums tabular-nums; position: relative; display: grid; grid-template-columns: 1fr; gap: .15em 2em; width: min(28em, 84vw); }
 .goal { color: var(--quiet); }
 .line { position: relative; display: flex; align-items: center; gap: .5em; text-align: left; }
 .standing .line .comet { margin: 0; position: static; width: 3.3em; height: 1.1em; }
-.line .name { width: 8em; overflow-wrap: anywhere; font-weight: 700; }
+.line .name { width: 9.6em; overflow-wrap: anywhere; font-weight: 700; }
 .line .bar { flex: 1; height: .5em; border: 1px solid var(--line); overflow: hidden; }
 .line .bar i { display: block; height: 100%; width: 100%; background: var(--own); transform-origin: left; }
 .line .bar i.full { background: var(--lit); }
@@ -133,14 +145,15 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 /* The sun stands above the title, and both columns below it: emblemOf() in src/view/brush.ts */
 @media (min-height: 600px) and (min-width: 900px) {
   .ends .right { gap: 4px; }
+  .ends .right .item, .ends .room { min-height: calc(var(--tap) + 2px); }
   .ends div.home { padding-top: 35vh; column-gap: calc(var(--u) * 2.6); }
-  .ends.home h1 { position: fixed; left: 0; right: 0; top: 37.5vh; text-align: center; font-size: 11.5vh; }
-  .ends .left { gap: calc(var(--u) * 1.1); }
+  .ends.home h1 { position: fixed; left: 0; right: 0; top: 36.5vh; text-align: center; font-size: 10.5vh; }
+  .ends .left { gap: calc(var(--u) * .7); }
   .ends.home .row .value { width: 9.2em; }
 }
 /* Upright phones */
 @media (max-width: 620px) and (min-height: 401px) {
-  div.home { grid-template: 'left' auto 'right' auto 'into' auto / minmax(0, 26em); gap: 6px; padding: 4px 10px; }
+  div.home { grid-template: 'left' auto 'way' auto 'right' auto 'more' auto / minmax(0, 26em); gap: 6px; padding: 4px 10px; }
   .left, .right { gap: 4px; }
   .home h1 { text-align: center; font-size: 2em; }
   .how { gap: .15em; line-height: 1.15; }
@@ -156,6 +169,8 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
   .home .place .icon { width: 1.1em; height: 1.1em; }
   .home .strip { gap: 4px; padding: 3px 2px; }
   .row .value { width: 6.4em; }
+  .line .name { width: 8em; }
+  .sheet.over h2 { font-size: 1.5em; }
 }
 /* The double frames belong to old sheets, the other designs have one thin line: DESIGNS in src/view/look.ts */
 .ship .sheet, .glow .sheet, .poster .sheet, .ship .glory, .glow .glory, .poster .glory, .ship .start, .glow .start, .poster .start { outline: none; }
@@ -176,13 +191,23 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
   .item, .room { min-height: var(--tap); border-width: 1px; }
   .turn { margin: -1px 0; }
   .standing { grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(var(--rows), auto); grid-auto-flow: column; width: min(46em, 88vw); }
+  .sheet.done .standing { grid-template-rows: repeat(var(--rows), auto); }
+  .sheet.done .hint { display: none; }
   .standing .goal { grid-column: 1 / -1; }
   .standing .name { width: 6.2em; }
   .sheet { padding: 13px 20px; gap: 6px; outline-offset: -6px; }
+  .sample { height: 5em; }
+  .lab .choices { gap: 0; }
   .sheet.lab { max-width: calc(100% - 2 * var(--corner)); }
 }
 @media (max-height: 400px) {
-  .sample { height: 5.4em; }
+  /* Five rows are as high as the window: what is above them elsewhere is beside them here */
+  div.home { grid-template: 'way right' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(min-content, 1fr); }
+  .sample { height: 3.4em; }
+  .sheet.done { bottom: 4px; padding: 8px 20px; }
+  .left, .right { gap: 1px; }
+  .how { gap: 0; line-height: 1.05; }
+  .home .hint { display: none; }
   .lab .hint { display: none; }
   .home .strip { padding: 1px 4px; }
   .row .value { width: 6.4em; }
@@ -193,9 +218,10 @@ div.home { display: grid; grid-template: 'left right' auto 'into right' auto / m
 }
 /* Small windows: the comet beside the key, the name below. No room for what closes a place, there one taps past the last tail. */
 /* Five rows, what to do and the button need all of a small upright window. The name of the game is in its tab. */
-@media (max-width: 620px) and (max-height: 699px) { .ends.home h1 { display: none; } .ends div.home { gap: 2px 10px; padding: 0 8px; } .ends .left, .ends .right { gap: 2px; } }
+@media (max-width: 620px) and (max-height: 699px) { .ends.home h1 { display: none; } .ends div.home { gap: 2px 10px; padding: 0 8px; } .ends .left, .ends .right { gap: 2px; } .how .icon { width: 1.1em; height: 1.1em; } .sample { height: 5em; } }
+@media (max-width: 620px) and (max-height: 599px) { .home .hint { display: none; } }
 @media (max-height: 400px), (max-width: 620px) and (max-height: 699px) {
-  .leave { display: none; }
+  .leave, .sheet.done .hint { display: none; }
   .ends .place { gap: 0 .3em; line-height: 1.05; }
   .ends .comet { width: 2.5em; height: 1em; margin: 0; }
   .ends.home .place .name { order: 1; flex: 0 0 100%; text-align: center; }

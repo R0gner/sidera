@@ -1,13 +1,13 @@
 /** What was chosen last, on this device */
 import { MUSIC_IDS, type Music } from './music/musics.ts';
-import { DESIGNS, type Design } from './view/look.ts';
+import { DESIGNS, FACE_IDS, type Design, type Face } from './view/look.ts';
 import { SPHERE_LOOKS, type SphereLook } from './view/spheres.ts';
 import { GRADES, LENGTHS, MAPS, MODES, MOST_PLAYERS, type Grade, type Length, type Mode } from './sim/index.ts';
 
-export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; mode: Mode; map: string | null; /** 0 to 5 */ volume: number; /** From the design lab */ design: Design; spheres: SphereLook; music: Music }
+export interface Options { /** Computer players take places until there are so many stars, 0: none of them */ fill: number; grade: Grade; length: Length; mode: Mode; map: string | null; /** 0 to 5 */ volume: number; /** From the design lab */ design: Design; spheres: SphereLook; face: Face; music: Music }
 export const FILLS: readonly number[] = [0, 2, 3, 4, 5, 6, 7, 8];
 const KEY = 'sidera';
-export const DEFAULT: Readonly<Options> = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, design: 'poster', spheres: 'moons', music: 'before' };
+export const DEFAULT: Readonly<Options> = { fill: 4, grade: 'medium', length: 'normal', mode: 'normal', map: null, volume: 3, design: 'poster', spheres: 'moons', face: 'jost', music: 'before' };
 /** Until the second form everything was written down, also what nobody had chosen: in the first one these two say nothing */
 const FORM = 2, UNCHOSEN = { design: 'chart', spheres: 'plain' } as const;
 
@@ -24,6 +24,7 @@ export function checked(from: unknown): Options {
     volume: [0, 1, 2, 3, 4, 5].includes(o.volume as number) ? (o.volume as number) : DEFAULT.volume,
     design: DESIGNS.includes(o.design as Design) ? (o.design as Design) : DEFAULT.design,
     spheres: SPHERE_LOOKS.includes(o.spheres as SphereLook) ? (o.spheres as SphereLook) : DEFAULT.spheres,
+    face: FACE_IDS.includes(o.face as Face) ? (o.face as Face) : DEFAULT.face,
     music: MUSIC_IDS.includes(o.music as Music) ? (o.music as Music) : DEFAULT.music,
   };
 }

@@ -42,7 +42,7 @@ test('a match with a controller, a phone and the keyboard, to the result and bac
     await pressed('Ada', () => lobby.page().keyboard.press('g'));
     await frame.evaluate(() => { const g = (window as unknown as Inside).sidera; while (g.match!.phase !== 'done') g.skip(1); });
     await expect.poll(() => lobby.results.length).toBe(1);
-    await expect(page.getByText(/hat gewonnen!/)).toBeVisible();
+    await expect(page.locator('.glory')).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
     // Going back opens the menu, and from there it is one more press into the lobby. Held for a moment: a short tap can get lost between two late pictures of the celebration.
     await lobby.press('Ben', 'x', 400);
@@ -81,7 +81,8 @@ test('eight with long names fit on every page', async ({ browser }) => {
   try {
     const frame = await lobby.frame();
     expect(surfaceText(await lobby.surface())).toBe('');
-    await frame.evaluate(() => { const g = (window as unknown as Inside).sidera; g.start(); while (g.match!.phase !== 'over') g.skip(1); g.match!.left = 1e6; g.resized(); });
+    await frame.evaluate(() => { const g = (window as unknown as Inside).sidera; g.start(); while (g.match!.phase !== 'over') g.skip(1); g.match!.left = 1e6; g.skip(220); g.still = 1e6; g.resized(); });
+    // The points have arrived: whoever overtakes passes above the others
     expect(surfaceText(await lobby.surface())).toBe('');
     lobby.check();
   } finally { await lobby.close(); }
