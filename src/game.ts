@@ -6,10 +6,11 @@ import { keep, takeKept, type Kept } from './kept.ts';
 import { Input, type Down, type What } from './input.ts';
 import { FILLS, load, save, type Options } from './options.ts';
 import { colorsOf, Seats, type Sitting } from './seats.ts';
-import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
+import { createMatch, GLORY, goalOf, GRADES, joinMatch, leaderOf, leaveMatch, LENGTHS, MAPS, MODES, NOBODY, RATE, resumeMatch, standingOf, stepMatch, type Grade, type Happening, type Length, type Match } from './sim/index.ts';
 import type { Sound } from './sound.ts';
 import { anyTail, nextTail, Tails, whoIs } from './tails.ts';
 import { layoutOf, placesAt, type Layout } from './ui/layout.ts';
+import { toward, type Spot, type Way } from './ui/ways.ts';
 import type { Update } from './update.ts';
 import { draw, type Looks, type Margin, type Shown } from './view/draw.ts';
 import { TAIL_NAMES } from './view/figure.ts';
@@ -26,7 +27,7 @@ const QUIET = 1.5, NEWS = 5;
 export type Page = 'home' | 'match' | 'done';
 export type Above = 'menu' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
-export interface Item { id: string; text: string; value?: string; press?: () => void; turn?: (by: 1 | -1) => void }
+export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void }
 
 export class Game {
   page: Page = 'home';
@@ -62,6 +63,8 @@ export class Game {
   private touched = 0;
   private result = '';
   private looks: Looks[] = [];
+  /** Where the things lie that can be chosen, in their order, says src/ui/pages.ts as well */
+  spots: Spot[] = [];
   /** Where the comets of the places are on the first page, says src/ui/pages.ts */
   shown: Shown[] = [];
   private readonly tails = new Tails();
@@ -125,6 +128,8 @@ export class Game {
   private show(): void {
     if (this.match) this.match.shape = innerWidth / innerHeight;
     this.layout = layoutOf(innerWidth, innerHeight, this.page === 'home', this.match?.world.sky);
+    // Something may have gone, as the difficulty with the last computer player
+    this.chosen = Math.max(0, Math.min(this.chosen, this.items.length - 1));
     this.changed();
   }
   /** What stands at the edge of the sky, behind everything that moves */
@@ -163,10 +168,12 @@ export class Game {
     if (this.page === 'match') return [];
     const maps: (string | null)[] = [null, ...MAPS.map((m) => m.id)];
     return [
-      { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
-      { id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) },
+      // How one plays comes first. The last row is only there while a computer player is, so nothing moves when it comes or goes.
+      { id: 'mode', text: t.rows.mode, value: t.modes[o.mode], note: t.about[o.mode], turn: (by) => this.set({ mode: round(MODES, o.mode, by) }) },
       { id: 'length', text: t.rows.length, value: t.to(t.lengths[o.length], goalOf(Math.max(2, this.lineup.length), o.length)), turn: (by) => this.set({ length: round(Object.keys(LENGTHS) as Length[], o.length, by) }) },
       { id: 'map', text: t.rows.map, value: o.map ? t.maps[o.map]! : t.mixed, turn: (by) => this.set({ map: round(maps, o.map, by) }) },
+      { id: 'fill', text: t.rows.fill, value: o.fill ? t.upTo(o.fill) : t.none, turn: (by) => this.set({ fill: round(FILLS, o.fill, by) }) },
+      ...(this.lineup.some((p) => p.bot) ? [{ id: 'grade', text: t.rows.grade, value: t.grades[o.grade], turn: (by: 1 | -1) => this.set({ grade: round(Object.keys(GRADES) as Grade[], o.grade, by) }) }] : []),
     ];
   }
 
@@ -174,7 +181,7 @@ export class Game {
 
   start(): void {
     if (!this.ready) return;
-    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
+    this.match = createMatch(this.lineup, { length: this.options.length, map: this.options.map, mode: this.options.mode }, Math.floor(Math.random() * 2 ** 32), innerWidth / innerHeight);
     this.result = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.behind = this.still = this.alone = 0;
     this.sound.menu(true);
@@ -256,11 +263,16 @@ export class Game {
     this.chosen = i;
     this.does(by ? (by === 1 ? 'right' : 'left') : 'ok');
   }
+  private choose(way: Way): void {
+    const to = toward(this.spots, this.chosen, way);
+    if (to === this.chosen) return;
+    this.chosen = to; this.sound.menu(false);
+  }
   private does(what: What): void {
     const { items } = this, item = items[this.chosen];
     switch (what) {
-      case 'up': case 'down': if (items.length) { this.chosen = (this.chosen + (what === 'up' ? items.length - 1 : 1)) % items.length; this.sound.menu(false); } break;
-      case 'left': case 'right': if (item?.turn) { item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); } break;
+      case 'up': case 'down': if (items.length) this.choose(what); break;
+      case 'left': case 'right': if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
       case 'ok': if (item?.press) { this.sound.menu(true); item.press(); } break;
       case 'back': case 'menu': if (this.above) this.goOn(); else this.pause(); return;
     }

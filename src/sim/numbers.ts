@@ -72,6 +72,20 @@ export const SUPPLY = {
 /** Steps between two new spheres, by how many stars have begun the round */
 export const paceOf = (stars: number): number => seconds(SUPPLY.every - SUPPLY.less * stars);
 
+/** How one plays. billiards: everything bounces off everything, see billiards.ts. */
+export const MODES = ['normal', 'billiards'] as const;
+export type Mode = (typeof MODES)[number];
+export const BILLIARDS = {
+  /** What a sphere gets of the flight of whoever pushes it, and how quick it is at most then. A dash pushes harder, because it is quicker. */
+  push: 0.9, most: 60,
+  /** So much of what is quicker than the usual drift is left after a second */
+  slows: 0.35,
+  /** So often somebody changes their way in one step at most */
+  turns: 2,
+  /** What lies nearly still gets so much quicker in each step */
+  wakes: 1.02,
+} as const;
+
 /** The wave with which the spheres of whoever is out go over to somebody else, until it has reached them all */
 export const HEIR = { speed: 75 } as const;
 

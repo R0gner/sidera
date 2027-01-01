@@ -4,6 +4,8 @@ One screen, one sky, one to eight people, and everybody has exactly one button.
 
 Everybody is a small star that never stops. Inside the field of a planet the button holds on, and pressed again it lets go. Outside it is a dash in which nothing can hurt you. Free spheres become yours when you fly through them, those of others put you out, and then yours go to whoever owned that one. More and more spheres come into the sky. The last star in it wins the round.
 
+**Collision course** is the harder mode, in the first row of the first page: everything bounces off everything. Spheres knock each other away, and whoever flies into one that is free or their own bounces off it and sends it flying. Those of others still put you out.
+
 ```
 npm install
 npm run dev            # http://localhost:5207

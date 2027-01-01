@@ -1,7 +1,7 @@
 /** Nothing that is drawn shakes, jumps or flickers, at any picture rate: https://github.com/R0gner/couchgames/blob/main/docs/check.md */
 import { check, textOf, type Happened, type Subject, type Thing } from 'couchgames-sdk/check';
 import { expect, test } from 'vitest';
-import { createMatch, RATE, RING, SKY, stepMatch, type Happening } from '../../src/sim/index.ts';
+import { createMatch, RATE, RING, SKY, stepMatch, type Happening, type Mode } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
 
 const inPicture = (x: number, y: number): readonly [number, number] => [x / SKY.width, y / SKY.height];
@@ -15,12 +15,12 @@ const about = (e: Happening): string[] => {
   return ids;
 };
 
-interface Setup { players: number; map: string }
+interface Setup { players: number; map: string; mode?: Mode }
 const subject: Subject = {
   name: 'sidera',
   step: 1000 / RATE,
   begin({ seed, setup }) {
-    const { players, map } = setup as Setup, scene = new Scene(), match = createMatch(Array.from({ length: players }, (_, place) => ({ place, bot: 'hard' })), { length: 'long', map }, seed);
+    const { players, map, mode = 'normal' } = setup as Setup, scene = new Scene(), match = createMatch(Array.from({ length: players }, (_, place) => ({ place, bot: 'hard' })), { length: 'long', map, mode }, seed);
     let behind = 0, happened: Happening[] = [], round = 0;
     const step = (): void => { scene.before(match); const events = stepMatch(match, []); scene.happened(events, match); happened.push(...events); };
     return {
@@ -43,7 +43,7 @@ const subject: Subject = {
       },
     };
   },
-  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
+  plays: Object.fromEntries(([['two', { players: 2, map: 'hole' }], ['four', { players: 4, map: 'moons' }], ['eight', { players: 8, map: 'belt' }], ['billiards', { players: 8, map: 'wanderers', mode: 'billiards' }]] as const).map(([name, setup], i) => [name, { game: 'sidera', version: '1', seed: i + 3, steps: 1500, setup, inputs: [] }])),
   kinds: { planet: {}, ring: {}, star: {}, sphere: {}, wave: { rare: true, jump: Infinity, back: Infinity } },
   counts: { spheres: 120 },
   exceptions: [],

@@ -5,10 +5,11 @@ export const en = {
   press: 'Any key or button joins', tap: 'Tap a place to join', one: 'One more is needed',
   start: 'Start', hold: 'or hold your button', tapHold: 'Tap your button: another tail. Hold: start.', pressTail: 'Tap your button: another tail', tapTail: 'Tap your place: another tail', leave: 'Leave', leaves: (name: string) => `${name} leaves`, again: 'Again', change: 'Change',
   free: 'Free', computer: 'Computer',
-  rows: { fill: 'Computer players', grade: 'Difficulty', length: 'Length', map: 'Map', volume: 'Volume' },
+  rows: { fill: 'Computer players', grade: 'Difficulty', mode: 'Mode', length: 'Length', map: 'Map', volume: 'Volume' },
   none: 'none', upTo: (n: number) => `up to ${n}`,
   grades: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   lengths: { short: 'Short', normal: 'Normal', long: 'Long' },
+  modes: { normal: 'Normal', billiards: 'Collision course' }, about: { normal: 'Free flight', billiards: 'It all bounces' },
   to: (length: string, points: number) => `${length}, to ${points}`,
   mixed: 'Always another',
   maps: {

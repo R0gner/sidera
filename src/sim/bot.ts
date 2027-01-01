@@ -2,6 +2,7 @@
  * Computer players. They see what everybody sees, look ahead along the two ways there are, pressing now or not, and take the better one.
  * What makes them weaker: they think less often, their finger is slower, they look less far, and they are wrong about places.
  */
+import { isDeadly } from './billiards.ts';
 import { atan2, cos, hypot, sin } from './math.ts';
 import { DASH, GRADES, RATE, RING, SPHERE, STAR, type Grade, type Skill } from './numbers.ts';
 import { createRng, random, type Rng } from './rng.ts';
@@ -43,6 +44,9 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
   // Where it believes the spheres to be, the same for the whole way
   const ringed = world.rings.map((r) => Math.min(4, 0.6 * spheres.filter((s) => s.owner !== star.id && hypot(s.x - r.x, s.y - r.y) < RING.reach).length)), nearest = world.rings.map(() => Infinity);
   const off = spheres.map(() => (random(rng) < skill.blind ? NaN : (random(rng) - 0.5) * 2 * skill.wrong)), taken = new Set<number>();
+  // In billiards it reckons with what it bounces off first, and no further: where all of it flies then nobody knows
+  const balls = world.mode === 'billiards', isIn = (place: number): boolean => !left.has(place);
+  let turns = 0;
   for (let t = STRIDE; t <= skill.ahead; t += STRIDE) {
     const time = t / RATE, weight = 1 - (0.6 * t) / skill.ahead;
     if (hold !== NOBODY) {
@@ -70,7 +74,7 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
     dash -= STRIDE;
     for (let i = 0; i < spheres.length; i++) {
       const s = spheres[i]!, wrong = off[i]!;
-      if (s.owner === star.id || left.has(s.owner) || wrong !== wrong) continue;
+      if (wrong !== wrong || (!balls && (s.owner === star.id || left.has(s.owner)))) continue;
       let sx: number, sy: number;
       if (s.around !== NOBODY) {
         const p = planets[s.around]!, a = s.angle + (s.spin * ((SPHERE.slow + SPHERE.quick) / 2) * time) / s.radius;
@@ -82,6 +86,15 @@ function worth(world: World, star: Star, presses: boolean, skill: Skill, rng: Rn
       }
       const ex = sx + wrong - x, ey = sy - wrong - y, far = ex * ex + ey * ey;
       if (far > 49) continue;
+      const bounces = balls && turns < 2 && far < BOTH * BOTH && !taken.has(i) && !isDeadly({ owner: s.owner, young: Math.max(0, s.young - t) }, { id: star.id, dash: Math.max(0, dash + STRIDE) }, isIn);
+      if (bounces) {
+        turns++;
+        const length = Math.sqrt(far) || 1, nx = ex / length, ny = ey / length, into = dx * nx + dy * ny;
+        if (hold !== NOBODY) spin = spin === 1 ? -1 : 1;
+        if (hold === NOBODY && into > 0) { dx -= 2 * into * nx; dy -= 2 * into * ny; }
+        if (s.owner !== NOBODY) { taken.add(i); continue; }
+      }
+      if (s.owner === star.id || left.has(s.owner)) continue;
       if (s.owner === NOBODY) {
         if (far < BOTH * BOTH && !taken.has(i)) { taken.add(i); value += 1.2 * weight; }
         continue;

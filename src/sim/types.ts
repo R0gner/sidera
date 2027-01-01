@@ -1,5 +1,5 @@
 /** What the rules know, all of it plain data. Whoever draws or sounds only reads it. */
-import type { Grade, Length, Sky } from './numbers.ts';
+import type { Grade, Length, Mode, Sky } from './numbers.ts';
 import type { Rng } from './rng.ts';
 
 export const NOBODY = -1;
@@ -34,7 +34,7 @@ export interface Ring { id: number; x: number; y: number; draw: number; stay: nu
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
 export interface World {
-  map: string;
+  map: string; mode: Mode;
   /** It stays like this for the whole round */
   sky: Sky;
   tick: number; rng: Rng;
@@ -53,6 +53,8 @@ export type Happening =
   | { type: 'release' | 'dash' | 'refused' | 'win'; star: number }
   /** planet: what it bounced off, NOBODY for the edge of the sky */
   | { type: 'bounce'; star: number; planet: number; x: number; y: number }
+  /** Somebody has bounced off a sphere, and it flies off. Only in the mode billiards. */
+  | { type: 'push'; star: number; sphere: number; x: number; y: number }
   | { type: 'bump'; star: number; other: number; x: number; y: number }
   | { type: 'take'; star: number; sphere: number; x: number; y: number; from: number }
   /** by: whose sphere it was, NOBODY for a black hole or somebody who has left */
@@ -75,7 +77,7 @@ export interface Player {
   /** All that was possible until now, for the points of the lobby: 100 for every round */
   share: number;
 }
-export interface Settings { length: Length; /** The id of a map, or null for another one every round */ map: string | null }
+export interface Settings { length: Length; /** The id of a map, or null for another one every round */ map: string | null; /** Normal if it is not there */ mode?: Mode }
 export interface Match {
   settings: Settings; rng: Rng; goal: number;
   /** Width by height of what it is shown in, for the sky of the next round. Whoever shows the match keeps it up to date. */

@@ -98,6 +98,7 @@ export class Pages {
     this.lines = [];
     this.page.replaceChildren(...this.content(match));
     this.measure();
+    game.spots = Array.from(this.page.querySelectorAll('.item'), (e) => e.getBoundingClientRect());
     game.shown = page === 'home' && !above ? this.cards.flatMap((card, place) => { const at = card.querySelector('.comet')?.getBoundingClientRect(); return at ? [{ place, x: at.left + at.width / 2, y: at.top + at.height / 2, wide: at.width }] : []; }) : [];
     this.moving();
   }
@@ -126,7 +127,7 @@ export class Pages {
     const { game } = this, { t } = game, on = i === game.chosen && game.input.device.kind !== 'finger' ? ' on' : '', cls = `item${on}`;
     if (item.turn) {
       const turn = (by: 1 | -1) => make('button.turn', { type: 'button', ariaLabel: `${item.text}: ${by === 1 ? t.more : t.less}`, onclick: () => game.click(item.id, by) }, icon(by === 1 ? 'more' : 'less'));
-      return make('div', { className: `${cls} row` }, make('span.label', {}, item.text), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
+      return make('div', { className: `${cls} row` }, make('span.label', {}, item.text, ...(item.note ? [make('span.note', {}, item.note)] : [])), turn(-1), make('span.value', {}, item.value ?? ''), turn(1));
     }
     return make('button', { type: 'button', className: cls, onclick: () => game.click(item.id) }, item.text);
   }
@@ -157,7 +158,7 @@ export class Pages {
     const go = ready ? make('button.start', { type: 'button', onclick: () => game.click('start') }, make('span', {}, t.start)) : make('p.prompt', {}, people ? t.one : finger ? t.tap : t.press);
     const { device } = game.input, mine = device.kind === 'pad' && !device.unsure && !game.lobby && game.seats.people.some((s) => s.label.kind === 'button' && s.label.id === device.id);
     const tails = !people ? '' : finger ? t.tapTail : ready ? t.tapHold : t.pressTail, under = game.wrongKey ? [t.notThis] : [...(tails ? [make('span', {}, tails)] : []), ...(mine ? [make('span', {}, button('left'), t.leave)] : [])];
-    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i))));
+    return make('div.home', {}, make('div.left', {}, make('h1', {}, t.title), how, make('div.go', {}, go, make('p.hint', {}, ...under))), make('div.right', {}, ...game.items.map((it, i) => this.row(it, i)), ...(game.items.some((it) => it.id === 'grade') ? [] : [make('div.room', { ariaHidden: 'true' })])));
   }
 
   /** Who has how many points, and how far it is. What changes while they arrive is set in count(). */

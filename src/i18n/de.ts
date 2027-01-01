@@ -7,10 +7,11 @@ export const de: Texts = {
   press: 'Jede Taste macht mit', tap: 'Platz antippen und mitmachen', one: 'Es fehlt noch jemand',
   start: 'Los', hold: 'oder deine Taste halten', tapHold: 'Deine Taste tippen: anderer Schweif. Halten: los.', pressTail: 'Deine Taste tippen: anderer Schweif', tapTail: 'Deinen Platz antippen: anderer Schweif', leave: 'Raus', leaves: (name) => `${name} geht raus`, again: 'Noch einmal', change: 'Ändern',
   free: 'Frei', computer: 'Computer',
-  rows: { fill: 'Computergegner', grade: 'Schwierigkeit', length: 'Länge', map: 'Karte', volume: 'Lautstärke' },
+  rows: { fill: 'Computergegner', grade: 'Schwierigkeit', mode: 'Modus', length: 'Länge', map: 'Karte', volume: 'Lautstärke' },
   none: 'keine', upTo: (n) => `bis ${n}`,
   grades: { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' },
   lengths: { short: 'Kurz', normal: 'Normal', long: 'Lang' },
+  modes: { normal: 'Normal', billiards: 'Kollisionskurs' }, about: { normal: 'Freie Bahn', billiards: 'Alles prallt ab' },
   to: (length, points) => `${length}, bis ${points}`,
   mixed: 'Immer eine andere',
   maps: {

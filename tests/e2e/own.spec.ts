@@ -125,7 +125,6 @@ test('eight at one keyboard, by keys alone from the first page to another match'
   await expect(people(page)).toHaveCount(8);
   // Another length, with the arrows
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('.row.on .value')).toHaveText(/^Short, to \d+$/);
   await hold(page, 'd');
@@ -170,7 +169,8 @@ test('with one controller alone, also two people at it', async ({ page }) => {
   await expect(people(page).nth(1).locator('kbd')).toHaveText('RB 1');
   await pad(page, 2);
   await expect(people(page)).toHaveCount(1);
-  await pad(page, 13);
+  // Up from the first row is the last one
+  await pad(page, 12);
   await pad(page, 15);
   await expect(page.locator('.row.on .value')).toHaveText('Hard');
   await pad(page, 0, 900);

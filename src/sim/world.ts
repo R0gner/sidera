@@ -1,7 +1,8 @@
 /** One round: presses go in, the next state and what has happened come out. */
+import { calm, stepBalls } from './billiards.ts';
 import { atan2, cos, hypot, sin } from './math.ts';
 import { placeOf, planIn, planOf, type PlanetPlan } from './maps.ts';
-import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, type Sky } from './numbers.ts';
+import { DASH, HEIR, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, type Mode, type Sky } from './numbers.ts';
 import { between, createRng, random, side, type Rng } from './rng.ts';
 import { pauseOf, stepRings } from './rings.ts';
 import { placeStars } from './starts.ts';
@@ -38,12 +39,12 @@ function drifting(rng: Rng, world: Pick<World, 'sky' | 'planets' | 'stars'>, id:
   return { ...blank(id), x, y, vx: cos(angle) * speed, vy: sin(angle) * speed };
 }
 
-export function createWorld(map: string, places: readonly number[], seed: number, sky: Sky = SKY): World {
+export function createWorld(map: string, places: readonly number[], seed: number, sky: Sky = SKY, mode: Mode = 'normal'): World {
   const plan = planOf(map), plans = planIn(plan.id, sky), rng = createRng(seed);
   const planets = plans.map((p): Planet => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0 }));
   planets.forEach((p, i) => put(p, plans[i]!, 0));
   const world: World = {
-    map: plan.id, sky: { ...sky }, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
+    map: plan.id, mode, sky: { ...sky }, tick: 0, rng, planets, stars: [], spheres: [], waves: [], next: 0, over: false,
     rings: [], nextRing: pauseOf(rng, true), lastRing: null,
   };
   world.stars = placeStars(world, places);
@@ -247,6 +248,7 @@ function drift(world: World, s: Sphere): void {
     return;
   }
   const { size } = SPHERE, { width, height } = world.sky;
+  if (world.mode === 'billiards') calm(s);
   s.x += s.vx / RATE;
   s.y += s.vy / RATE;
   for (const p of world.planets) {
@@ -326,6 +328,7 @@ export function stepWorld(world: World, pressed: readonly number[], events: Happ
   }
   for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) if (alive[i]!.out === NOBODY && alive[j]!.out === NOBODY) bump(world, alive[i]!, alive[j]!, events);
   for (const s of world.spheres) drift(world, s);
+  if (world.mode === 'billiards') stepBalls(world, events);
   waves(world, events);
   if (world.over) return;
   stepRings(world, alive, events);
