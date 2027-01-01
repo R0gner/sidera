@@ -3,7 +3,7 @@ import { kindOfPad } from 'couchgames-sdk';
 import type { Game, Item } from '../game.ts';
 import type { Device, Label } from '../input.ts';
 import { GLORY, leaderOf, RATE, type Match } from '../sim/index.ts';
-import { portrait } from '../view/draw.ts';
+import { portrait, sampler } from '../view/draw.ts';
 import { rowsOf } from '../view/tally.ts';
 import { gloryAt } from '../view/triumph.ts';
 import { button, icon, type PadPlace } from './icons.ts';
@@ -23,6 +23,8 @@ export class Pages {
   private readonly outs: HTMLButtonElement[];
   private readonly news: HTMLElement;
   private readonly corner: HTMLButtonElement;
+  /** In the design lab */
+  private readonly sample = make('canvas.sample', { ariaHidden: 'true' });
   /** The table, with what moves in it. left, top: where a line stands. from, wide: its bar. off: where points fly off. */
   private lines: { place: number; comet: HTMLCanvasElement; line: HTMLElement; bar: HTMLElement; mark: HTMLElement; coming: HTMLElement; points: HTMLElement; dots: HTMLElement[]; sparks: HTMLElement[]; left: number; top: number; from: number; wide: number; off: number }[] = [];
 
@@ -75,7 +77,9 @@ export class Pages {
     this.page.style.setProperty('--held', held.toFixed(3));
     this.cards.forEach((c, i) => c.style.setProperty('--held', i === holder ? held.toFixed(3) : '0'));
     this.moving();
+    if (this.game.above === 'lab') this.sampled();
   }
+  private sampled(): void { const { game } = this; sampler(this.sample, game.options.spheres, (i) => game.who(i), game.clock); }
   /** What comes after a round and after a match, in steps of the match */
   private moving(): void {
     const { game } = this, { match, page, past } = game;
@@ -209,7 +213,7 @@ export class Pages {
 
   private menu(): HTMLElement {
     const { game } = this, { t, above } = game, { device } = game.input;
-    const title = above === 'ask' ? t.ask : game.running ? t.pause : t.menu, hint = (what: 'ok' | 'back', text: string): Node[] => { const sign = this.hint(what, device); return sign.length ? [make('span', {}, ...sign, text)] : []; };
-    return make('div.sheet.menu', {}, make('h2', {}, title), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, ...(game.items[game.chosen]?.press ? hint('ok', t.choose) : []), ...hint('back', t.back)));
+    const title = above === 'ask' ? t.ask : above === 'lab' ? t.lab : game.running ? t.pause : t.menu, hint = (what: 'ok' | 'back', text: string): Node[] => { const sign = this.hint(what, device); return sign.length ? [make('span', {}, ...sign, text)] : []; };
+    return make('div', { className: `sheet menu ${above}` }, make('h2', {}, title), ...(above === 'lab' ? [this.sample] : []), make('div.choices', {}, ...game.items.map((it, i) => this.row(it, i))), make('p.hint', {}, ...(game.items[game.chosen]?.press ? hint('ok', t.choose) : []), ...hint('back', t.back)));
   }
 }

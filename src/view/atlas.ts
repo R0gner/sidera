@@ -1,10 +1,11 @@
 /** A chart of the sky from the 17th century: white and gold, printed on deep blue paper and coloured by hand */
-import { NOBODY, SPHERE } from '../sim/index.ts';
+import { NOBODY } from '../sim/index.ts';
 import { emblemOf, row, TURN, type Brush } from './brush.ts';
 import type { Frame, Margin } from './draw.ts';
 import { figure, wake } from './figure.ts';
-import { INK, SIZES } from './look.ts';
+import { INK } from './look.ts';
 import { soft, type Picture, type SeenPlanet, type SeenRing, type SeenStar } from './scene.ts';
+import { SPHERES, type SphereLook } from './spheres.ts';
 
 const { night: PAPER, field: FIELD, print: PRINT, gold: GOLD, dark: DEEP } = INK;
 
@@ -146,8 +147,8 @@ export function margin(b: Brush, { menu, taps, size }: Margin): void {
   });
 }
 
-/** Everything in the sky */
-export function sky(b: Brush, picture: Picture, { width, height }: Frame): void {
+/** Everything in the sky. spheres: how they look. */
+export function sky(b: Brush, picture: Picture, { width, height }: Frame, spheres: SphereLook): void {
   for (const p of picture.planets) {
     b.faint(0.6, () => {
       b.ring(p.x, p.y, p.field, PRINT, 0.2);
@@ -163,18 +164,7 @@ export function sky(b: Brush, picture: Picture, { width, height }: Frame): void 
   for (const w of picture.waves) b.faint(w.opacity, () => { const color = w.owner === NOBODY ? PRINT : b.color(w.owner); b.ring(w.x, w.y, w.radius, color, 0.6); b.ring(w.x, w.y, w.radius - 1.2, color, 0.2); b.ticks(w.x, w.y, w.radius, w.radius < 14 ? 36 : 72, () => 1.2, color, 0.2); });
   for (const star of picture.stars) gone(b, star);
   for (const star of picture.stars) wake(b, star);
-  for (const s of picture.spheres) {
-    const r = SPHERE.size;
-    b.disc(s.x, s.y, r + SIZES.line, DEEP);
-    // What is white hurts nobody: a free one, and what is left of it in one that somebody has just taken
-    if (s.fill < 1) b.disc(s.x, s.y, r, PRINT);
-    if (s.owner === NOBODY) continue;
-    const color = b.color(s.owner);
-    // Whoever gets it: a circle goes out from it, as from a drop
-    if (s.taken < 1) { const wide = r + 2.1 * soft(s.taken); b.faint(0.8 * (1 - s.taken), () => { b.ring(s.x, s.y, wide, color, 0.3); b.ticks(s.x, s.y, wide + 0.9, 8, () => 0.6, color, 0.25, TURN / 16); }); }
-    b.disc(s.x, s.y, r * s.fill, color);
-    if (s.fill < 1) b.ring(s.x, s.y, r - 0.15, color, 0.3);
-  }
+  for (const s of picture.spheres) SPHERES[spheres](b, s, picture.time);
   for (const star of picture.stars) {
     if (!star.grown) continue;
     if (star.won) crown(b, star, picture.time);

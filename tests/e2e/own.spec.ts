@@ -1,22 +1,8 @@
 /** On its own address: joining, leaving, and a match with each input alone */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, LETTERS, tight, until, wrong, type Inside } from './helpers.ts';
+import { hold, LETTERS, pad, tight, until, withPad, wrong, type Inside } from './helpers.ts';
 
 const people = (page: Page) => page.locator('.place.person');
-/** A controller that the test presses */
-const withPad = (page: Page) => page.addInitScript(() => {
-  const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-  Object.assign(window, { pad });
-  navigator.getGamepads = () => [pad, null, null, null] as unknown as (Gamepad | null)[];
-});
-const pad = async (page: Page, button: number, ms = 100): Promise<void> => {
-  const set = (on: boolean) => page.evaluate(([b, on]) => { (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[b as number] = { pressed: !!on, value: Number(on) }; }, [button, on] as const);
-  await set(true);
-  await page.waitForTimeout(ms);
-  await set(false);
-  await page.waitForTimeout(100);
-};
-
 test('a key joins, every tap brings another tail, and after the last one the place is free again', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Any key or button joins')).toBeVisible();
@@ -253,8 +239,13 @@ for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['p
     await look('the first page');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.pause(); });
     await look('the menu');
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.above = 'lab'; game.resized(); });
+    await look('the design lab');
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.goOn(); game.start(); });
     await look('before a round');
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.pause(); });
+    await look('the pause');
+    await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.goOn(); });
     await until(page, 'over');
     // It stands still while it is looked at
     await page.evaluate(() => { const game = (window as unknown as Inside).sidera; game.match!.players.forEach((p) => { p.points = 88; }); game.match!.left = 1e6; game.skip(220); game.still = 1e6; game.resized(); });

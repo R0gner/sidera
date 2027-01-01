@@ -16,6 +16,7 @@ import { draw, type Looks, type Margin, type Shown } from './view/draw.ts';
 import { TAIL_NAMES } from './view/figure.ts';
 import { COLORS } from './view/look.ts';
 import { Scene } from './view/scene.ts';
+import { SPHERE_LOOKS } from './view/spheres.ts';
 
 /** Seconds: held for so long it begins, tapped is less than that. Clicks count this long after a page has come. */
 const HELD = 0.6, TAPPED = 0.45, OPEN = 0.5;
@@ -25,7 +26,7 @@ const AGAIN = 0.8, LEFT = 1.6;
 const QUIET = 1.5, NEWS = 5;
 
 export type Page = 'home' | 'match' | 'done';
-export type Above = 'menu' | 'ask' | null;
+export type Above = 'menu' | 'lab' | 'ask' | null;
 /** One thing of a page that can be chosen. turn: another value, with left and right. */
 export interface Item { id: string; text: string; value?: string; /** What the value means, in one short line */ note?: string; press?: () => void; turn?: (by: 1 | -1) => void }
 
@@ -121,6 +122,8 @@ export class Game {
   get lineup(): { place: number; bot: Grade | null }[] { return this.seats.filled(this.options.fill, this.options.grade); }
   get ready(): boolean { return this.seats.people.length > 0 && this.lineup.length > 1; }
   get running(): boolean { return this.page === 'match'; }
+  /** Seconds since the page is there, for what moves on the pages */
+  get clock(): number { return this.now; }
   /** Seconds since somebody who plays has pressed something */
   get idle(): number { return this.now - this.pressed; }
 
@@ -152,11 +155,17 @@ export class Game {
   get items(): Item[] {
     const { t, options: o } = this, round = <T>(list: readonly T[], at: T, by: number): T => list[(list.indexOf(at) + by + list.length) % list.length]!;
     if (this.above === 'ask') return [{ id: 'on', text: t.goOn, press: () => this.goOn() }, { id: 'stop', text: t.yes, press: () => this.home() }];
+    // Everything that can look or sound another way for a while, a row for each
+    if (this.above === 'lab') return [
+      { id: 'spheres', text: t.rows.spheres, value: t.spheres[o.spheres], turn: (by) => this.set({ spheres: round(SPHERE_LOOKS, o.spheres, by) }) },
+      { id: 'back', text: t.back, press: () => this.outOfLab() },
+    ];
     if (this.above === 'menu') {
       const full = this.screen.can && !this.lobby && this.input.device.kind !== 'pad';
       return [
         { id: 'on', text: this.running ? t.goOn : t.close, press: () => this.goOn() },
         { id: 'volume', text: t.rows.volume, value: `${o.volume}`, turn: (by) => this.set({ volume: Math.min(5, Math.max(0, o.volume + by)) }) },
+        { id: 'lab', text: t.lab, press: () => this.open(this.page, 'lab') },
         ...(full ? [{ id: 'full', text: this.screen.on ? t.window : t.full, press: () => this.screen.toggle() }] : []),
         ...(this.running ? [{ id: 'stop', text: t.stop, press: () => this.open('match', 'ask') }] : []),
         ...(this.lobby ? [{ id: 'games', text: t.games, press: () => this.lobby!.leave() }] : []),
@@ -215,6 +224,8 @@ export class Game {
   }
   home(): void { this.match = null; this.chance = COLORS.map(anyTail); this.named(); this.open('home'); }
   pause(): void { if (this.above) return; this.open(this.page, 'menu'); }
+  /** Back to the menu, where one has come from */
+  private outOfLab(): void { this.open(this.page, 'menu'); this.chosen = this.items.findIndex((it) => it.id === 'lab'); this.show(); }
   goOn(): void { this.still = AGAIN; this.open(this.page); }
 
   /** Somebody has come or left in the lobby */
@@ -274,7 +285,7 @@ export class Game {
       case 'up': case 'down': if (items.length) this.choose(what); break;
       case 'left': case 'right': if (!item?.turn) { this.choose(what); break; } item.turn(what === 'left' ? -1 : 1); this.sound.menu(false); break;
       case 'ok': if (item?.press) { this.sound.menu(true); item.press(); } break;
-      case 'back': case 'menu': if (this.above) this.goOn(); else this.pause(); return;
+      case 'back': case 'menu': if (this.above === 'lab') { this.outOfLab(); return; } if (this.above) this.goOn(); else this.pause(); return;
     }
     this.show();
   }
@@ -352,7 +363,7 @@ export class Game {
     const { match } = this;
     if (match) this.play(match, played);
     this.sound.frame(this.page === 'match' && !this.above ? match : null);
-    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now);
+    draw(this.canvas, match && this.scene.picture(match, Math.min(1, this.behind), seconds), this.layout.sky, (place) => this.who(place), match && this.margin, match?.phase === 'done' ? { width: innerWidth, height: innerHeight, seconds: this.past / RATE, winner: match.winner, others: match.players.map((p) => p.place).filter((p) => p !== match.winner) } : null, this.page === 'home' && !this.above ? this.shown : [], this.now, this.options.spheres);
   }
   private play(match: Match, seconds: number): void {
     this.still -= seconds;
