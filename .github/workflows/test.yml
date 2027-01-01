@@ -1,4 +1,5 @@
-# Types, unit tests and build in one job, browser tests next to it. Nothing is published yet, see issue 5.
+# Types, unit tests and build in one job, browser tests next to it. Once for every commit of a pull request, and once for every merge
+# into main: publish.yml waits for that run.
 name: Test
 
 on:
@@ -29,7 +30,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx vite build
+      # As it will be online: with the server and the headers
+      - run: npm run release
 
   browser:
     name: Browser tests

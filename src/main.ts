@@ -1,6 +1,7 @@
 import { connect } from 'couchgames-sdk';
 import { Game } from './game.ts';
 import { textsOf } from './i18n/index.ts';
+import { sayPlaying } from './playing.ts';
 import { Sound } from './sound.ts';
 import { Pages } from './ui/pages.ts';
 import { FONT, INK } from './view/look.ts';
@@ -26,8 +27,8 @@ async function begin(): Promise<void> {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  // For the browser tests, not in what is published
-  if (import.meta.env.MODE !== 'production') Object.assign(window, { sidera: game });
+  // For the browser tests, not in what is published. There somebody listens who wants to know whether anybody plays.
+  if (import.meta.env.MODE === 'production') sayPlaying(game); else Object.assign(window, { sidera: game });
   lobby?.ready();
 }
 

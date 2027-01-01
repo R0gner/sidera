@@ -2,3 +2,5 @@ node_modules/
 dist/
 dist-test/
 test-results/
+dist-server/
+release/

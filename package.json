@@ -12,7 +12,10 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "tsc && vitest run",
-    "balance": "node tools/balance.ts"
+    "balance": "node tools/balance.ts",
+    "build:server": "vite build --config vite.server.config.ts --logLevel warn",
+    "server": "vite build --logLevel warn && npm run build:server && node dist-server/server.mjs",
+    "release": "vite build --assetsInlineLimit 0 --logLevel warn && npm run build:server && node deploy/release.mjs test test && node deploy/try.mjs"
   },
   "dependencies": {
     "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.20/couchgames-sdk-1.0.0-beta.20.tgz"

@@ -10,6 +10,7 @@ npm run dev            # http://localhost:5207
 npm run lobby          # the same in a test lobby with pretended people, http://localhost:5208
 npm run check          # types and unit tests
 npm run test:browser   # in Chrome
+npm run server         # as it is online, http://localhost:8091
 npm run balance        # computer players say how long rounds take and whether the maps are fair
 ```
 

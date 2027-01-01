@@ -1,10 +1,11 @@
 /** What the whole repository keeps to */
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { ADDRESS } from '../../deploy/address.mjs';
 import { de } from '../../src/i18n/de.ts';
 import { en } from '../../src/i18n/en.ts';
 import { MAPS, MOST_PLAYERS } from '../../src/sim/index.ts';
-import { COLORS } from '../../src/view/look.ts';
+import { COLORS, INK } from '../../src/view/look.ts';
 import { SIGNS } from '../../src/view/signs.ts';
 
 const filesIn = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
@@ -19,6 +20,12 @@ test('the rules know no page, no clock and no chance of their own', () => {
   expect(found(sim, /from '(?!\.\/)/)).toEqual([]);
 });
 test('colours of the picture and of the pages are only in look.ts', () => expect(found(filesIn('src').filter((f) => !f.endsWith('look.ts')), /#[0-9a-f]{3,8}\b(?! )|rgba?\(/i)).toEqual([]));
+test('the app on the home screen has the colour of the page', () => {
+  const { background_color, theme_color } = JSON.parse(read('public/manifest.json')) as Record<string, string>;
+  expect([background_color, theme_color]).toEqual([INK.night, INK.night]);
+  expect(read('index.html')).toContain(`content="${INK.night}"`);
+});
+test('the address is in one place', () => expect(found([...ours.filter((f) => !f.endsWith('words.test.ts')), ...filesIn('deploy'), ...filesIn('server'), ...filesIn('.github')], new RegExp(new URL(ADDRESS).host.replaceAll('.', '\\.')))).toEqual(['deploy/address.mjs']));
 test('every map, place, colour and sign is there in both languages', () => {
   for (const t of [en, de]) { expect(Object.keys(t.maps).sort()).toEqual(MAPS.map((m) => m.id).sort()); expect(new Set(t.stars).size).toBe(MOST_PLAYERS); expect(t.how).toHaveLength(3); }
   expect([new Set(COLORS).size, new Set(SIGNS).size]).toEqual([MOST_PLAYERS, MOST_PLAYERS]);
