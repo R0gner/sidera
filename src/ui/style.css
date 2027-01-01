@@ -147,8 +147,8 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
   .ends .right { gap: 4px; }
   .ends .right .item, .ends .room { min-height: calc(var(--tap) + 2px); }
   .ends div.home { padding-top: 35vh; column-gap: calc(var(--u) * 2.6); }
-  .ends.home h1 { position: fixed; left: 0; right: 0; top: 36.5vh; text-align: center; font-size: 10.5vh; }
-  .ends .left { gap: calc(var(--u) * .7); }
+  .ends.home h1 { position: fixed; left: 0; right: 0; top: 35vh; text-align: center; font-size: 10.5vh; }
+  .ends .left { gap: calc(var(--u) * .55); }
   .ends.home .row .value { width: 9.2em; }
 }
 /* Upright phones */
