@@ -228,7 +228,7 @@ div.home { display: grid; grid-template: '. way' auto 'left right' auto 'more ri
 }
 @media (max-height: 400px) {
   /* Five rows are as high as the window: what is above them elsewhere is beside them here */
-  div.home { grid-template: 'way right' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(0, 1fr); }
+  div.home { grid-template: 'way right' auto 'left right' auto 'more right' auto / minmax(0, 1fr) minmax(min-content, 1fr); }
   .sample { height: 3.4em; }
   .more .turn { display: none; }
   .home .comets .hint { display: flex; }
