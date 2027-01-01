@@ -1,6 +1,6 @@
 /** On its own address: joining, leaving, and a match with each input alone */
 import { expect, test, type Page } from '@playwright/test';
-import { hold, LETTERS, until, wrong, type Inside } from './helpers.ts';
+import { hold, LETTERS, tight, until, wrong, type Inside } from './helpers.ts';
 
 const people = (page: Page) => page.locator('.place.person');
 /** A controller that the test presses */
@@ -30,6 +30,12 @@ test('a key joins, and the same one leaves again', async ({ page }) => {
   for (const key of ['Shift', 'ArrowUp', 'Tab']) await page.keyboard.press(key);
   await expect(people(page)).toHaveCount(0);
   await expect(page.getByText('This key is not for playing')).toBeVisible();
+});
+
+test('the letters are its own, and there before the first page', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('h1').waitFor();
+  expect(await page.evaluate(() => Array.from(document.fonts).map((f) => `${f.family} ${f.status}`))).toEqual(['Atkinson loaded']);
 });
 
 test('eight at one keyboard, by keys alone from the first page to another match', async ({ page }) => {
@@ -127,7 +133,7 @@ for (const locale of ['en-US', 'de-DE']) for (const [name, sizes, small] of [['p
     test.setTimeout(120_000);
     const context = await browser.newContext({ locale, hasTouch: small, isMobile: small, viewport: { width: sizes[0][0], height: sizes[0][1] } }), page = await context.newPage(), all: string[] = [];
     const look = async (what: string): Promise<void> => {
-      for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); all.push(await wrong(page, `${what} ${width}`, small)); }
+      for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); all.push(await wrong(page, `${what} ${width}`, small), ...(await tight(page)).map((t) => `${what}, little room: ${t}`)); }
       await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     };
     await page.goto('/');

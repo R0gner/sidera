@@ -8,7 +8,7 @@ import { COLORS } from '../../src/view/look.ts';
 import { SIGNS } from '../../src/view/signs.ts';
 
 const filesIn = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
-const ours = ['src', 'tests', 'tools', 'public'].flatMap(filesIn).concat('index.html', 'README.md', 'AGENTS.md'), read = (file: string): string => readFileSync(file, 'utf8');
+const ours = ['src', 'tests', 'tools', 'public'].flatMap(filesIn).concat('index.html', 'README.md', 'AGENTS.md').filter((f) => !/\.(woff2|png)$/.test(f)), read = (file: string): string => readFileSync(file, 'utf8');
 const found = (files: readonly string[], wrong: RegExp): string[] => files.filter((f) => wrong.test(read(f)));
 
 test('no emojis and no symbol characters', () => expect(found(ours, /[\u2190-\u2bff\u{1f000}-\u{1faff}\ufe0f]/u)).toEqual([]));

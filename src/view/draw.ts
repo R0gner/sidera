@@ -1,6 +1,6 @@
 /** Paints a picture of src/view/scene.ts onto the canvas */
 import { NOBODY, SKY, SPHERE } from '../sim/index.ts';
-import { INK, SIZES, TIMES } from './look.ts';
+import { FONT, INK, SIZES, TIMES } from './look.ts';
 import { aimLength, type Picture, type SeenPlanet, type SeenStar } from './scene.ts';
 import { SIGNS } from './signs.ts';
 
@@ -127,7 +127,7 @@ export function draw(canvas: HTMLCanvasElement, picture: Picture | null, frame: 
   function name(star: SeenStar): void {
     const look = looks(star.place), below = star.y < 16, pulse = (picture!.time / TIMES.pulse) % 2, wide = pulse < 1 ? pulse : 2 - pulse;
     arc(star.x, star.y, 5 + wide * 1.2, 0, TURN, look.color, SIZES.line);
-    ctx.font = `700 ${SIZES.name}px system-ui, sans-serif`;
+    ctx.font = `700 ${SIZES.name}px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const half = ctx.measureText(look.name).width / 2 + 1, x = Math.min(SKY.width - half, Math.max(half, star.x)), y = star.y + (below ? 10 : -10);
     ctx.lineJoin = 'round'; ctx.strokeStyle = INK.dark; ctx.lineWidth = 1.2;

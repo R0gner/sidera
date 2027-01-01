@@ -11,6 +11,13 @@ export async function wrong(page: Page, name: string, small: boolean): Promise<s
   const { findings } = await lookAt(page, { as: small ? 'phone' : 'screen', target: 44, ...(small ? { text: 16 } : {}), name });
   return surfaceText(findings);
 }
+/** Names at the places that have less than 4 pixels to spare. Empty is fine: other texts and letters need room as well. */
+export const tight = (page: Page): Promise<string[]> => page.evaluate(() => Array.from(document.querySelectorAll('.place')).flatMap((place) => {
+  const inside = place.getBoundingClientRect(), parts = Array.from(place.querySelectorAll('.icon, kbd, .name, .points')).map((e) => { const r = document.createRange(); r.selectNodeContents(e); return (e.matches('.name') ? r : e).getBoundingClientRect(); }).filter((r) => r.width > 0);
+  if (!parts.length) return [];
+  const spare = Math.min(...parts.map((r) => Math.min(r.left - inside.left, inside.right - r.right, r.top - inside.top, inside.bottom - r.bottom)));
+  return spare < 4 ? [`${place.textContent} at ${innerWidth}: ${spare.toFixed(1)} px`] : [];
+}));
 /** Holds a key as long as it takes to begin */
 export async function hold(page: Page, key: string): Promise<void> {
   await page.keyboard.down(key);

@@ -4,6 +4,9 @@ export const INK = {
   planet: '#d8c49a', shade: '#b89d6c', hole: '#0c1324', ink: '#f7f0de', dark: '#16213d', panel: '#1b2a4d', quiet: '#b9c6e0', line: '#4c6494', lit: '#ffdf8a',
 } as const;
 
+/** As in src/ui/style.css */
+export const FONT = 'Atkinson, system-ui, sans-serif';
+
 /** By place. Each is told apart by its sign as well, see signs.ts. */
 export const COLORS: readonly string[] = ['#ff6b57', '#57c7f2', '#ffd84d', '#62d08a', '#ffa23d', '#c39bff', '#ff9fcf', '#b7e04a'];
 
