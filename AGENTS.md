@@ -48,6 +48,7 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 ## Online
 - How it gets there, what the page may do and what the machine that hosts it provides: `deploy/README.md`. The address is only in `deploy/address.mjs`.
 - No inline scripts, no `style="..."` in HTML that is put together as text, no other servers: the headers forbid it. `npm run release` builds everything as it will be online and plays on it.
+- A new version comes by itself: `src/update.ts` looks whether there is one and fetches it, `src/game.ts` loads the page anew at a quiet moment (first page, after the points of a round, a choice after a match), and `src/kept.ts` has what goes on, checked as if anybody had written it. A new field that has to survive belongs there, and never the sky of a round. Nothing is fetched while a match goes on that it needs, `tests/e2e/renew.spec.ts` takes the server away.
 - What a page tells the server by itself does not count as playing, only a match in which somebody has pressed something: `src/playing.ts`.
 
 ## Trying and testing

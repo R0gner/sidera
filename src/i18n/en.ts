@@ -21,7 +21,7 @@ export const en = {
   wins: (name: string) => `${name} wins the round`, nobody: 'Nobody is left', won: (name: string) => `${name} has won!`, goal: (n: number) => `Goal: ${n}`, near: 'Can win in the next round',
   plus: (n: number) => `+${n}`,
   menu: 'Menu', pause: 'Pause', goOn: 'Keep playing', close: 'Back', full: 'Full screen', window: 'Leave full screen', stop: 'Stop this match', games: 'Other games', ask: 'Stop this match?', yes: 'Yes, stop',
-  choose: 'Choose', back: 'Back', less: 'Less', more: 'More', notThis: 'This key is not for playing',
+  choose: 'Choose', back: 'Back', less: 'Less', more: 'More', newer: 'New version', notThis: 'This key is not for playing',
   keys: { Space: 'Space', Enter: 'Enter', NumpadEnter: 'Num Enter', Backspace: 'Backspace', Escape: 'Esc', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' } as Record<string, string>,
   numpad: (key: string) => `Num ${key}`, tapping: 'Finger', phone: { ok: 'OK', back: 'Back' },
 };

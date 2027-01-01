@@ -21,7 +21,8 @@ export class Sound {
     // No pictures come while the page is hidden, and nothing would end the long tones
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.rest(); return; } if (this.context) this.wake(); });
   }
-  private wake(): void {
+  /** With a press. Right after the page was loaded anew some browsers allow it without one. */
+  wake(): void {
     if (!this.volume || document.hidden) return;
     if (!this.context) {
       const Kind = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

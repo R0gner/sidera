@@ -23,7 +23,7 @@ export const de: Texts = {
   wins: (name) => `${name} gewinnt die Runde`, nobody: 'Niemand ist übrig', won: (name) => `${name} hat gewonnen!`, goal: (n) => `Ziel: ${n}`, near: 'Kann in der nächsten Runde gewinnen',
   plus: (n) => `+${n}`,
   menu: 'Menü', pause: 'Pause', goOn: 'Weiterspielen', close: 'Zurück', full: 'Vollbild', window: 'Vollbild beenden', stop: 'Partie beenden', games: 'Andere Spiele', ask: 'Partie beenden?', yes: 'Ja, beenden',
-  choose: 'Auswählen', back: 'Zurück', less: 'Weniger', more: 'Mehr', notThis: 'Diese Taste ist nicht zum Spielen',
+  choose: 'Auswählen', back: 'Zurück', less: 'Weniger', more: 'Mehr', newer: 'Neue Version', notThis: 'Diese Taste ist nicht zum Spielen',
   keys: { Space: 'Leertaste', Enter: 'Enter', NumpadEnter: 'Num Enter', Backspace: 'Löschen', Escape: 'Esc', Delete: 'Entf', Insert: 'Einfg', Home: 'Pos 1', End: 'Ende', PageUp: 'Bild auf', PageDown: 'Bild ab' },
   numpad: (key) => `Num ${key}`, tapping: 'Finger', phone: { ok: 'OK', back: 'Zurück' },
 };

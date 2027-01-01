@@ -17,6 +17,10 @@ if (wrong.length) throw new Error(`These files cannot be published (ending, name
 const size = files.reduce((sum, f) => sum + statSync(join(WEB, f)).size, 0) / 1e6;
 if (size > 10) throw new Error(`${size.toFixed(0)} MB are too much for this game`);
 
+// The page knows which version it is, whatever /version.json says by then: src/update.ts
+const index = readFileSync(join(WEB, 'index.html'), 'utf8').split('<head>');
+if (index.length !== 2 || !/^[\w.-]{1,80}$/.test(build)) throw new Error('No place for the build in index.html, or it is called strangely');
+writeFileSync(join(WEB, 'index.html'), index.join(`<head>\n    <meta name="build" content="${build}">`));
 writeFileSync(join(WEB, 'version.json'), `${JSON.stringify({ build, commit })}\n`);
 const parts = readFileSync(join(ROOT, 'dist-server/server.mjs'), 'utf8').split('__BUILD__');
 if (parts.length !== 2) throw new Error(`__BUILD__ has to be in the server once, it is there ${parts.length - 1} times`);

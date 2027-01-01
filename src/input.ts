@@ -120,6 +120,9 @@ export class Input {
     this.said.downs.push({ at: performance.now(), source: person ? `person:${person}` : `tap:${place}`, raw: 'tap', back: false, leaves: false, unsure: false, label: { kind: 'finger' } });
   }
 
+  /** What each controller of this browser is called, by its number */
+  names(): Map<number, string> { return new Map(this.lobby ? [] : this.controllers().map(({ index, pad }) => [index, pad.id ?? ''])); }
+
   private controllers(): { pad: Pad; who: string; source: string | null; index: number; unsure: boolean }[] {
     if (this.lobby) return this.lobby.seats.flatMap(({ person, pad: index }) => { const pad = this.phones!.of(person); return pad ? [{ pad, who: `pad:${person}`, source: `person:${person}`, index: index ?? 0, unsure: false }] : []; });
     let list: readonly (Gamepad | null)[] = [];
