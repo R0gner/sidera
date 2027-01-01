@@ -2,19 +2,20 @@
  * Looks for a way through a level with the real rules, for one person, whose only choice is to press now or not. Many states go on side by
  * side, those that are nearly the same count once, and of the rest those that are nearest to the goal stay.
  */
-import { createVoyage, fieldAt, hypot, laidIn, NOBODY, STAR, stepVoyage, VOYAGE, type Happening, type Sky, type Star, type World } from '../../src/sim/index.ts';
+import { createVoyage, fieldAt, hypot, laidIn, NOBODY, STAR, stepVoyage, VOYAGE, type Happening, type Sky, type Star, type Trip, type Wall, type World } from '../../src/sim/index.ts';
 import { nearestOn } from '../../src/sim/voyage.ts';
 
-/** How far it is to the goal from everywhere, around walls and planets */
-export class Ways {
+type Spot = { x: number; y: number };
+/** How far it is to one place from everywhere, around walls */
+class Grid {
   private readonly size = 2;
   private readonly wide: number;
   private readonly high: number;
   private readonly far: Float64Array;
-  constructor(id: string, sky: Sky) {
-    const { goal, walls } = laidIn(id, sky), { size } = this, planets = createVoyage(id, [0], 1, sky).planets;
+  constructor(sky: Sky, goal: Spot, walls: readonly Wall[]) {
+    const { size } = this;
     this.wide = Math.ceil(sky.width / size); this.high = Math.ceil(sky.height / size); this.far = new Float64Array(this.wide * this.high).fill(Infinity);
-    const free = Array.from(this.far, (_, i) => { const x = ((i % this.wide) + 0.5) * size, y = (Math.floor(i / this.wide) + 0.5) * size; return walls.every((w) => { const at = nearestOn(w, x, y); return hypot(at.x - x, at.y - y) > VOYAGE.wall + STAR.size * 0.7; }) && planets.every((p) => hypot(p.x - x, p.y - y) > p.size); });
+    const free = Array.from(this.far, (_, i) => { const x = ((i % this.wide) + 0.5) * size, y = (Math.floor(i / this.wide) + 0.5) * size; return walls.every((w) => { const at = nearestOn(w, x, y); return hypot(at.x - x, at.y - y) > VOYAGE.wall + STAR.size * 0.7; }); });
     // Every way from the goal outwards, the shortest first
     const open: number[] = [this.cell(goal.x, goal.y)];
     this.far[open[0]!] = 0;
@@ -35,9 +36,31 @@ export class Ways {
   from(x: number, y: number): number { return Math.min(400, this.far[this.cell(x, y)]!); }
 }
 
+/** How far it still is, with everything that has to be done on the way */
+export class Ways {
+  private readonly goal: Grid;
+  private readonly fragments: { grid: Grid; x: number; y: number }[];
+  private readonly door: { shut: Grid; lever: Grid; x: number; y: number } | null;
+  constructor(id: string, sky: Sky) {
+    const { level, goal, walls, shut, fragments } = laidIn(id, sky), lever = level.barrier && createVoyage(id, [0], 1, sky).planets[level.barrier.planet]!;
+    this.goal = new Grid(sky, goal, walls);
+    this.fragments = fragments.map((f) => ({ ...f, grid: new Grid(sky, f, walls) }));
+    this.door = lever ? { shut: new Grid(sky, goal, shut), lever: new Grid(sky, lever, shut), x: lever.x, y: lever.y } : null;
+  }
+  from(x: number, y: number, trip: Trip): number {
+    const missing = this.fragments.filter((_, i) => !trip.got.includes(i));
+    // The shortest way over all that are missing
+    const over = (at: Spot, left: typeof missing): number => (left.length ? Math.min(...left.map((f) => f.grid.from(at.x, at.y) + over(f, left.filter((o) => o !== f)))) : this.goal.from(at.x, at.y));
+    if (missing.length) return over({ x, y }, missing);
+    const { door } = this, far = this.goal.from(x, y);
+    if (!door || door.shut.from(x, y) < 390) return far;
+    return trip.open ? far : door.lever.from(x, y) + this.goal.from(door.x, door.y) + 20;
+  }
+}
+
 /** presses: in which steps. dashes: how many of them were one. holds: how often it held on. */
 export interface Way { world: World; presses: number[]; dashes: number; holds: number }
-export const copyOf = (w: World): World => ({ ...w, planets: w.planets.map((p) => ({ ...p })), stars: w.stars.map((s) => ({ ...s })), spheres: w.spheres });
+export const copyOf = (w: World): World => ({ ...w, planets: w.planets.map((p) => ({ ...p })), stars: w.stars.map((s) => ({ ...s })), spheres: w.spheres, trip: { ...w.trip! } });
 export const firstWay = (id: string, sky: Sky): Way => ({ world: createVoyage(id, [0], 1, sky), presses: [], dashes: 0, holds: 0 });
 
 export const pressesOf = (way: Way): number => way.presses.length;
@@ -56,9 +79,9 @@ function after(way: Way, press: boolean, steps: number): Way | null {
 /** What a press would be right now. null: nothing that helps. */
 const wouldBe = (w: World): 'release' | 'hold' | 'dash' | null => { const s = star(w); return s.hold !== NOBODY ? 'release' : fieldAt(w.planets, s.x, s.y) !== NOBODY ? 'hold' : s.dash || s.rest ? null : 'dash'; };
 function keyOf(w: World): string {
-  const s = star(w);
-  if (s.hold !== NOBODY) return `${s.hold} ${s.spin} ${Math.round(s.angle * 7) % 44} ${Math.round(s.radius / 1.5)} ${Math.ceil(s.rest / 20)}`;
-  return `${Math.round(s.x / 1.5)} ${Math.round(s.y / 1.5)} ${Math.round(Math.atan2(s.dy, s.dx) * 5)} ${Math.ceil(s.dash / 5)} ${Math.ceil(s.rest / 20)}`;
+  const s = star(w), { lit, open, got, woken } = w.trip!, trip = `${lit} ${open > 0} ${got.join()} ${Math.round(woken / 30)}`;
+  if (s.hold !== NOBODY) return `${trip} ${s.hold} ${s.spin} ${Math.round(s.angle * 7) % 44} ${Math.round(s.radius / 1.5)} ${Math.ceil(s.rest / 20)}`;
+  return `${trip} ${Math.round(s.x / 1.5)} ${Math.round(s.y / 1.5)} ${Math.round(Math.atan2(s.dy, s.dx) * 5)} ${Math.ceil(s.dash / 5)} ${Math.ceil(s.rest / 20)}`;
 }
 /** All that is worth going on with after so many steps, or the first that has got there */
 export function search(from: Way, ways: Ways, { steps, keep, may }: { steps: number; keep: number; may: May }): { found: Way | null; left: Way[] } {
@@ -82,7 +105,7 @@ export function search(from: Way, ways: Ways, { steps, keep, may }: { steps: num
   return { found: null, left: all };
 }
 /** The less the better: how far it is. On a circle one is safe for the moment, and can go on to every side. */
-export function worth({ world }: Way, ways: Ways): number { const s = star(world), p = s.hold === NOBODY ? null : world.planets[s.hold]!; return p ? ways.from(p.x, p.y) - s.radius * 0.5 : ways.from(s.x, s.y); }
+export function worth({ world }: Way, ways: Ways): number { const s = star(world), p = s.hold === NOBODY ? null : world.planets[s.hold]!; return p ? ways.from(p.x, p.y, world.trip!) - s.radius * 0.5 : ways.from(s.x, s.y, world.trip!); }
 
 /** With exactly these presses: after how many steps it is through, or NOBODY */
 export function replay(id: string, sky: Sky, presses: readonly number[]): number {

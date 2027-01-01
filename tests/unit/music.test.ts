@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { glass } from '../../src/music/new/glass.ts';
 import { BAR, CHORDS, HOME, LADDER, patternOf, PULSE, SIXTEENTH, STEPS, TRIUMPH } from '../../src/music/new/piece.ts';
 import { FROM, HUSH, ofPiece, Score, WAIT, type Note } from '../../src/music/new/score.ts';
-import { createMatch, NOBODY, RATE, stepMatch, type Happening, type Match } from '../../src/sim/index.ts';
+import { wayOf } from '../../src/music/way.ts';
+import { createMatch, LEVELS, NOBODY, RATE, stepMatch, type Happening, type Match } from '../../src/sim/index.ts';
 
 type Played = Note & { ended: number };
 interface Back { at: number; to: number; until: number }
@@ -170,4 +171,23 @@ test('chosen in the middle of a round, it comes in at once with the step that fi
   expect(steps[3]!.next).toContain('bass');
   expect(late(40, [20, 39])).toMatchObject({ step: 0, alone: true });
   expect(late(60, [20, 39])).toMatchObject({ step: 1, alone: true });
+});
+test('in a voyage it grows with the way: from level to level, from planet to planet, and the same in every try', () => {
+  const at = (level: number, planet: number): { step: number; way: number; alone: boolean } => {
+    const match = createMatch(SEATS(3), { length: 'normal', map: LEVELS[level]!.id, mode: 'voyage' }, 1), { score } = band();
+    match.phase = 'fly'; match.world.trip!.far = planet; match.world.stars[0]!.out = 1;
+    for (let t = 0; t < 30; t += 0.05) score.tick(t, match);
+    return { step: score['step'], way: wayOf(match)!, alone: score['alone'] };
+  };
+  const first = at(0, 0), middle = at(0, 4), last = at(LEVELS.length - 1, 0), end = at(LEVELS.length - 1, 4);
+  expect(first.step).toBeLessThan(middle.step); expect(first.step).toBeLessThan(last.step); expect(last.step).toBeLessThan(end.step);
+  expect(end.step).toBe(STEPS.length - 1); expect(end.way).toBeLessThanOrEqual(1);
+  // Nobody is against anybody, so two who are left are nothing of their own
+  expect([first, middle, last, end].some((x) => x.alone)).toBe(false);
+  expect(wayOf(createMatch(SEATS(2), { length: 'normal', map: null }, 1))).toBeNull();
+});
+test('beacon, barrier and fragments are heard, and the last fragment is the highest', () => {
+  for (const e of [{ type: 'beacon', star: 0, x: 0, y: 0 }, { type: 'open', star: 0, x: 0, y: 0 }] as Happening[]) { const { match, notes, score } = still(); score.happened(1, [e], match); expect(notes.filter((n) => n.kind === 'ring' && n.at >= 1).length).toBeGreaterThan(1); }
+  const top = (left: number): number => { const { match, notes, score } = still(); score.happened(1, [{ type: 'fragment', star: 0, x: 0, y: 0, left }], match); return Math.max(...notes.filter((n) => n.kind === 'touch').map((n) => n.pitch)); };
+  expect(top(2)).toBeLessThan(top(1)); expect(top(1)).toBeLessThan(top(0));
 });

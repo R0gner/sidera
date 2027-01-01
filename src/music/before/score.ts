@@ -3,6 +3,7 @@
  * somebody who can play (see play.ts) what to play. No clock and no Math.random(): the same round gives the same music.
  */
 import { NOBODY, type Happening, type Match } from '../../sim/index.ts';
+import { wayOf } from '../way.ts';
 
 /**
  * bed: the chord below everything. drone: a planet that somebody holds on to. voice: a sphere that sounds by itself. touch: somebody has
@@ -96,12 +97,14 @@ export class Score {
   private get full(): number {
     const { match, stars } = this;
     if (!match || match.phase !== 'fly') return 0;
+    const way = wayOf(match);
+    if (way !== null) return way;
     const spheres = match.world.spheres.filter((s) => !s.coming && s.owner !== NOBODY).length, full = Math.min(1, 0.55 * Math.min(1, spheres / 20) + 0.45 * ((stars.length - 1) / 7));
     return this.alone ? full * 0.25 : full;
   }
   /** What a single tone may be loud: the more go on, the softer each, so that all of it stays as loud as before. Alone in the menus it may be more. */
   private room(less: number): number { return this.match ? 1 - less * this.full : 1.3; }
-  private get alone(): boolean { return !!this.match && this.match.world.stars.length > 2 && this.stars.length <= 2; }
+  private get alone(): boolean { return !!this.match && !this.match.world.trip && this.match.world.stars.length > 2 && this.stars.length <= 2; }
 
   // What goes on
 
@@ -246,6 +249,10 @@ export class Score {
           break;
         }
         case 'go': this.play('ring', at, this.near(this.style.key + 24), 0.45, NOBODY, 3, -0.2); this.play('ring', at + 0.16, this.near(this.style.key + 31), 0.45, NOBODY, 3, 0.2); break;
+        // The beacon shines for everybody, a barrier goes, and of the pieces of the goal the last one is the highest
+        case 'beacon': [14, 19, 26, 31].forEach((up, i) => this.play('ring', at + i * 0.13, this.near(this.style.key + up), 0.55 - i * 0.06, e.star, 3, -0.45 + i * 0.3)); break;
+        case 'open': [19, 26].forEach((up, i) => this.play('ring', at + i * 0.13, this.near(this.style.key + up), 0.4, e.star, 2)); break;
+        case 'fragment': [0, 5].forEach((up, i) => this.play('ring', at + i * 0.13, this.near(this.style.key + 31 - e.left * 5 + up), 0.5, e.star, 2.5)); break;
         // Points arrive, each a little higher than the one before
         case 'count': this.play('touch', at, this.style.key + 24 + [0, 2, 4, 7, 9, 12, 14, 16][e.n % 8]!, 0.5, NOBODY, 1.2, 0); break;
         // The match is won: a full chord from the lowest up, and a small melody that climbs to the top

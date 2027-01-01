@@ -5,6 +5,7 @@
  */
 import { NOBODY, RATE, type Happening, type Match, type World } from '../../sim/index.ts';
 import type { Held, Note as Ordered } from '../make.ts';
+import { wayOf } from '../way.ts';
 import { ALONE, answerOf, BAR, BEAT, CHORDS, HOME, HOMES, LADDER, MENU, patternOf, PULSE, SIXTEENTH, STEPS, TRIUMPH, WAITING, type Step } from './piece.ts';
 
 /** Parts of the piece. bed: the chord below everything. bright: the pattern with a harder touch. heart and brush: the beat. */
@@ -148,8 +149,10 @@ export class Score {
   /** How far the round is. It never goes back, whatever happens to the spheres. */
   private grow(): void {
     const { match } = this, { world } = match!, owned = world.spheres.filter((s) => s.owner >= 0).length, all = world.stars.length, left = this.stars.length;
-    this.far = Math.max(this.far, owned * GROWS.spheres + (world.tick / RATE) * GROWS.seconds + (1 - left / all) * GROWS.out);
-    const alone = all > 2 && left <= 2;
+    // In a voyage nobody is against anybody, so it does not get closer with two left
+    const way = wayOf(match!);
+    this.far = Math.max(this.far, way ?? owned * GROWS.spheres + (world.tick / RATE) * GROWS.seconds + (1 - left / all) * GROWS.out);
+    const alone = way === null && all > 2 && left <= 2;
     if (alone && !this.alone) { this.alone = true; this.step = 0; this.since = this.bar; return; }
     const wants = this.alone ? this.step + Number(this.bar - this.since >= CLOSER) : this.step + Number(this.bar - this.since >= STAYS && this.far >= (FROM[this.step + 1] ?? Infinity));
     const step = Math.min(wants, (this.alone ? ALONE : STEPS).length - 1);
@@ -292,6 +295,10 @@ export class Score {
         }
         // Through the goal: one voice climbs as high as it goes
         case 'reach': { const from = this.onBeat(at); [0, 2, 4, 6].forEach((rungs, i) => this.voice(from + i * 2 * SIXTEENTH, e.star, HOMES[e.star % 8]! + rungs, 0.75)); break; }
+        // The beacon shines for everybody: glass opens upwards. A barrier goes: two of them. A piece of the goal: the more, the higher.
+        case 'beacon': this.open(this.soon(at), [LADDER[0]!, LADDER[3]!, LADDER[5]!, LADDER[7]!], 0.55, SIXTEENTH); this.back(at, 0.42, 0.9); break;
+        case 'open': this.play('knock', at, 57, 0.4, PANS[e.star % 8]!, e.star); this.open(this.soon(at), [LADDER[2]!, LADDER[4]!], 0.45, SIXTEENTH); break;
+        case 'fragment': { const from = this.onBeat(at), up = HOMES[e.star % 8]! - e.left; [0, 2, ...(e.left ? [] : [4])].forEach((rungs, i) => this.voice(from + i * SIXTEENTH, e.star, up + rungs, 0.75)); this.back(at, 0.52, 0.4); break; }
         // Points arrive, each a little higher than the one before
         case 'count': this.voice(at, NOBODY, 3 + e.n, 0.5); break;
         case 'done': this.triumph(at, match?.winner ?? NOBODY); break;

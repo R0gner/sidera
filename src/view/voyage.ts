@@ -1,5 +1,5 @@
 /** What there is only in a voyage: the walls of a level, the goal, and its spheres, which are hostile for everybody. The same in every design, in its colours. */
-import { SPHERE, VOYAGE } from '../sim/index.ts';
+import { HUNTER, SPHERE, VOYAGE, type Wall } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import { SIZES } from './look.ts';
 import { soft, type SeenSphere, type SeenVoyage } from './scene.ts';
@@ -10,6 +10,12 @@ const WAVE = 2.2, CREW = VOYAGE.goal + 1.5;
 /** Nobody can take it: hollow where free ones are white and others have a colour, and with thorns. The disc is what touches, as always. */
 export function foe(b: Brush, { id, x, y }: SeenSphere, time: number): void {
   const R = SPHERE.size, turn = id * 2.399 + time * 0.5 * (id % 2 ? 1 : -1);
+  // Whoever hunts is not hollow, and has more thorns, in two rows
+  if (id === HUNTER) {
+    b.ticks(x, y, R + 1.5, 12, (i) => (i % 2 ? 0.8 : 1.5), b.ink.print, 0.3, time * 0.8);
+    b.disc(x, y, R, b.ink.print); b.disc(x, y, R * 0.5, b.ink.hole);
+    return;
+  }
   b.ticks(x, y, R + 0.55, 8, () => 0.55, b.ink.print, 0.2, turn);
   b.disc(x, y, R, b.ink.hole);
   b.ring(x, y, R - 0.14, b.ink.print, 0.28);
@@ -23,15 +29,51 @@ export function walls(b: Brush, { walls: all }: SeenVoyage): void {
   ctx.restore();
 }
 
-/** Gold is what one wants to reach. Around it everybody has a part of a ring: it is bright as long as they are on their way. */
-export function goal(b: Brush, { goal: { x, y }, crew, reached }: SeenVoyage, time: number): void {
-  const r = VOYAGE.goal, { gold, night } = b.ink, apart = crew.length > 1 ? 0.16 : 0;
-  b.disc(x, y, r, night);
+/** Part of a line, from one place on it to another, 0 to 1 */
+const partOf = ({ x0, y0, x1, y1 }: Wall, from: number, to: number): [number, number][] => [from, to].map((p) => [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p]);
+/** Gold and with dashes: it can be opened. It goes back into both of its ends, and a dotted line leads to the planet that does it. */
+export function barrier(b: Brush, { barrier: it }: SeenVoyage): void {
+  if (!it) return;
+  const { ctx } = b, { wall, x, y, size, open } = it, { gold, night } = b.ink, half = (1 - open) / 2, mx = (wall.x0 + wall.x1) / 2, my = (wall.y0 + wall.y1) / 2, far = Math.hypot(mx - x, my - y), near = (size + 2.6) / far;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.setLineDash([0.01, 2.4]);
+  b.faint(0.4 + 0.4 * open, () => b.line([[x + (mx - x) * near, y + (my - y) * near], [mx, my]], gold, 0.5));
+  ctx.setLineDash([]);
+  for (const ends of half > 0.01 ? [partOf(wall, 0, half), partOf(wall, 1 - half, 1)] : []) b.faint(open ? 0.55 : 1, () => { b.line(ends, gold, VOYAGE.wall * 2); b.line(ends, night, VOYAGE.wall * 2 - 0.5); ctx.setLineDash([0.6, 1.8]); b.line(ends, gold, 0.5); ctx.setLineDash([]); });
+  ctx.restore();
+  b.ring(x, y, size + 1.1, gold, 0.3); b.ring(x, y, size + 1.8, gold, open ? 0.6 : 0.2);
+}
+/** Rays around a planet: without colour until somebody is there, then gold */
+export function beacon(b: Brush, { beacon: it }: SeenVoyage, time: number): void {
+  if (!it) return;
+  const { x, y, size, lit } = it, { gold, asleep } = b.ink, from = size + 1, rays = (long: number, color: string): void => b.ticks(x, y, from + long, 12, (i) => (i % 2 ? long * 0.55 : long), color, 0.4, time * 0.12);
+  b.faint(1 - lit, () => { rays(1.6, asleep); b.ring(x, y, from, asleep, 0.25); });
+  b.faint(lit, () => { b.faint(0.18, () => b.disc(x, y, from + 2.6, gold)); rays(1.6 + 1.2 * soft(lit), gold); b.ring(x, y, from, gold, 0.4); });
+  if (lit > 0 && lit < 1) b.faint(1 - lit, () => b.ring(x, y, from + 24 * soft(lit), gold, 0.5));
+}
+/** A small piece of what shines in the goal. Found, it opens and is gone. */
+export function fragments(b: Brush, { fragments: all }: SeenVoyage, time: number): void {
+  for (const { x, y, got } of all) if (got < 1) b.faint(1 - got, () => { const out = soft(got) * 5; b.ring(x, y, VOYAGE.fragment - 0.9 + out, b.ink.gold, 0.2); b.star(x, y, time * 0.3, 4, 0.55, 1.7, b.ink.gold, 0.2); });
+}
+
+function shining(b: Brush, x: number, y: number, time: number): void {
+  const r = VOYAGE.goal, { gold } = b.ink;
   b.faint(0.22, () => b.disc(x, y, r, gold));
   b.ring(x, y, r - 0.2, gold, 0.4);
   // It draws one in, slowly
   for (const i of [0, 1]) { const way = (time * 0.35 + i / 2) % 1; b.faint(Math.min(1, way * 4) * (1 - way), () => b.ring(x, y, r * (1 - way), gold, 0.25)); }
   b.star(x, y, time * 0.15, 4, 0.75, 2.3, gold, 0.2);
+}
+/** Gold is what one wants to reach. Around it everybody has a part of a ring: it is bright as long as they are on their way. */
+export function goal(b: Brush, { goal: { x, y }, crew, reached, fragments: pieces }: SeenVoyage, time: number): void {
+  const r = VOYAGE.goal, { gold, night, asleep } = b.ink, apart = crew.length > 1 ? 0.16 : 0, open = Math.min(1, ...pieces.map((f) => f.got));
+  b.disc(x, y, r, night);
+  // Shut: it has a place for each piece that is missing
+  if (open < 1) b.faint(1 - open, () => {
+    b.ring(x, y, r - 0.2, asleep, 0.4);
+    pieces.forEach(({ got }, i) => { const a = -TURN / 4 + (i * TURN) / pieces.length, px = x + Math.cos(a) * r * 0.5, py = y + Math.sin(a) * r * 0.5; b.ring(px, py, 1.3, asleep, 0.2); b.faint(got, () => b.star(px, py, 0, 4, 0.5, 1.4, gold, 0.2)); });
+  });
+  b.faint(open, () => shining(b, x, y, time));
   crew.forEach(({ place, in: isIn }, i) => {
     const from = -TURN / 4 + (i * TURN) / crew.length + apart / 2, to = from + TURN / crew.length - apart, on = isIn || reached > 0;
     b.faint(on ? 1 : 0.3, () => b.ring(x, y, CREW, b.color(place), on ? 0.7 : SIZES.line, from, to));
