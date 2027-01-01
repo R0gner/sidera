@@ -11,6 +11,7 @@ export const de: Texts = {
   none: 'keine', upTo: (n) => `bis ${n}`,
   grades: { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' },
   lengths: { short: 'Kurz', normal: 'Normal', long: 'Lang' },
+  to: (length, points) => `${length}, bis ${points}`,
   mixed: 'Immer eine andere',
   maps: {
     crown: 'Krone', twins: 'Zwillinge', moons: 'Drei Monde', stones: 'Trittsteine', rings: 'Drei Ringe', hole: 'Schwarzes Loch', gate: 'Das Tor', wanderers: 'Wanderer', belt: 'Der Gürtel', unequal: 'Zwerg und Riese',
@@ -18,7 +19,7 @@ export const de: Texts = {
   },
   stars: ['Wega', 'Rigel', 'Mira', 'Deneb', 'Atair', 'Sirius', 'Spica', 'Atria'],
   round: (n, map) => `Runde ${n}: ${map}`,
-  wins: (name) => `${name} gewinnt die Runde`, nobody: 'Niemand ist übrig', won: (name) => `${name} hat gewonnen!`, goal: (n) => `Ziel: ${n}`,
+  wins: (name) => `${name} gewinnt die Runde`, nobody: 'Niemand ist übrig', won: (name) => `${name} hat gewonnen!`, goal: (n) => `Ziel: ${n}`, near: 'Kann in der nächsten Runde gewinnen',
   plus: (n) => `+${n}`,
   menu: 'Menü', pause: 'Pause', goOn: 'Weiterspielen', close: 'Zurück', full: 'Vollbild', window: 'Vollbild beenden', stop: 'Partie beenden', games: 'Andere Spiele', ask: 'Partie beenden?', yes: 'Ja, beenden',
   choose: 'Auswählen', back: 'Zurück', less: 'Weniger', more: 'Mehr', notThis: 'Diese Taste ist nicht zum Spielen',

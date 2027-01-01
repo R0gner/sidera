@@ -1,6 +1,6 @@
 # Sidera: rules for agents
 
-What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly flat, very simple to look at, calm. The tension comes from the sky filling up, never from effects: nothing shakes, flashes or explodes.
+What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly flat, very simple to look at, calm. The tension comes from the sky filling up, never from effects: nothing shakes, flashes or explodes. One place is loosened: when somebody has won the match it is bright, large and festive ("The end" below).
 
 ## The repository
 - Everything on GitHub is in English, whatever language people write to their agents in: code, comments, docs, commit messages, issues, pull requests.
@@ -27,7 +27,14 @@ What the game is: issue 1 (rules) and issue 2 (maps). How it is meant: strictly 
 - `src/view/atlas.ts` paints it, `figure.ts` what one plays and its way, and nobody else paints it, `brush.ts` has the plain shapes, `look.ts` all colours and sizes. What does not move belongs into `ground()`: it is painted once for a window.
 - Everybody gets one of the eight colours of the chart, in a lobby the one nearest to their own: `colorsOf()` in `src/seats.ts`.
 - Moments are soft and come from the chart: a circle as from a drop where a sphere is taken, a compass that swings round, a small fixed star where somebody went out, the rays of the sun for whoever is left. How far each of them is says `scene.ts`, in steps of the round and not by the clock, so that it waits in a pause.
+- `tools/looks/end.mjs` shows the end of a round and of a match, the time running on from picture to picture.
 - `tools/looks/pages.mjs` makes a picture of every page in four windows, `tools/looks/moments.mjs` a sheet of every moment, enlarged. `npm run firefox` plays the finished game in the real Firefox, with controllers it does not know.
+
+## The end
+- After a round the points arrive one by one, all players at once, then whoever has overtaken moves up, then whoever could win with the next round gets a mark. When what happens stands in `TALLY` (`src/sim/numbers.ts`), what the table shows at a moment in `rowsOf()` (`src/view/tally.ts`), and `pages.ts` only sets it. It counts `match.past`, steps and not the clock, so it waits in a pause, and every point has its sound through the event `count`.
+- When somebody has won the match, `src/view/triumph.ts` celebrates: their figure large, rays of gold over the whole window, small stars, the others around them, a full chord and a melody. This is the only place that may be bright, large and festive. Even here the picture as a whole never shakes or flashes: everything grows, turns and fades. An old phone has to keep up, so the number of stars is fixed, and there are no filters.
+- Nothing can be chosen before `GLORY.table`, or whoever still presses would press the celebration away. Then the table and the choices come in below, and it goes on quietly behind them.
+- The figures come from `figure()` and `wake()` here as well, never from drawings of their own.
 
 ## Music
 - `src/music/score.ts` decides which tone comes when and knows no sound, `glass.ts`, `choir.ts` and `lantern.ts` are three instruments with their own way to move, behind `?music=` until one is chosen. `make.ts` makes every tone once at the beginning, with its room, and `play.ts` only starts finished tones: oscillators, filters and echoes while it plays are too much for an old phone.

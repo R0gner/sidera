@@ -1,7 +1,7 @@
 /** Rounds one after another until somebody has enough points. */
 import { newMind, think } from './bot.ts';
 import { MAPS } from './maps.ts';
-import { goalOf, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade } from './numbers.ts';
+import { GLORY, goalOf, landing, MOST_PLAYERS, PAUSE, SKY, skyOf, type Grade } from './numbers.ts';
 import { createRng, seedOf, shuffled } from './rng.ts';
 import { NOBODY, type Happening, type Match, type Player, type Settings, type World } from './types.ts';
 import { createWorld, removeStar, stepWorld } from './world.ts';
@@ -13,7 +13,7 @@ const playerOf = ({ place, bot }: Seat): Player => ({ place, bot, points: 0, won
 export function createMatch(seats: readonly Seat[], settings: Settings, seed: number, shape: number = SKY.width / SKY.height): Match {
   const rng = createRng(seed);
   const match: Match = {
-    settings, rng, shape, goal: goalOf(seats.length, settings.length), players: seats.map(playerOf), deck: [], round: 0, phase: 'ready', left: 0,
+    settings, rng, shape, goal: goalOf(seats.length, settings.length), players: seats.map(playerOf), deck: [], round: 0, phase: 'ready', left: 0, past: 0,
     world: null as unknown as World, winner: NOBODY, minds: [],
   };
   nextRound(match);
@@ -38,6 +38,7 @@ function nextRound(match: Match): void {
   match.minds = match.players.filter((p) => p.bot).map((p) => newMind(p.place, seedOf(match.rng)));
   match.phase = 'ready';
   match.left = PAUSE.ready;
+  match.past = 0;
   for (const p of match.players) p.won = 0;
 }
 
@@ -79,19 +80,25 @@ export function stepMatch(match: Match, pressed: readonly number[]): Happening[]
       if (!world.over) return events;
       count(match);
       match.phase = 'over';
-      match.left = PAUSE.over;
+      match.left = leaderOf(match) === NOBODY ? PAUSE.over : PAUSE.last;
       events.push({ type: 'over' });
       return events;
     }
-    case 'over':
+    case 'over': {
       stepWorld(match.world, pressed, events);
+      match.past++;
+      const most = Math.max(...match.players.map((p) => p.won));
+      for (let n = 0; n < most; n++) if (landing(n, most) === match.past) events.push({ type: 'count', n });
       if (--match.left > 0) return events;
       match.winner = leaderOf(match);
-      if (match.winner !== NOBODY) { match.phase = 'done'; events.push({ type: 'done' }); return events; }
+      if (match.winner !== NOBODY) { match.phase = 'done'; match.past = 0; events.push({ type: 'done' }); return events; }
       nextRound(match);
       events.push({ type: 'ready' });
       return events;
-    case 'done': return events;
+    }
+    case 'done':
+      if (++match.past === GLORY.table) events.push({ type: 'table' });
+      return events;
   }
 }
 

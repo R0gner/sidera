@@ -20,7 +20,7 @@ await Promise.all(Object.entries(SIZES).filter(([n]) => !only || n === only).map
     Object.assign(g.match, m); m.world.sky = sky; g.skip(60); g.still = 1e9; g.behind = 1; g.resized(); }, moment); await shot('match');
   await page.evaluate(() => { const g = window.sidera; g.pause(); g.resized(); }); await shot('pause');
   await page.evaluate(() => { const g = window.sidera; g.above = 'ask'; g.resized(); }); await shot('ask');
-  await page.evaluate(() => { const g = window.sidera; g.goOn(); while (g.match.phase !== 'over') g.skip(1); g.still = 1e9; g.resized(); }); await page.waitForTimeout(1200); await shot('over');
-  await page.evaluate(() => { const g = window.sidera; g.match.players[3].points = 99; g.match.left = 1; g.skip(1); g.resized(); }); await shot('done');
+  await page.evaluate(() => { const g = window.sidera; g.goOn(); while (g.match.phase !== 'over') g.skip(1); g.skip(200); g.still = 1e9; g.resized(); }); await shot('over');
+  await page.evaluate(() => { const g = window.sidera; g.match.players[3].points = 99; g.match.left = 1; g.skip(1); g.skip(330); g.still = 1e9; g.resized(); }); await shot('done');
 }));
 await browser.close();
