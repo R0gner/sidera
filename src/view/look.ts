@@ -58,7 +58,8 @@ export const SIZES = {
 /** What one plays. head: exactly what touches. rim, edge: the light line in it, and the dark one around it. long: of every tail, right after a dash, in flight and in a dash. wide: to each side. */
 export const COMET = { head: STAR.size, rim: 0.17, edge: SIZES.line, wide: 1.5, long: { short: 3.5, full: 7.6, dash: 14.5 } } as const;
 /** Real fire, whatever the colour of the player is */
-export const FIRE = ['#ee4a2c', '#ff9436', '#ffe066'] as const;
+/* how much darker, then less than nothing: how much lighter */
+export const FIRE = [0.38, 0, -0.62] as const;
 
 /** Seconds. Calm: everything fades and grows, nothing flashes or shakes. */
 export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, fades: 2, ebbs: 0.4, won: 1.4, heard: 0.5, wobbles: 0.6, told: 0.6, /** Into a wormhole, out of it, and until it is calm again */ passes: 0.3, comes: 0.2, stirs: 0.9 } as const;
@@ -74,10 +75,13 @@ export const WALL = { room: 1.6, light: 0.2, hard: 0.4, dash: 1.9, most: 0.75, w
 
 const made = new Map<string, string>();
 /** A colour with so much of the light ink of the chart in it */
-export function lighter(color: string, part: number): string {
-  const key = `${color} ${part.toFixed(2)}`, known = made.get(key);
+export const lighter = (color: string, part: number): string => blended(color, INK.ink, part);
+/** A shade of somebody's fire */
+export const burning = (color: string, shade: (typeof FIRE)[number]): string => (shade < 0 ? blended(color, INK.bright, -shade) : blended(color, INK.hole, shade));
+function blended(color: string, other: string, part: number): string {
+  const key = `${color} ${other} ${part.toFixed(2)}`, known = made.get(key);
   if (known) return known;
-  const of = (hex: string, i: number): number => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16), mixed = `rgb(${[0, 1, 2].map((i) => Math.round(of(color, i) + (of(INK.ink, i) - of(color, i)) * part)).join(' ')})`;
+  const of = (hex: string, i: number): number => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16), mixed = `rgb(${[0, 1, 2].map((i) => Math.round(of(color, i) + (of(other, i) - of(color, i)) * part)).join(' ')})`;
   made.set(key, mixed);
   return mixed;
 }
