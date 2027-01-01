@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canPlay, canPlayPad, meaning } from '../../src/input.ts';
+import { canPlay, canPlayPad, Feel, meaning } from '../../src/input.ts';
 import { checked } from '../../src/options.ts';
 import { colorsOf, Seats } from '../../src/seats.ts';
 import { COLORS } from '../../src/view/look.ts';
@@ -26,12 +26,13 @@ test('a group comes, leaves and keeps its places', () => {
   expect(seats.group(people('ada', 'cem', 'dora'))).toEqual({ came: [1], left: [1] });
   expect(seats.of('person:cem')!.place).toBe(2);
 });
-test('computer players get colours that are unlike those of the people', () => {
+test('everybody from a lobby gets the colour of the chart that is nearest to their own, and nobody the same', () => {
   expect(colorsOf(Array(8).fill(null))).toEqual(COLORS);
-  const colors = colorsOf([null, COLORS[0]!, '#57c7f0', null]);
-  expect(colors[1]).toBe(COLORS[0]);
-  expect(new Set(colors).size).toBe(4);
-  expect([COLORS[0], COLORS[1]]).not.toContain(colors[0]);
+  // Red, blue, green, nearly black, violet, magenta, petrol and maroon: what people have in the lobby
+  const lobby = ['#e20018', '#2366ff', '#0e8441', '#232631', '#510096', '#d105ac', '#005c71', '#822a38'], all = colorsOf(lobby);
+  expect([...all].sort()).toEqual([...COLORS].sort());
+  for (const [i, color] of [[0, COLORS[0]], [1, COLORS[1]], [2, COLORS[3]], [4, COLORS[5]]] as const) expect(colorsOf(lobby.map((c, k) => (k === i ? c : null)))[i]).toBe(color);
+  expect(new Set(colorsOf(Array(8).fill('#e20018'))).size).toBe(8);
 });
 test('what the browser needs, arrows and Escape are not for playing', () => {
   expect(['KeyA', 'Space', 'Enter', 'Numpad5', 'Slash', 'Backspace'].every(canPlay)).toBe(true);
@@ -49,4 +50,18 @@ test('from the store comes only what there is', () => {
   expect(checked({ fill: 99, grade: 'toString', length: 7, map: 'nowhere', volume: -1 })).toEqual(fine);
   expect(checked(null)).toEqual(fine);
   expect(checked({ fill: 0, map: 'hole' })).toMatchObject({ fill: 0, map: 'hole' });
+});
+
+test('triggers and sticks that rest somewhere else than at 0 never count, and every real press does', () => {
+  const feel = new Feel(), pad = (trigger: number, button: number, x = -1, y = -1) => ({ buttons: [{ pressed: button > 0, value: button }, { pressed: trigger > 0.1, value: trigger }], axes: [x, y, -1, 3.28] });
+  // The first press shows the controller, and it counts. The trigger rests at a half, and the browser calls that pressed.
+  expect([...feel.read(pad(0.5, 1)).on]).toEqual([0]);
+  for (let i = 0; i < 5; i++) { const { on, way } = feel.read(pad(0.5, 0)); expect([on.size, way]).toEqual([0, null]); }
+  expect([...feel.read(pad(1, 0)).on]).toEqual([1]);
+  expect(feel.read(pad(0.5, 0)).on.size).toBe(0);
+  // Once the stick has been in its middle it chooses
+  feel.read(pad(0.5, 0, 0, 0));
+  expect(feel.read(pad(0.5, 0, 1, 0)).way).toBe('right');
+  // One that appears in the middle of a press and is let go is as any other afterwards
+  const late = new Feel(); late.read(pad(0.7, 0)); late.read(pad(0, 0)); expect([...late.read(pad(0.7, 0)).on]).toEqual([1]);
 });

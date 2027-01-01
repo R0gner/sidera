@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "tsc && vitest run",
+    "firefox": "node tools/firefox.mjs",
     "music": "node tools/music/render.mjs",
     "balance": "node tools/balance.ts",
     "build:server": "vite build --config vite.server.config.ts --logLevel warn",

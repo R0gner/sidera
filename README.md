@@ -11,6 +11,7 @@ npm run lobby          # the same in a test lobby with pretended people, http://
 npm run check          # types and unit tests
 npm run test:browser   # in Chrome
 npm run server         # as it is online, http://localhost:8091
+npm run firefox        # the finished game in the real Firefox, needs geckodriver
 npm run music          # plays rounds into test-results/music and measures how loud they are, needs ffmpeg
 npm run balance        # computer players say how long rounds take and whether the maps are fair
 ```

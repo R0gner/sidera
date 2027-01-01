@@ -19,10 +19,13 @@ const svg = (name: string, inside: string, box = '0 0 24 24'): SVGElement => {
   return holder.firstElementChild as SVGElement;
 };
 export const icon = (name: IconName): SVGElement => svg(name, ICONS[name]);
-export const sign = (i: number): SVGElement => svg('sign', `<path d="${SIGNS[i]!}" fill="currentColor" fill-rule="evenodd" stroke="none"/>`);
+export const sign = (i: number): SVGElement => {
+  const { fill, line, width = 3 } = SIGNS[i]!;
+  return svg('sign', `${fill ? `<path d="${fill}" fill="currentColor" fill-rule="evenodd" stroke="none"/>` : ''}${line ? `<path d="${line}" stroke-width="${width}"/>` : ''}`);
+};
 
 export type PadPlace = 'lower' | 'right' | 'left' | 'upper';
 const AT: Record<PadPlace, readonly [number, number]> = { lower: [12, 19], right: [19, 12], left: [5, 12], upper: [12, 5] };
 /** The four buttons on the right of a controller, one of them filled: the letters differ, the places do not */
-export const button = (lit: PadPlace): SVGElement =>
+export const button = (lit: PadPlace | null): SVGElement =>
   svg('button', (Object.keys(AT) as PadPlace[]).map((p) => `<circle cx="${AT[p][0]}" cy="${AT[p][1]}" r="${p === lit ? 4.2 : 3}" stroke-width="1.500"${p === lit ? ' fill="currentColor"' : ''}/>`).join(''));

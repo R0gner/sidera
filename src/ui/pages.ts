@@ -43,7 +43,7 @@ export class Pages {
         const pad = /^Numpad(\d|Add|Subtract|Multiply|Divide|Decimal)/.test(label.code) && label.text.length === 1;
         return make('kbd', {}, pad ? t.numpad(label.text) : t.keys[label.code] ?? (label.text.length === 1 ? label.text.toUpperCase().slice(0, 1) : label.code));
       }
-      case 'button': return make('kbd', {}, ...padButton(label.id, label.button), ` ${label.pad}`);
+      case 'button': return make('kbd', {}, ...(label.unsure ? [button(null)] : padButton(label.id, label.button)), ` ${label.pad}`);
       case 'finger': return make('span.key', {}, icon('finger'));
       case 'phone': return make('kbd', {}, icon('hold'));
     }
@@ -54,7 +54,7 @@ export class Pages {
       case 'finger': return [];
       case 'keys': return [make('kbd', {}, t.keys[what === 'ok' ? 'Enter' : 'Escape']!)];
       case 'phone': return [make('kbd', {}, t.phone[what])];
-      case 'pad': return [make('kbd', {}, ...padButton(device.id, what === 'ok' ? 0 : 2))];
+      case 'pad': return device.unsure ? [] : [make('kbd', {}, ...padButton(device.id, what === 'ok' ? 0 : 2))];
     }
   }
 

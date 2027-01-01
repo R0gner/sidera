@@ -207,7 +207,9 @@ export class Game {
   frame(passed: number): void {
     const seconds = Math.min(0.05, passed);
     this.now += passed;
-    const { downs, ups, whats, refused } = this.input.ask(this.now * 1000), before = this.input.device;
+    const { downs, ups, whats: said, refused } = this.input.ask(this.now * 1000), before = this.input.device;
+    // Where nobody knows which button is Start, the one that may be it belongs to whoever plays with it or wants to join
+    const whats = downs.some((d) => d.unsure && (this.page === 'home' || this.seats.of(d.source))) && !this.above ? said.filter((w) => w !== 'menu') : said;
     if (this.lobby?.paused) { this.paint(seconds, 0); return; }
     if (refused && this.page === 'home' && !this.above) { this.refused = this.now; this.show(); setTimeout(() => this.show(), 2100); }
     const { above, page } = this;

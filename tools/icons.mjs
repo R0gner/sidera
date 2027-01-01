@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PUBLIC = join(import.meta.dirname, '../public'), BACK = '#24375f';
+const PUBLIC = join(import.meta.dirname, '../public'), BACK = '#1a3157';
 const drawn = readFileSync(join(PUBLIC, 'icon.svg'), 'utf8');
 /** Android and iOS cut the corners themselves: the ground goes to the edge. Android may leave no more than a circle of 80 %. */
 const whole = (size) => drawn.replace(/<rect width="100" height="100" rx="22"[^>]*>/, `<rect width="100" height="100" fill="${BACK}"/><g transform="translate(50 50) scale(${size}) translate(-50 -50)">`).replace('</svg>', '</g></svg>');
