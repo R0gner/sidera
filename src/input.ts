@@ -134,6 +134,9 @@ export class Input {
     });
   }
 
+  /** Another page is there: a direction that is still held from the one before counts again once it was let go */
+  rest(): void { for (const t of this.tilted.values()) t.next = Infinity; }
+
   /** now: milliseconds */
   ask(now: number): Said {
     for (const { pad, who, source, index, unsure } of this.controllers()) {

@@ -161,7 +161,7 @@ export class Game {
     return { size: Math.max(20, Math.min(height * 0.03, width * 0.022)), menu: this.above ? null : { x: width - corner / 2, y: corner / 2 }, taps: taps.map(({ place }) => ({ ...at[place]!, place })) };
   }
   private open(page: Page, above: Above = null): void {
-    this.page = page; this.above = above; this.chosen = above === 'levels' ? openLevels(this.options.done).indexOf(this.options.level) : 0; this.rows = []; this.holding = null; this.held = 0; this.opened = this.now; this.pending = [];
+    this.page = page; this.above = above; this.chosen = above === 'levels' ? openLevels(this.options.done).indexOf(this.options.level) : 0; this.rows = []; this.holding = null; this.held = 0; this.opened = this.now; this.pending = []; this.input.rest();
     // The next SDK tells the lobby whether something would be lost by leaving
     (this.lobby as { playing?(on: boolean): void } | null)?.playing?.(page === 'match');
     this.show();
