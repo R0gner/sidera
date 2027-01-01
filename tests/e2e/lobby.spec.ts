@@ -44,8 +44,8 @@ test('a match with a controller, a phone and the keyboard, to the result and bac
     await expect.poll(() => lobby.results.length).toBe(1);
     await expect(page.getByText(/hat gewonnen!/)).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
-    // Going back opens the menu, and from there it is one more press into the lobby
-    await lobby.press('Ben', 'x');
+    // Going back opens the menu, and from there it is one more press into the lobby. Held for a moment: a short tap can get lost between two late pictures of the celebration.
+    await lobby.press('Ben', 'x', 400);
     await expect(page.getByText('Andere Spiele')).toBeVisible();
     expect(surfaceText(await lobby.surface())).toBe('');
     lobby.check();
