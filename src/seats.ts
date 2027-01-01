@@ -45,13 +45,13 @@ function hueOf(color: string): { hue: number; much: number } {
 const apart = (a: string, b: string): number => { const [one, other] = [hueOf(a), hueOf(b)], far = Math.abs(one.hue - other.hue); return Math.min(far, 1 - far) + 0.1 * Math.abs(one.much - other.much); };
 /**
  * The colours of a lobby are made for a light page, and some of them could not be seen on the chart. So everybody gets one of the eight
- * here, as near to their own as there is: first whoever has a clear one, then those who are nearly black or grey, then everybody else.
+ * here, as near to their own as there is: the strongest first, so that blue stays blue, then those who are nearly black or grey, then everybody else.
  */
 export function colorsOf(own: readonly (string | null)[]): string[] {
   if (own.every((c) => c === null)) return COLORS.slice();
   const out: (string | null)[] = own.map(() => null), left = COLORS.slice(), take = (i: number, color: string): void => { out[i] = color; left.splice(left.indexOf(color), 1); };
-  const pairs = own.flatMap((c, i) => (c && hueOf(c).much > 0.2 ? COLORS.map((color) => ({ i, color, far: apart(c, color) })) : [])).sort((a, b) => a.far - b.far);
-  for (const { i, color } of pairs) if (!out[i] && left.includes(color)) take(i, color);
+  const clear = own.flatMap((c, i) => (c && hueOf(c).much > 0.2 ? [{ i, c }] : [])).sort((a, b) => hueOf(b.c).much - hueOf(a.c).much);
+  for (const { i, c } of clear) take(i, left.reduce((best, color) => (apart(c, color) < apart(c, best) ? color : best)));
   for (const first of [true, false]) own.forEach((c, i) => { if (!out[i] && !!c === first) take(i, left.includes(COLORS[i]!) ? COLORS[i]! : left[0]!); });
   return out as string[];
 }
