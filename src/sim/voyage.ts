@@ -2,12 +2,13 @@
  * The voyage: together from one side of the sky to the goal on the other, and one is enough. The button does what it always does. All
  * spheres are hostile, nobody collects any, and a dash protects as always. Nothing of this runs in the other modes.
  */
+import { ballsOf, GONE, roll, stalks } from './balls.ts';
 import { endsAt, laidIn, LEVELS, STEP, type Laid, type Stream, type Wall } from './levels.ts';
 import { planIn, type PlanetPlan } from './maps.ts';
 import { cos, hypot, sin } from './math.ts';
 import { eightOf, quickOf } from './orbit.ts';
 import { passStar } from './mouths.ts';
-import { RATE, SKY, SPHERE, STAR, VOYAGE, type Sky } from './numbers.ts';
+import { BALLS, RATE, SKY, SPHERE, STAR, VOYAGE, type Sky } from './numbers.ts';
 import { createRng } from './rng.ts';
 import { barsAt, beamsAt, beatAt, handsNow, wheelsAt } from './turning.ts';
 import { FOE, GOLD, NOBODY, type Happening, type Mouth, type Planet, type Sphere, type Star, type Trip, type World } from './types.ts';
@@ -46,7 +47,7 @@ const ball = (id: number, x: number, y: number, vx = 0): Sphere => ({ id, owner:
 /** Where its first row waits, rows one behind the other, so deep that no dash leads through, and how far apart */
 const STORM = { from: 1, rows: 6, apart: 4.6 } as const;
 /** The id of the sphere that hunts, and that of the head of the snake. Its links follow. */
-export const HUNTER = 1, SNAKE = 500, WHEEL = 20_000;
+export const HUNTER = 1, SNAKE = 500, WHEEL = 20_000, BALL = 700, COLOSSUS = 2;
 /** How far apart they are */
 const LINK = 2.7;
 /** How many links it still has */
@@ -61,9 +62,10 @@ function hostile(id: string, sky: Sky, tick: number, trip: Trip): Sphere[] {
   const { woken, hunter } = trip, laid = laidIn(id, sky), flowing = streaming(id, sky, tick),
     // A stream that goes through a wormhole has a part of its line outside of the sky
     spheres = laid.ends.length ? flowing.filter((s) => s.x > -3.01 && s.y > -3.01 * (sky.height / SKY.height) && s.x < sky.width + 3.01 && s.y < sky.height + 3.01 * (sky.height / SKY.height)) : flowing, { storm, snake } = laid.level;
-  if (!hunter && !storm && !snake) return spheres;
+  if (!hunter && !storm && !snake && !trip.balls.length) return spheres;
   const all = spheres.slice();
   if (hunter) all.push(ball(HUNTER, hunter.x, hunter.y));
+  trip.balls.forEach((b, i) => { const s = { ...ball(BALL + i, b.x, b.y, b.vx), owner: b.foe ? FOE : NOBODY }; if (b.rests !== GONE) all.push(s); });
   if (snake) all.push(...snakeOf(laid, trip));
   if (storm) {
     // Everybody sees it before it comes
@@ -81,7 +83,7 @@ export function createVoyage(id: string, places: readonly number[], seed: number
   const planets = plans.map((p) => ({ x: p.x, y: p.y, size: p.size, field: p.field, pull: p.pull ?? 0, vx: 0, vy: 0, ...(p.quick ? { quick: p.quick } : {}) })) as Planet[];
   moved(planets, plans, 0); beat(planets, plans, 0);
   plans.forEach((p, i) => { if (p.eight !== undefined) planets[i]!.eight = eightOf(planets, i, p.eight)!; });
-  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, snake: level.snake ? level.snake.links * LINK : NOBODY, hands: (level.clock?.hands ?? []).map(() => 0), wound: (level.clock?.marks ?? []).map(() => 0), far: home };
+  const home = (lit && level.beacon) || 0, trip: Trip = { lit, open: 0, got: [], woken: NOBODY, hunter: level.hunter ? { x: (level.hunter.x * sky.width) / SKY.width, y: (level.hunter.y * sky.height) / SKY.height } : null, snake: level.snake ? level.snake.links * LINK : NOBODY, hands: (level.clock?.hands ?? []).map(() => 0), wound: (level.clock?.marks ?? []).map(() => 0), balls: ballsOf(laid, laid.places), pressed: laid.switches.map(() => 0), colossus: level.colossus ? { x: (level.colossus.x * sky.width) / SKY.width, y: (level.colossus.y * sky.height) / SKY.height, dx: 0, dy: 0, stunned: 0 } : null, held: {}, far: home };
   const stars = ringOf(planets[home]!, home, places, radius, spin);
   return { map: level.id, mode: 'voyage', sky: { ...sky }, tick: 0, rng: createRng(seed), planets, stars, spheres: hostile(level.id, sky, 0, trip), trip, ...(laid.ends.length && { mouths: endsAt(laid, 0, false) }), rings: [], waves: [], nextRing: Infinity, lastRing: null, next: 0, over: false, reached: NOBODY };
 }
@@ -104,8 +106,8 @@ function standing({ map, sky, tick }: World, walls: readonly Wall[]): readonly W
 /** What of the walls a comet at this place touches: where it has to be instead, and away from what. null: nothing. */
 export function wallAt(world: World, x: number, y: number): { x: number; y: number; nx: number; ny: number } | null {
   const least = VOYAGE.wall + STAR.size;
-  const { walls, shut } = laidIn(world.map, world.sky);
-  for (const wall of standing(world, world.trip!.open ? walls : shut)) {
+  const { walls, shut, grates } = laidIn(world.map, world.sky), now = world.trip!.open ? walls : shut;
+  for (const wall of standing(world, grates.length ? [...now, ...grates] : now)) {
     const at = nearestOn(wall, x, y), far = hypot(x - at.x, y - at.y);
     if (far >= least) continue;
     const nx = far ? (x - at.x) / far : 1, ny = far ? (y - at.y) / far : 0;
@@ -150,6 +152,19 @@ function happens(world: World, trip: Trip, alive: readonly Star[], events: Happe
       events.push({ type: 'fragment', star: on(planet)?.id ?? 0, x, y, left: laid.needs - trip.got.length });
     });
   }
+  if (level.loose) {
+    const held: Record<number, number> = {};
+    for (const s of alive) {
+      if (s.out !== NOBODY || s.hold === NOBODY || !s.hold) continue;
+      const way = (trip.held[s.id] ?? 0) + quickOf(world.planets[s.hold]!) / s.radius / RATE / (Math.PI * 2);
+      if (way < level.loose) { held[s.id] = way; continue; }
+      letGo(world, s); events.push({ type: 'release', star: s.id });
+    }
+    trip.held = held;
+  }
+  for (const s of alive) { if (s.swift) s.swift--; laid.cushions.forEach((c, i) => cushioned(s, c, i, events)); }
+  roll(world, trip, laid, standing(world, trip.open ? laid.walls : laid.shut), BALL, alive, events);
+  stalks(world, trip, laid, alive);
   if (hunter && trip.hunter && trip.woken !== NOBODY) trip.hunter = hunting(world, trip.hunter, hunter.speed / RATE, alive, events);
   if (snake && trip.got.length < laid.needs) {
     const { way } = laid, before = trip.snake, gold = world.spheres.find((s) => s.owner === GOLD), by = gold && alive.find((s) => s.out === NOBODY && hypot(s.x - gold.x, s.y - gold.y) < VOYAGE.catches);
@@ -163,6 +178,16 @@ function happens(world: World, trip: Trip, alive: readonly Star[], events: Happe
     }
     if (by) { trip.got = [...trip.got, trip.got.length]; events.push({ type: 'fragment', star: by.id, x: gold!.x, y: gold!.y, left: laid.needs - trip.got.length }); }
   }
+}
+/** Off a cushion one flies quicker for a while, and whoever holds on loses it */
+function cushioned(s: Star, { x, y, r }: { x: number; y: number; r: number }, cushion: number, events: Happening[]): void {
+  const far = hypot(s.x - x, s.y - y), least = r + STAR.size;
+  if (far >= least || s.out !== NOBODY || s.hold !== NOBODY) return;
+  const nx = far ? (s.x - x) / far : 1, ny = far ? (s.y - y) / far : 0, into = s.dx * nx + s.dy * ny;
+  s.x = x + nx * least; s.y = y + ny * least;
+  if (into >= 0) return;
+  s.dx -= 2 * into * nx; s.dy -= 2 * into * ny; s.swift = VOYAGE.swiftly;
+  events.push({ type: 'cushion', star: s.id, cushion, hard: 1, x: s.x - nx * STAR.size, y: s.y - ny * STAR.size });
 }
 /** Straight to whoever is nearest. Wormholes lead there as well, for it as for everybody, and through a wall without a gap nothing else does. */
 function hunting({ map, sky, mouths = [] }: World, at: Mouth, way: number, alive: readonly Star[], events: Happening[]): Mouth {
@@ -218,6 +243,8 @@ export function stepVoyage(world: World, pressed: readonly number[], events: Hap
   }
   const both = (STAR.size + SPHERE.size) * SPHERE.kill;
   for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && world.spheres.some((s) => s.owner === FOE && hypot(s.x - star.x, s.y - star.y) < both)) goOut(world, star, NOBODY, events);
+  const big = trip.colossus && trip.got.length < laid.needs ? trip.colossus : null;
+  if (big) for (const star of alive) if (star.out === NOBODY && !star.dash && hypot(big.x - star.x, big.y - star.y) < BALLS.colossus[trip.got.length]! + STAR.size * SPHERE.kill) goOut(world, star, NOBODY, events);
   if (laid.beams.length || (level.clock && trip.got.length < laid.needs)) {
     const beams = beamsAt(laid, world.planets, trip.open ? laid.walls : laid.shut, world.tick, trip.hands), near = VOYAGE.beam + STAR.size * SPHERE.kill;
     for (const star of alive) if (star.out === NOBODY && !star.dash && !star.safe && beams.some((w) => { const at = nearestOn(w, star.x, star.y); return hypot(at.x - star.x, at.y - star.y) < near; })) goOut(world, star, NOBODY, events);

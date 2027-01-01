@@ -21,6 +21,8 @@ export interface Star {
   dash: number; rest: number;
   /** The step in which it went out, or NOBODY */
   out: number;
+  /** Steps that are left of being quicker, off a cushion */
+  swift?: number;
   /** Just out of a wormhole: steps in which nobody can put it out */
   safe?: number;
 }
@@ -39,8 +41,10 @@ export interface Ring { id: number; x: number; y: number; draw: number; stay: nu
 /** Runs outwards, and whatever it reaches belongs to that star. from: only what was theirs, NOBODY: everything, as from a ring. */
 export interface Wave { id: number; x: number; y: number; radius: number; owner: number; from: number }
 
-/** What has happened in this try of a level. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. hands: how far those of the clock have turned. wound: how far somebody has gone around each of its marks, in turns. far: the last planet of the way that somebody has held on to. */
-export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; hands: readonly number[]; wound: readonly number[]; far: number }
+/** Something that can be pushed. rests: steps since it lies where it does not belong, less than 0: it is just coming again. times: how often it has come. by: the place of whoever pushed it last, and one more, 0: nobody. */
+export interface Ball { x: number; y: number; vx: number; vy: number; foe: boolean; rests: number; times: number; by: number }
+/** What has happened in this try of a level. balls: where they are. pressed: steps that each switch stays so. colossus: where it is, and where it is thrown for so many steps. held: how often each star has gone around its planet, by place. lit: the beacon is. open: steps that the barrier stays open. got: which fragments somebody has. woken: in which step the first one has let go, or NOBODY. hunter: where it is. snake: how far its head is on its way, or NOBODY. hands: how far those of the clock have turned. wound: how far somebody has gone around each of its marks, in turns. far: the last planet of the way that somebody has held on to. */
+export interface Trip { lit: boolean; open: number; got: readonly number[]; woken: number; hunter: { x: number; y: number } | null; snake: number; hands: readonly number[]; wound: readonly number[]; balls: readonly Ball[]; pressed: readonly number[]; colossus: { x: number; y: number; dx: number; dy: number; stunned: number } | null; held: Readonly<Record<number, number>>; far: number }
 
 export interface World {
   /** Only in a voyage */
@@ -70,6 +74,9 @@ export type Happening =
   | { type: 'bounce'; star: number; planet: number; x: number; y: number }
   /** Somebody has bounced off a sphere, and it flies off. Only in the mode billiards. */
   | { type: 'push'; star: number; sphere: number; x: number; y: number }
+  /** In a voyage: off a cushion, and two balls that meet. star: whoever it was, or whoever has pushed the ball. hard: how quickly, 0 to 1. */
+  | { type: 'cushion'; star: number; cushion: number; hard: number; x: number; y: number }
+  | { type: 'meet'; star: number; hard: number; x: number; y: number }
   /** In a voyage: somebody is through the goal */
   | { type: 'reach'; star: number; x: number; y: number }
   /** In a voyage: the beacon is lit, a barrier opens, a fragment is found. left: how many are still missing. */

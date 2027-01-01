@@ -1,5 +1,5 @@
 /** What there is only in a voyage: the walls of a level, the goal, and its spheres, which are hostile for everybody. The same in every design, in its colours. */
-import { GOLD, HUNTER, MOUTH, SNAKE, SPHERE, VOYAGE, type Wall } from '../sim/index.ts';
+import { BALLS, GOLD, HUNTER, MOUTH, SNAKE, SPHERE, VOYAGE, type Wall } from '../sim/index.ts';
 import { TURN, type Brush } from './brush.ts';
 import { SIZES } from './look.ts';
 import { soft, type SeenSphere, type SeenVoyage } from './scene.ts';
@@ -75,6 +75,32 @@ export function wheels(b: Brush, { wheels: all }: SeenVoyage): void { for (const
 export function beats(b: Brush, { beats: all }: SeenVoyage): void {
   for (const { x, y, field, on, left } of all) { b.faint(0.35, () => b.broken(x, y, field, 24, 0.5, 0, b.ink.print, 0.2)); b.ring(x, y, field + 0.8, b.ink.print, 0.45, -TURN / 4, -TURN / 4 + TURN * (on ? left : 1 - left)); }
 }
+/** Round, smooth and springy: whoever comes against it makes it swing */
+export function cushions(b: Brush, { cushions: all }: SeenVoyage): void {
+  const { print, night } = b.ink;
+  for (const { x, y, r, stirred } of all) { const out = r - 0.2 + stirred; b.disc(x, y, r, night); b.ring(x, y, out, print, 0.4); b.ring(x, y, out - 1.5 + stirred * 0.5, print, 0.9); b.faint(0.35, () => b.ring(x, y, r * 0.35 + stirred, print, 0.3)); }
+}
+/** A row of holes, each as large as a ball */
+export function grates(b: Brush, { grates: all }: SeenVoyage): void {
+  const { print, night } = b.ink, apart = SPHERE.size * 2 + 0.7;
+  for (const { x0, y0, x1, y1 } of all) { const long = Math.hypot(x1 - x0, y1 - y0), many = Math.round(long / apart); for (let i = 0; i <= many; i++) { const x = x0 + ((x1 - x0) * i) / many, y = y0 + ((y1 - y0) * i) / many; b.disc(x, y, SPHERE.size + 0.2, night); b.ring(x, y, SPHERE.size + 0.1, print, 0.25); } }
+}
+/** Such a field lets everybody go again: a line for each of them runs out around it */
+export function loose(b: Brush, { loose: all }: SeenVoyage): void {
+  for (const { x, y, field, turns } of all) { b.faint(0.6, () => b.broken(x, y, field + 1.3, 20, 0.35, 0, b.ink.print, 0.35)); turns.forEach(({ place, left }, i) => b.ring(x, y, field + 1.3 + i * 0.7, b.color(place), 0.45, -TURN / 4, -TURN / 4 + TURN * left)); }
+}
+/** As large as nothing else, and hostile: thorns outside, a shell for each time it has to be hit, and what is left of one flies off */
+export function colossus(b: Brush, { colossus: it }: SeenVoyage, time: number): void {
+  if (!it || !it.grown) return;
+  const { x, y, size, shells, broken, grown } = it, { print, night, hole } = b.ink, r = size * grown;
+  if (broken < 1) b.faint(1 - broken, () => b.broken(x, y, size + 1.5 + 7 * soft(broken), 9, 0.45, time * 0.2, print, 0.8));
+  b.faint(grown, () => {
+    b.ticks(x, y, r + 1.6, 26, (i) => (i % 2 ? 0.9 : 1.6), print, 0.45, time * 0.12);
+    b.disc(x, y, r, night); b.disc(x, y, r, hole);
+    for (let i = 0; i < shells; i++) b.ring(x, y, Math.max(0, r - 0.35 - i * 1.5), print, 0.7);
+    b.disc(x, y, r * 0.32, print); b.disc(x, y, r * 0.16, hole);
+  });
+}
 /** Gold grows around whatever somebody goes round, and stays when they are once around */
 export function marks(b: Brush, { marks: all }: SeenVoyage, time: number): void {
   const { gold, asleep } = b.ink;
@@ -99,6 +125,20 @@ export function barrier(b: Brush, { barrier: it }: SeenVoyage): void {
   for (const ends of half > 0.01 ? [partOf(wall, 0, half), partOf(wall, 1 - half, 1)] : []) b.faint(open ? 0.55 : 1, () => { b.line(ends, gold, VOYAGE.wall * 2); b.line(ends, night, VOYAGE.wall * 2 - 0.5); ctx.setLineDash([0.6, 1.8]); b.line(ends, gold, 0.5); ctx.setLineDash([]); });
   ctx.restore();
   lever(b, x, y, size, open > 0);
+}
+/** Gold as all that can be opened: a place as large as a ball, and dotted from there to the wall. What is left of its time runs out around it. */
+export function lock(b: Brush, { lock: it }: SeenVoyage): void {
+  if (!it) return;
+  const { ctx } = b, { wall, switches, open } = it, { gold, night } = b.ink, half = (1 - open) / 2, r = BALLS.pocket - SPHERE.size - 1;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const { x, y, left } of switches) {
+    const mx = (wall.x0 + wall.x1) / 2, my = Math.min(Math.max(y, Math.min(wall.y0, wall.y1) + 8), Math.max(wall.y0, wall.y1) - 8), far = Math.hypot(mx - x, my - y), near = (r + 2) / far;
+    ctx.setLineDash([0.01, 2.4]); b.faint(left ? 0.8 : 0.4, () => b.line([[x + (mx - x) * near, y + (my - y) * near], [mx, my]], gold, 0.5)); ctx.setLineDash([]);
+    b.faint(0.2, () => b.disc(x, y, r, gold)); b.ring(x, y, r, gold, 0.35); b.broken(x, y, SPHERE.size, 8, 0.5, 0, gold, 0.25);
+    if (left) b.ring(x, y, r + 0.9, gold, 0.6, -TURN / 4, -TURN / 4 + TURN * left);
+  }
+  for (const ends of half > 0.01 ? [partOf(wall, 0, half), partOf(wall, 1 - half, 1)] : []) b.faint(open ? 0.55 : 1, () => { b.line(ends, gold, VOYAGE.wall * 2); b.line(ends, night, VOYAGE.wall * 2 - 0.5); ctx.setLineDash([0.6, 1.8]); b.line(ends, gold, 0.5); ctx.setLineDash([]); });
+  ctx.restore();
 }
 /** The planet that opens something */
 function lever(b: Brush, x: number, y: number, size: number, open: boolean): void { const { gold } = b.ink; b.ring(x, y, size + 1.1, gold, 0.3); b.ring(x, y, size + 1.8, gold, open ? 0.6 : 0.2); }

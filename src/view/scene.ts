@@ -2,7 +2,7 @@
  * What is to be seen right now, as plain data: everything between two steps is blended here, so that src/view/draw.ts only paints and
  * tests/unit/steady.ts can look at the same things without a browser.
  */
-import { barsAt, beamsAt, beatAt, DASH, endsAt, fieldAt, GOLD, handsNow, HEIR, HUNTER, hypot, laidIn, MOUTH, NOBODY, planOf, RATE, RING, SNAKE, SPHERE, STAR, VOYAGE, type Happening, type Match, type PlanetPlan, type Sphere, type Star, type Wall, type World } from '../sim/index.ts';
+import { BALL, BALLS, barsAt, beamsAt, beatAt, DASH, endsAt, fieldAt, FOREVER, GOLD, handsNow, HEIR, HUNTER, hypot, laidIn, MOUTH, NOBODY, planOf, RATE, RING, SNAKE, SPHERE, STAR, thereOf, VOYAGE, type Happening, type Match, type PlanetPlan, type Sphere, type Star, type Wall, type World } from '../sim/index.ts';
 import { DENT, SIZES, TIMES, WALL } from './look.ts';
 
 export interface SeenPlanet { x: number; y: number; size: number; field: number; hole: boolean; /** What its map says it is, if it does */ kind?: PlanetPlan['kind']; /** It is half of an eight: where the other one is */ eight?: { x: number; y: number }; /** Places of those whom its field would hold, or holds */ near: number[]; /** Where somebody has bounced off it: towards which angle, and how deep it is pressed in there now, as a length. Less than 0: it swings out. */ dents: { angle: number; deep: number }[] }
@@ -69,6 +69,16 @@ export interface SeenVoyage {
   door: { x: number; y: number; size: number; to: { x: number; y: number }; left: number } | null;
   /** got: since somebody has found it, 0 to 1, and stays 1 */
   fragments: { x: number; y: number; got: number }[];
+  /** stirred: how far it is swung out just now, because somebody came against it. Less than 0: in. */
+  cushions: { x: number; y: number; r: number; stirred: number }[];
+  /** They stop comets, and no balls */
+  grates: readonly Wall[];
+  /** What a ball opens. left: how much of the time of each switch is left, 1: for good or just now. open: how much of the wall is away. */
+  lock: { wall: Wall; switches: { x: number; y: number; left: number }[]; open: number } | null;
+  /** Fields that throw everybody out after a while. turns: of each who is on it how much they have left. */
+  loose: { x: number; y: number; field: number; turns: { place: number; left: number }[] }[];
+  /** The largest of all. shells: how many it still has. broken: since it has lost the last one, 0 to 1. size: with what is left. grown: 0 once nothing is left. */
+  colossus: { x: number; y: number; size: number; shells: number; broken: number; grown: number } | null;
   /** The same for all that the goal waits for, fragments or what the snake has lost */
   pieces: number[];
 }
@@ -91,7 +101,7 @@ const swing = (age: number): number => Math.sin(age * DENT.swings * 2 * Math.PI)
 export class Scene {
   private world: World | null = null;
   private map = '';
-  private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: new Map<number, number>() };
+  private old = { planets: [] as Spot[], stars: [] as Spot[], spheres: new Map<number, Spot>(), waves: new Map<number, number>(), colossus: null as Spot | null };
   private trails = new Map<number, Spot[]>();
   private turns = new Map<number, { from: number; to: number }>();
   private dashed = new Map<number, number>();
@@ -129,18 +139,24 @@ export class Scene {
   private entry: { from: Picture; same: boolean; x: number; y: number; planets: Spot[] } | null = null;
 
   private clear(): void {
-    this.trails.clear(); this.turns.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = []; this.since.clear(); this.passed = []; this.trips.clear(); this.stirred = []; this.open = false; this.shed = null; this.entry = null;
+    this.trails.clear(); this.turns.clear(); this.dashed.clear(); this.told.clear(); this.young.clear(); this.taken.clear(); this.used = []; this.running.clear(); this.ebbing = []; this.heard.clear(); this.dents = []; this.walls = []; this.since.clear(); this.passed = []; this.trips.clear(); this.stirred = []; this.swung = []; this.open = false; this.shed = null; this.entry = null;
   }
   /** One movement from sky to sky: the goal of the one becomes the first planet of the other, or it is the same sky and everybody comes back. Nobody but the picture knows of it. */
   private enter(world: World): void {
     const from = this.shown, trails = new Map(this.trails), turns = new Map(this.turns), same = this.map === world.map, { voyage } = from ?? {};
     this.clear();
     this.world = world; this.map = world.map;
-    this.old = { planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })), spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map() };
+    this.old = { planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })), spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(), colossus: world.trip?.colossus ?? null };
     if (!from || !voyage) return;
     const x = same ? 0 : voyage.goal.x - world.planets[0]!.x, y = same ? 0 : voyage.goal.y - world.planets[0]!.y;
     this.entry = { from: { ...from, stars: from.stars.map((s) => ({ ...s, x: s.x - x, y: s.y - y })) }, same, x, y, planets: from.planets };
     for (const s of from.stars) if (s.in) { this.trails.set(s.place, (trails.get(s.place) ?? []).map((t) => ({ x: t.x - x, y: t.y - y }))); const turn = turns.get(s.place); if (turn) this.turns.set(s.place, turn); }
+  }
+  /** A ball that goes, and comes again where it was. It is another one then, nothing flies back. */
+  private lying({ trip, tick: now }: World, { id, x, y }: Sphere, tick: number): Partial<SeenSphere> {
+    const ball = trip?.balls[id - BALL];
+    if (!ball || (!ball.rests && !ball.times)) return {};
+    return { ...(ball.rests ? { grown: thereOf(ball, Math.min(0, tick - now)) } : {}), ...(ball.rests < 0 ? { x, y } : {}), ...(ball.times ? { trips: ball.times } : {}) };
   }
   /** What the snake has just lost turns gold and is gone, one link after the other */
   private lost(tick: number): SeenSphere[] {
@@ -166,7 +182,7 @@ export class Scene {
     if (this.world !== world) { this.clear(); this.world = world; this.map = world.map; }
     this.old = {
       planets: world.planets.map(({ x, y }) => ({ x, y })), stars: world.stars.map(({ x, y }) => ({ x, y })),
-      spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(world.waves.map((w) => [w.id, w.radius])),
+      spheres: new Map(world.spheres.map(({ id, x, y }) => [id, { x, y }])), waves: new Map(world.waves.map((w) => [w.id, w.radius])), colossus: world.trip?.colossus ?? null,
     };
     this.open = (world.trip?.open ?? 0) > 0;
     this.gone = new Set(world.stars.filter((s) => s.out !== NOBODY).map((s) => s.id));
@@ -184,6 +200,8 @@ export class Scene {
     }
   }
 
+  /** Of each cushion: when somebody came against it, and how hard */
+  private swung: { at: number; hard: number }[] = [];
   /** After every step */
   happened(events: readonly Happening[], { world }: Match): void {
     if (this.open && !world.trip?.open) this.since.set('shut', world.tick);
@@ -191,6 +209,7 @@ export class Scene {
       switch (e.type) {
         case 'ring': this.used.push({ id: e.ring, x: e.x, y: e.y, at: world.tick }); break;
         case 'bounce': if (e.planet !== NOBODY) this.dent(world, e.planet, e); else this.bulge(world, e.star, e); break;
+        case 'cushion': this.swung[e.cushion] = { at: world.tick, hard: e.hard }; break;
         case 'through': this.pass(world, `${e.star}`, e, this.old.stars[world.stars.findIndex((s) => s.id === e.star)]!); break;
         case 'carried': this.pass(world, `s${e.sphere}`, e, this.old.spheres.get(e.sphere)); break;
         case 'ready': if (world.trip) this.enter(world); break;
@@ -265,11 +284,16 @@ export class Scene {
   }
   /** What there is only in a voyage */
   private voyage({ world, round, tries }: Match, planets: readonly SeenPlanet[], tick: number, reached: number): SeenVoyage {
-    const laid = laidIn(world.map, world.sky), { level, goal, walls, shut, fragments, there, needs, wheels } = laid, { lit, open, got, hands, wound } = world.trip!, { beacon, barrier, door } = level;
+    const laid = laidIn(world.map, world.sky), { level, goal, walls, shut, fragments, there, needs, wheels, cushions, grates, switches } = laid, { lit, open, got, hands, wound, pressed, colossus, held } = world.trip!, { beacon, barrier, door, lock, loose } = level;
     const since = (what: string): number => this.past(what, tick), { clock } = level, now = handsNow(laid, world.trip!), back = Math.max(0, world.tick - tick) / RATE, over = clock && got.length === needs ? 1 - soft(since(`fragment ${got.at(-1)}`)) : 1;
     const turns = <W extends Wall>(all: readonly W[], opacity = 1): (Wall & { opacity: number })[] => all.map(({ x0, y0, x1, y1 }) => ({ x0, y0, x1, y1, opacity }));
     const spot = (i: number): { x: number; y: number; size: number } => { const { x, y, size } = planets[i]!; return { x, y, size }; };
+    const forever = lock && lock.stays === FOREVER, last = got.length ? since(`fragment ${got.at(-1)}`) : 1, was = this.old.colossus ?? colossus, part = 1 - back * RATE;
     return {
+      cushions: cushions.map((c, i) => { const s = this.swung[i]; return { ...c, stirred: s ? 1.2 * s.hard * swing(Math.max(0, tick - s.at) / RATE) : 0 }; }), grates,
+      lock: lock ? { wall: shut.at(-1)!, switches: switches.map(({ x, y }, i) => ({ x, y, left: forever && pressed[i] ? 1 : pressed[i]! / (lock.stays * RATE) })), open: open ? soft(since('open')) * (forever ? 1 : Math.min(1, open / RATE)) : 0 } : null,
+      loose: loose ? planets.flatMap(({ x, y, field }, i) => (i && field ? [{ x, y, field, turns: world.stars.filter((s) => s.out === NOBODY && s.hold === i).map((s) => ({ place: s.id, left: Math.max(0, 1 - (held[s.id] ?? 0) / loose) })) }] : [])) : [],
+      colossus: colossus && was ? { x: mix(was.x, colossus.x, part), y: mix(was.y, colossus.y, part), shells: needs - got.length, broken: last, size: BALLS.colossus[Math.min(needs - 1, got.length)]!, grown: got.length === needs ? 1 - soft(last) : 1 } : null,
       level: round, tries: tries!, slide: null, before: null, goal, walls, reached, crew: world.stars.map((s) => ({ place: s.id, in: s.out === NOBODY })),
       beacon: beacon === undefined ? null : { ...spot(beacon), lit: lit ? since('beacon') : 0 },
       barrier: barrier ? { ...spot(barrier.planet), wall: shut.at(-1)!, open: open ? soft(since('open')) * (open / (barrier.stays * RATE)) : 0 } : null,
@@ -337,7 +361,7 @@ export class Scene {
       walls: fresh ? this.walls.map((w) => ({ side: w.side, at: w.along, deep: w.deep * swing(Math.max(0, tick - w.at) / RATE) })).filter((w) => w.deep) : [],
       planets, stars, ready: phase === 'ready' && (!world.trip || (match.tries === 1 && !this.entry)), time: this.time,
       spheres: [...this.lost(tick), ...going.flatMap(({ sphere: s, ...g }): SeenSphere[] => (s ? [{ id: s.id, owner: s.owner, fill: s.owner === NOBODY ? 0 : 0.999, taken: 1, trips: g.trips, ...this.sinking(g, tick) }] : [])), ...world.spheres.map((s): SeenSphere => ({
-        id: s.id, owner: s.owner, ...(s.id === SNAKE ? { turn: Math.atan2(s.vy, s.vx) } : {}), ...at(this.old.spheres.get(s.id), s), ...(come(`s${s.id}`) < 1 ? { grown: come(`s${s.id}`) } : {}), ...tripsOf(`s${s.id}`),
+        id: s.id, owner: s.owner, ...(s.id === SNAKE ? { turn: Math.atan2(s.vy, s.vx) } : {}), ...at(this.old.spheres.get(s.id), s), ...this.lying(world, s, tick), ...(come(`s${s.id}`) < 1 ? { grown: come(`s${s.id}`) } : {}), ...tripsOf(`s${s.id}`),
         fill: s.owner === NOBODY ? 0 : 1 - Math.min(1, Math.max(left.get(s.owner) ?? 0, (s.young - part) / (this.young.get(s.id) ?? SPHERE.young))),
         taken: Math.min(1, Math.max(0, tick - (this.taken.get(s.id) ?? -1e9)) / RATE / TIMES.taken),
       }))],
@@ -363,6 +387,8 @@ export class Scene {
       voyage: {
         ...voyage, beams: [...faded(old.beams, 1 - fades), ...faded(voyage.beams, fades)], bars: [...faded(old.bars, 1 - fades), ...faded(voyage.bars, fades)],
         marks: voyage.marks.map((m, i) => ({ ...m, wound: Math.max(m.wound, old.marks[i]!.wound * (1 - way)), lit: Math.max(m.lit, old.marks[i]!.lit * (1 - way)) })), barrier: voyage.barrier && { ...voyage.barrier, open: Math.max(voyage.barrier.open, old.barrier!.open * (1 - way)) }, fragments: voyage.fragments.map((f, i) => ({ ...f, got: Math.max(f.got, old.fragments[i]!.got * (1 - way)) })), pieces: voyage.pieces.map((got, i) => Math.max(got, old.pieces[i]! * (1 - way))),
+        colossus: voyage.colossus && old.colossus ? { ...voyage.colossus, x: mix(old.colossus.x, voyage.colossus.x, way), y: mix(old.colossus.y, voyage.colossus.y, way), size: mix(old.colossus.size * old.colossus.grown, voyage.colossus.size, way) } : voyage.colossus,
+        lock: voyage.lock && old.lock ? { ...voyage.lock, open: old.lock.open * (1 - way), switches: voyage.lock.switches.map((s, i) => ({ ...s, left: old.lock!.switches[i]!.left * (1 - way) })) } : voyage.lock,
         before: fades < 1 ? { picture: { ...left, planets: [], mouths: [], voyage: null, spheres: from.spheres.filter((s) => s.id !== HUNTER).map((s) => ({ ...s, grown: 1 - fades })) }, x: 0, y: 0, opacity: 1 } : null,
       },
     };

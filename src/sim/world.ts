@@ -3,7 +3,7 @@ import { calm, stepBalls } from './billiards.ts';
 import { atan2, cos, hypot, sin } from './math.ts';
 import { mouthsIn, placeOf, planIn, planOf, type PlanetPlan } from './maps.ts';
 import { passSphere, passStar } from './mouths.ts';
-import { DASH, HEIR, MOUTH, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, type Mode, type Sky } from './numbers.ts';
+import { DASH, HEIR, MOUTH, paceOf, RATE, RING, SKY, SPHERE, STAR, START, SUPPLY, VOYAGE, type Mode, type Sky } from './numbers.ts';
 import { eightOf, glideOf, quickOf, round } from './orbit.ts';
 import { between, createRng, random, side, type Rng } from './rng.ts';
 import { pauseOf, stepRings } from './rings.ts';
@@ -183,7 +183,7 @@ function bounce(star: Star, nx: number, ny: number): boolean {
 }
 
 export function fly(world: World, star: Star, events: Happening[]): void {
-  const way = (STAR.speed * (star.dash ? DASH.speed : 1)) / RATE;
+  const way = (STAR.speed * (star.dash ? DASH.speed : star.swift ? VOYAGE.swift : 1)) / RATE;
   star.x += star.dx * way;
   star.y += star.dy * way;
   collide(world, star, events);

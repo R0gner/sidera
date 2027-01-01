@@ -97,6 +97,8 @@ export const VOYAGE = {
   fragment: 3.2,
   /** Whoever touches an end of a wormhole is through: it is the way on, and not one of many things in the sky */
   mouth: 4.2,
+  /** How quick one is off a cushion, as times of flying, and for how long */
+  swift: 1.9, swiftly: seconds(0.45),
   /** Half as thick as a beam is */
   beam: 0.9,
   /** And for the last link of the snake */
@@ -107,6 +109,21 @@ export const VOYAGE = {
   slides: seconds(1.1), comes: seconds(0.65),
   /** From then on a press counts. On the way into a new level it waits for that, and before a new try nobody is to be seen yet. */
   lands: seconds(0.5), seen: seconds(0.15),
+} as const;
+/** What lies in a level of the voyage and can be pushed */
+export const BALLS = {
+  /** What it gets of the flight of whoever pushes it, how quick it is at most, and how much of that is left after a second. Slower than `still` it lies. */
+  push: 0.95, most: 62, slows: 0.5, still: 1.2,
+  /** A hostile one flies away quicker than any dash, or it would put out whoever has pushed it, and is slow again sooner */
+  flees: 90, tires: 0.22,
+  /** Half as thick as a wall is, and how much of its speed a cushion gives back */
+  wall: 0.8, cushion: 1.25,
+  /** So near is enough for a switch. From a little further away it draws a ball in, or nobody would ever hit it. */
+  switch: 2, pocket: 7,
+  /** Where it cannot be used it is gone after so long, and comes again where it was. Each of both takes so long. */
+  stays: seconds(3.5), fades: seconds(0.4),
+  /** How large the colossus is with each of its shells, how quick a ball has to be to break a shell, how far that throws it back, and for how long */
+  colossus: [10, 8.5, 7], breaks: 11, thrown: 34, stuns: seconds(1),
 } as const;
 export const BILLIARDS = {
   /** What a sphere gets of the flight of whoever pushes it, and how quick it is at most then. A dash pushes harder, because it is quicker. */

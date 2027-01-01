@@ -3,7 +3,7 @@ export const en = {
   title: 'Sidera',
   how: ['In a field: hold on, let go.', 'Outside: dash. Nothing hurts you then.', 'Free spheres become yours. Those of others: out.'],
   /** Instead of the last one in the voyage */
-  voyage: 'Every sphere: out. One at the goal is enough.',
+  voyage: 'Thorns: out. One at the goal is enough.',
   press: 'Any key or button joins', tap: 'Tap a place to join', one: 'One more is needed',
   start: 'Start', hold: 'or hold your button', tapHold: 'Tap your button: another tail. Hold: start.', pressTail: 'Tap your button: another tail', tapTail: 'Tap your place: another tail', leave: 'Leave', leaves: (name: string) => `${name} leaves`, again: 'Again', change: 'Change', open: 'Open', other: 'Change settings',
   free: 'Free', computer: 'Computer',
@@ -21,10 +21,11 @@ export const en = {
     wormhole: 'The wormhole', shortcut: 'The shortcut', neutron: 'The neutron star', lighthouses: 'Two lighthouses', eight: 'The eight', eights: 'Two eights',
   } as Record<string, string>,
   /** Ten levels each */
-  worlds: ['Setting out', 'Wormholes', 'Clockwork'],
+  worlds: ['Setting out', 'Wormholes', 'Clockwork', 'Collision course'],
   levels: { orbits: 'Orbits', streams: 'Streams', walls: 'Walls', ferries: 'Ferries', beacon: 'Beacon', pull: 'The pull', barrier: 'Barrier', fragments: 'Fragments', hunter: 'Hunter', storm: 'Storm',
     through: 'Through', sideways: 'Sideways', counter: 'Counter-flow', pairs: 'Two pairs', drifting: 'Drifting end', twice: 'Twice', crossroads: 'Crossroads', hold: 'Hold the door', follows: 'It comes too', snake: 'The snake',
-    satellites: 'Moons', eightfold: 'The eight', gears: 'Gear wheels', lighthouse: 'Lighthouse', quick: 'Quick circle', blink: 'On and off', turnstile: 'Turnstile', twolights: 'Two lighthouses', works: 'Clockwork', clock: 'The clock' } as Record<string, string>,
+    satellites: 'Moons', eightfold: 'The eight', gears: 'Gear wheels', lighthouse: 'Lighthouse', quick: 'Quick circle', blink: 'On and off', turnstile: 'Turnstile', twolights: 'Two lighthouses', works: 'Clockwork', clock: 'The clock',
+    cushions: 'Bumpers', push: 'Push it', break: 'Break', clear: 'Clear the way', longshot: 'Long shot', pinball: 'Pinball', giveandtake: 'Give and take', loose: 'Slipping', table: 'Full table', colossus: 'The colossus' } as Record<string, string>,
   atLevel: (n: number, name: string) => `${n}: ${name}`, level: (n: number, name: string) => `Level ${n}: ${name}`, tries: (n: number) => `Try ${n}`, through: (tries: number) => (tries > 1 ? `Through at try ${tries}!` : 'Through at once!'), home: 'The voyage is done!',
   tails: { light: 'Tail of light', flames: 'Flames', sparks: 'Sparks', engraving: 'Engraving', fire: 'Fire', ribbon: 'Ribbon', stars: 'Constellation', hoops: 'Hoops' },
   comets: 'Comets', signKey: 'Tap your button: another sign', signTap: 'Tap your comet: another sign',

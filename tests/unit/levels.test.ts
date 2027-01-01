@@ -1,6 +1,6 @@
 /** The voyage: every level can be done by one person alone, and the rules of being together */
 import { expect, test } from 'vitest';
-import { beamsAt, createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, planOf, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
+import { BALL, BALLS, beamsAt, createMatch, createVoyage, DASH, FOE, GOLD, HUNTER, hypot, laidIn, LEVELS, NOBODY, planOf, RATE, skyOf, SNAKE, SPHERE, STAR, stepMatch, stepVoyage, VOYAGE, wallAt, type Happening, type Match, type Star, type World } from '../../src/sim/index.ts';
 import { Scene } from '../../src/view/scene.ts';
 import { replay } from '../../tools/levels/search.ts';
 import proof from './levels.proof.json' with { type: 'json' };
@@ -304,6 +304,69 @@ test('the clock: once around each of the four, the quick hand gets quicker, and 
   sent(world, 0, { x: goal.x - 12, y: goal.y, safe: 0 });
   expect(stepped(world, 60).map((e) => e.type)).toContain('reach');
   expect(world.trip!.hands).toEqual(still);
+});
+
+test('a free ball flies off whoever comes against it and puts nobody out, and comes again where it was if it lies anywhere else', () => {
+  const world = createVoyage('push', [0], 1), ball = (): { x: number; y: number; times: number } => world.trip!.balls[0]!, { x, y } = ball();
+  stepped(world, 200); expect(ball()).toMatchObject({ x, y });
+  sent(world, 0, { x: x - 6, y: y - 1.6, out: NOBODY });
+  const all = stepped(world, 60);
+  expect(all.filter((e) => e.type === 'push')).toHaveLength(1); expect(all.some((e) => e.type === 'out')).toBe(false);
+  expect(ball().x).toBeGreaterThan(x + 8);
+  for (let i = 0; i < 12 * RATE && !ball().times; i++) { stepped(world); world.stars[0]!.x = 5; world.stars[0]!.y = 5; }
+  expect(ball()).toMatchObject({ x, y, times: 1 });
+});
+test('a hostile ball is pushed by a dash alone, which clears the way, and puts out everybody else', () => {
+  for (const dash of [0, 14]) {
+    const world = createVoyage('clear', [0, 1], 1), b = world.trip!.balls[0]!;
+    sent(world, 0, { x: b.x - 5, y: b.y, dash });
+    const all = stepped(world, 40).filter((e) => e.type === 'out' || e.type === 'push').map((e) => e.type);
+    expect(new Set(all)).toEqual(new Set([dash ? 'push' : 'out']));
+    expect(hypot(world.trip!.balls[0]!.x - b.x, world.trip!.balls[0]!.y - b.y) > 15).toBe(!!dash);
+  }
+});
+test('a lock opens for a ball and for nobody else: for good, or for a while and then the ball is used up', () => {
+  for (const [id, stays] of [['push', true], ['giveandtake', false]] as const) {
+    const world = createVoyage(id, [0], 1), { switches, level } = laidIn(id, world.sky), { x, y } = switches[0]!, wall = level.lock!.wall, isShut = (): boolean => wallAt(world, wall.x0, 5) !== null;
+    sent(world, 0, { x: x - 2, y }); stepped(world, 10); expect(isShut(), id).toBe(true);
+    sent(world, 0, { hold: 0, radius: 9, angle: 0 });
+    Object.assign(world.trip!.balls[0]!, { x: x - 6, y, vx: 20 });
+    expect(stepped(world, 60).filter((e) => e.type === 'open'), id).toHaveLength(1); expect(isShut()).toBe(false);
+    stepped(world, level.lock!.stays < 60 ? level.lock!.stays * RATE : 600);
+    expect(isShut(), id).toBe(!stays); expect(world.trip!.balls[0]!.times, id).toBe(stays ? 0 : 1);
+  }
+});
+test('a grate stops comets and no balls', () => {
+  const world = createVoyage('longshot', [0], 1), { grates } = laidIn('longshot', world.sky), x = grates[0]!.x0;
+  expect(wallAt(world, x, 20)).not.toBeNull();
+  Object.assign(world.trip!.balls[0]!, { x: x - 6, y: 50, vx: 30 });
+  stepped(world, 60);
+  expect(world.trip!.balls[0]!.x).toBeGreaterThan(x + 5);
+});
+test('a loose field throws out whoever is once around, and the first planet does not', () => {
+  const world = createVoyage('loose', [0], 1), p = world.planets[1]!;
+  expect(stepped(world, 600).some((e) => e.type === 'release')).toBe(false);
+  sent(world, 0, { hold: 1, radius: 9, angle: 0, x: p.x + 9, y: p.y, safe: 1e6 });
+  const round = (Math.PI * 2 * 9) / STAR.speed * RATE;
+  expect(stepped(world, Math.floor(round) - 3).some((e) => e.type === 'release')).toBe(false);
+  expect(stepped(world, 6).filter((e) => e.type === 'release')).toHaveLength(1);
+});
+test('the colossus: each ball breaks one shell and throws it back, a comet breaks none, and after the last one the goal is open', () => {
+  const world = createVoyage('colossus', [0, 1], 1), { needs } = laidIn('colossus', world.sky), left: number[] = [];
+  sent(world, 1, { x: world.trip!.colossus!.x - BALLS.colossus[0]! - 3, y: world.trip!.colossus!.y });
+  expect(stepped(world, 20).some((e) => e.type === 'out')).toBe(true);
+  expect(world.trip!.got).toHaveLength(0);
+  world.trip!.woken = 1;
+  for (let i = 0; i < needs; i++) {
+    world.trip!.colossus = { ...world.trip!.colossus!, x: 80, y: 45, stunned: 0 };
+    const big = world.trip!.colossus;
+    Object.assign(world.trip!.balls[0]!, { x: big.x - 16, y: big.y, vx: 40, vy: 0, rests: 0 });
+    for (const e of stepped(world, 50)) if (e.type === 'fragment') left.push(e.left);
+    // The last one leaves nothing that could fly off
+    if (i + 1 < needs) expect(world.trip!.colossus!.x).toBeGreaterThan(big.x + 4);
+  }
+  expect(left).toEqual([2, 1, 0]);
+  expect(world.spheres.filter((s) => s.id >= BALL && s.id < BALL + 10)).toHaveLength(3);
 });
 
 test('nobody ever stands still: from the first step of a level everybody circles, and a press on the way there counts once they arrive', () => {

@@ -16,7 +16,7 @@ import { firstWay, search, Ways } from './search.ts';
 
 const SKIES = { '4:3': 4 / 3, '16:9': 16 / 9, '21:9': 21 / 9 } as const, FILE = new URL('../../tests/unit/levels.proof.json', import.meta.url);
 /** At once, and seconds for one measurement. Other things run on this machine as well. */
-const MOST = 4, LONG = 25, TRIES = 100;
+const MOST = 4, LONG = Number(process.env['LONG'] ?? 25), TRIES = 100;
 type Job = readonly [id: string, what: string];
 
 function work([id, what]: Job): object {
