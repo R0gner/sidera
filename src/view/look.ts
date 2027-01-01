@@ -32,4 +32,4 @@ export const SIZES = {
 } as const;
 
 /** Seconds. Calm: everything fades and grows, nothing flashes or shakes. */
-export const TIMES = { gone: 0.9, pulse: 1.1, heard: 0.5 } as const;
+export const TIMES = { gone: 0.9, taken: 0.8, used: 0.9, won: 1.4, heard: 0.5 } as const;

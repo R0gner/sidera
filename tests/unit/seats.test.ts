@@ -31,6 +31,8 @@ test('everybody from a lobby gets the colour of the chart that is nearest to the
   // Red, blue, green, nearly black, violet, magenta, petrol and maroon: what people have in the lobby
   const lobby = ['#e20018', '#2366ff', '#0e8441', '#232631', '#510096', '#d105ac', '#005c71', '#822a38'], all = colorsOf(lobby);
   expect([...all].sort()).toEqual([...COLORS].sort());
+  // With all eight there, red, blue, green, violet and magenta can still be recognized
+  expect([0, 1, 2, 4, 5].map((i) => all[i])).toEqual([0, 1, 3, 5, 6].map((i) => COLORS[i]));
   for (const [i, color] of [[0, COLORS[0]], [1, COLORS[1]], [2, COLORS[3]], [4, COLORS[5]]] as const) expect(colorsOf(lobby.map((c, k) => (k === i ? c : null)))[i]).toBe(color);
   expect(new Set(colorsOf(Array(8).fill('#e20018'))).size).toBe(8);
 });

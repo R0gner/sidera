@@ -32,7 +32,7 @@ export class Brush {
     ctx.stroke();
   }
   faint(opacity: number, paint: () => void): void { const { ctx } = this, before = ctx.globalAlpha; ctx.globalAlpha = before * Math.max(0, opacity); paint(); ctx.globalAlpha = before; }
-  inside(x: number, y: number, r: number, paint: () => void): void { const { ctx } = this; ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TURN); ctx.clip(); paint(); ctx.restore(); }
+  inside(x: number, y: number, r: number, paint: () => void): void { const { ctx } = this; ctx.save(); ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TURN); ctx.clip(); paint(); ctx.restore(); }
 
   sign(place: number, x: number, y: number, size: number, color: string = INK.dark): void {
     const { ctx } = this, { fill, line, width } = signs()[this.who(place).sign]!;
@@ -51,14 +51,14 @@ export class Brush {
     if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = round + 2 * width; ctx.stroke(); }
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = round; ctx.stroke(); ctx.fill();
   }
-  /** Its way as a band that gets narrower towards its end. across: how far beside the way. */
+  /** Its way as a band that gets narrower towards its end. across: how far beside the way. Where it dashed the bands grow into one. */
   trail({ trail }: SeenStar, width: number, across: number, opacity: number, color: string): void {
     if (trail.length < 3) return;
     const { ctx } = this, left: [number, number][] = [], right: [number, number][] = [];
     for (let i = 1; i < trail.length; i++) {
       const a = trail[i - 1]!, b = trail[i]!, l = Math.hypot(b.x - a.x, b.y - a.y);
       if (l < 1e-4) continue;
-      const nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l, part = i / (trail.length - 1), half = (width * part) / 2, off = across * (0.35 + 0.65 * part);
+      const nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l, part = i / (trail.length - 1), half = (width * part * (1 + 1.1 * b.lit)) / 2, off = across * (0.35 + 0.65 * part);
       left.push([b.x + nx * (off + half), b.y + ny * (off + half)]); right.unshift([b.x + nx * (off - half), b.y + ny * (off - half)]);
     }
     this.faint(opacity, () => { ctx.fillStyle = color; ctx.beginPath(); [...left, ...right].forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); ctx.fill(); });
